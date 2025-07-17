@@ -1,11 +1,11 @@
 {
-    "name": "ROS 2 Foxy on Jetson",
+    "name": "ROS 2 Foxy (ARM64)",
     "build":{
         "dockerfile": "Dockerfile",
         "context": ".."
     },
     "settings": {
-        "terminal.integrated.shell.linux": "/bin/bash",
+        "terminal.integrated.shell.linux": "bash",
     },
     "extensions": [
         "ms-iot.vscode-ros",
@@ -16,6 +16,7 @@
     "mounts": [
         "source=${localWorkspaceFolder}/src,target=/workspace/src,type=bind"
     ],
+    "workspaceFolder": "/ros2_ws",
     "remoteUser": "root",
-    "postCreateCommand": "source /opt/ros/foxy/setup.bash && colcon build",
+    "postCreateCommand": "source /opt/ros/foxy/setup.bash && colcon build --symlink-install",
 }
