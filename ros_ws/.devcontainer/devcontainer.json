@@ -1,0 +1,21 @@
+{
+    "name": "ROS 2 Foxy on Jetson",
+    "build":{
+        "dockerfile": "Dockerfile",
+        "context": ".."
+    },
+    "settings": {
+        "terminal.integrated.shell.linux": "/bin/bash",
+    },
+    "extensions": [
+        "ms-iot.vscode-ros",
+        "ms-vscode.cpptools",
+        "ms-azuretools.vscode-docker",
+        "ms-python.python",
+    ],
+    "mounts": [
+        "source=${localWorkspaceFolder}/src,target=/workspace/src,type=bind"
+    ],
+    "remoteUser": "root",
+    "postCreateCommand": "source /opt/ros/foxy/setup.bash && colcon build",
+}
