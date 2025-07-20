@@ -6,7 +6,19 @@ ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy
 
 # Install essential tools and ROS 2 build tools
+RUN rosdep init || echo "rosdep already initialized" && \
+    apt-get update && apt-get install -y \
+    python3-rosinstall \
+    python3-rosinstall-generator \
+    python3-wstool \
+    python3-catkin-tools \
+    python3-pyqt5 \
+    python3-pyqt5.qtsvg \
+    python3-qtconsole \
+    python3-pyqt5.qtmultimedia \
+    && rm -rf /var/lib/apt/lists/*
 RUN apt-get update && apt-get install -y \
+    python3-rosdep \
     build-essential \
     python3-colcon-common-extensions \
     python3-pip \
@@ -22,8 +34,8 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # GIT configuration
-RUN apt-get install -y git && \
-    git config --global user.name "N1338495" \
+RUN apt-get update && apt-get install -y git && \
+    git config --global user.name "N1338495" &&\
     git config --global user.email "N1338495@my.ntu.ac.uk"
 
 # Set locale
@@ -36,7 +48,7 @@ SHELL [ "/bin/bash", "-c" ]
 RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> ~/.bashrc
 
 # Create a workspace
-WORKDIR /ros_ws
+WORKDIR /ros2_ws
 COPY ./src ./src
 
 # Install dependencies using rosdep
