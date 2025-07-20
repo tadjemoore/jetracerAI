@@ -17,16 +17,23 @@ RUN apt-get update && apt-get install -y \
     lsb-release \
     gnupg2 \
     locales \
+    sudo \
+    nano \
     && rm -rf /var/lib/apt/lists/*
 
+# GIT configuration
+RUN apt-get install -y git && \
+    git config --global user.name "N1338495" \
+    git config --global user.email "N1338495@my.ntu.ac.uk"
+
 # Set locale
-RUN locale-gen en_US.UTF-8 && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
-ENV LANG=en_US .UTF-8 \
-    LC_ALL=en_US.UTF-8
+RUN locale-gen en_US en_US.UTF-8 && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+ENV LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8  
 
 # Source ROS 2 setup
 SHELL [ "/bin/bash", "-c" ]
-RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> ./.bashrc
+RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> ~/.bashrc
 
 # Create a workspace
 WORKDIR /ros_ws
@@ -37,7 +44,7 @@ RUN apt-get update && rosdep update && \
     rosdep install --from-paths src --ignore-src -r -y
 
 # Build the workspace
-RUN . /opt/ros/$ROS_DISTRO/setup.sh && \
+RUN source /opt/ros/$ROS_DISTRO/setup.bash && \
     colcon build --symlink-install
 
 # Default command

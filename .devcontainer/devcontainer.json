@@ -14,9 +14,10 @@
         "ms-python.python",
     ],
     "mounts": [
-        "source=${localWorkspaceFolder}/src,target=/workspace/src,type=bind"
+        "source=${localWorkspaceFolder}/src,target=/ros_ws/src,type=bind",
+        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind"
     ],
     "workspaceFolder": "/ros2_ws",
     "remoteUser": "root",
-    "postCreateCommand": "source /opt/ros/foxy/setup.bash && colcon build --symlink-install",
+    "postCreateCommand": "source /opt/ros/foxy/setup.bash && colcon build --symlink-install"
 }
