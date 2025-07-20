@@ -13,10 +13,19 @@
         "terminal.integrated.shell.linux": "bash",
     },
     "extensions": [
-        "ms-iot.vscode-ros",
         "ms-vscode.cpptools",
         "ms-azuretools.vscode-docker",
         "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-toolsai.jupyter",
+        "ms-toolsai.vscode-jupyter",
+        "esbenp.prettier-vscode",
+        "ms-vscode-remote.remote-ssh",
+        "ms-vscode-remote.remote-ssh-edit",
+        "ms-vscode-remote.remote-containers",
+        "Ranch-Hand-Robotics.rde-pack",
+        "Ranch-Hand-Robotics.rde-ros-2",
+        "Ranch-Hand-Robotics.urdf-editor"
     ],
     "remoteUser": "root",
     "postCreateCommand": "bash -c 'source /opt/ros/foxy/setup.bash && cd /ros2_ws && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
