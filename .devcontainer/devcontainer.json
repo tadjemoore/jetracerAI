@@ -6,7 +6,7 @@
     },
     "workspaceFolder": "/ros2_ws",
     "mounts": [
-        "source=${localWorkspaceFolder},target=/ros2_ws/src,type=bind",
+        "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
         "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind"
     ],
     "settings": {
@@ -19,5 +19,5 @@
         "ms-python.python",
     ],
     "remoteUser": "root",
-    "postCreateCommand": "bash -c 'source /opt/ros/foxy/setup.bash && rosdep init || true && rosdep update && rosdep install --from-paths src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -c 'source /opt/ros/foxy/setup.bash && cd /ros2_ws && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }
