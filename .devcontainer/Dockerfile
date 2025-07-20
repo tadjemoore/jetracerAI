@@ -1,5 +1,5 @@
 # Dockerfile for ROS 2 Foxy on ARM64
-FROM arm64v8/ros:foxy-ros-base
+FROM arm64v8/ros:foxy AS dev_container_auto_added_stage_label
 
 # set environment variables
 ENV DEBIAN_FRONTEND=noninteractive \

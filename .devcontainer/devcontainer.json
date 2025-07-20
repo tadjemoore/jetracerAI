@@ -10,7 +10,7 @@
         "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind"
     ],
     "settings": {
-        "terminal.integrated.shell.linux": "bash",
+        "terminal.integrated.shell.linux": "bash"
     },
     "extensions": [
         "ms-vscode.cpptools",
