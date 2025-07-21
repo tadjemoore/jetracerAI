@@ -28,5 +28,5 @@
         "Ranch-Hand-Robotics.urdf-editor"
     ],
     "remoteUser": "root",
-    "postCreateCommand": "bash -c 'source /opt/ros/foxy/setup.bash && cd /ros2_ws && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }
