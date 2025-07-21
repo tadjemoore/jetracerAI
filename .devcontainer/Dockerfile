@@ -23,6 +23,9 @@ RUN apt-get update && apt-get install -y git && \
 # ENV LANG=en_US.UTF-8 \
 #     LC_ALL=en_US.UTF-8  
 
+# Install python packages
+RUN pip3 install pyserial
+
 # rosdep init
 RUN rosdep init || true \
     && rosdep update
