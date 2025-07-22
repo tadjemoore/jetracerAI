@@ -1,0 +1,7 @@
+Host raspberrypi.local
+  HostName raspberrypi.local
+  User tadjemoore
+
+Host raspberrypi.local
+  HostName raspberrypi.local
+  User tadjemoore

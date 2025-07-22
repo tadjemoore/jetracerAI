@@ -1,17 +1,28 @@
 {
     "name": "ROS 2 Foxy (ARM64)",
+
     "build":{
         "dockerfile": "Dockerfile",
         "context": ".."
     },
+
     "workspaceFolder": "/ros2_ws",
+
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
-        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind"
+        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
     ],
+
+    "runArgs": [
+        "--net=host",
+        // "--device=/dev/ttyUSB0",
+        "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no"
+    ],
+
     "settings": {
         "terminal.integrated.shell.linux": "bash"
     },
+
     "extensions": [
         "ms-vscode.cpptools",
         "ms-azuretools.vscode-docker",
@@ -27,6 +38,8 @@
         "Ranch-Hand-Robotics.rde-ros-2",
         "Ranch-Hand-Robotics.urdf-editor"
     ],
+
     "remoteUser": "root",
+
     "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }
