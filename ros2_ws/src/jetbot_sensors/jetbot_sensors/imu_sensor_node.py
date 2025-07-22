@@ -40,9 +40,9 @@ class ImuSensorNode(Node):
 
         self.publiser_.publish(imu_msg)
     
-    def main(args=None):
-        rclpy.init(args=args)
-        node = ImuSensorNode()
-        rclpy.spin(node)
-        node.destroy_node()
-        rclpy.shutdown()
+def main(args=None):
+    rclpy.init(args=args)
+    node = ImuSensorNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
