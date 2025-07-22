@@ -3,6 +3,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import Imu
 import smbus2
 import math
+TODO = "smbus2 is not installed, \
+        code quality can be improved"
 
 class ImuSensorNode(Node):
     def __init__(self):
