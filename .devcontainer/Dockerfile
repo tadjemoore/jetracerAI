@@ -11,6 +11,10 @@ RUN apt-get update && apt-get install -y \
     python3-rosdep \
     python3-colcon-common-extensions \
     python3-pip \
+    ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
+    ros-${ROS_DISTRO}-rmw-cyclonedds-python \
+    ros-${ROS_DISTRO}-demo-nodes-cpp \
+    ros-${ROS_DISTRO}-demo-nodes-python \
     && rm -rf /var/lib/apt/lists/*
 
 # GIT configuration
@@ -30,12 +34,20 @@ RUN pip3 install pyserial
 RUN rosdep init || true \
     && rosdep update
 
+# CycloneDDS configuration
+RUN mkdir -p /etc/cyclonedds
+COPY cyclonedds.xml /etc/cyclonedds/cyclonedds.xml
+ENV CYCLONEDDS_URI=file:///etc/cyclonedds/cyclonedds.xml
+ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+ENV ROS_DOMAIN_ID=0
+
 # Source ROS 2 setup
 SHELL [ "/bin/bash", "-c" ]
 RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> ~/.bashrc
 
 # Create a workspace
 WORKDIR /ros2_ws
+VOLUME /ros2_ws
 
 # Default command
 CMD ["bash"]
