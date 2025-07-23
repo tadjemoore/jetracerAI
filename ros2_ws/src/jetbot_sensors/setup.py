@@ -1,4 +1,6 @@
 from setuptools import setup
+from glob import glob
+import os
 
 package_name = 'jetbot_sensors'
 
@@ -10,6 +12,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,7 +27,7 @@ setup(
             'battery_monitor_node = jetbot_sensors.battery_monitor_node:main',
             'wheel_encoder_node = jetbot_sensors.wheel_encoder_node:main',
             'oled_display_node = jetbot_sensors.ole_display_node:main',
-            'camera_node = jetbot_sensors.camera_node:main',
+            'csi_camera_node = jetbot_sensors.camera_node:main',
             'lidar_node = jetbot_sensors.lidar_node:main',
         ],
     },

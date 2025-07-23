@@ -3,6 +3,12 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import cv2
+TODO = "Implement camera initialization, \
+       set up GStreamer pipeline, \
+       capture images, \
+       convert to ROS Image message, \
+       and publish the image \
+       code quality and performance"
 
 class CSICameraNode(Node):
     def __init__(self):
