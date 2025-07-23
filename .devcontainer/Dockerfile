@@ -6,8 +6,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
-    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
-    ROS_DOMAIN_ID=0
+    ROS_DOMAIN_ID=0 \
+    RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+    FASTRTPS_DEFAULT_PROFILES_FILE=/etc/fastdds.xml
 
 # Install dependencies
 RUN apt-get update && apt-get install -y \
@@ -20,6 +21,7 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-v4l2-camera \
     ros-${ROS_DISTRO}-tf2-ros \
     ros-${ROS_DISTRO}-rosbridge-server \
+    ros-${ROS_DISTRO}-rmw-fastrtps-cpp \
     && rm -rf /var/lib/apt/lists/*
 
 # GIT configuration
@@ -36,10 +38,8 @@ RUN pip3 install pyserial
 # rosdep init
 RUN rosdep update
 
-# CycloneDDS configuration
-RUN mkdir -p /etc/cyclonedds
-COPY .devcontainer/cyclonedds.xml /etc/cyclonedds/cyclonedds.xml
-ENV CYCLONEDDS_URI=file:///etc/cyclonedds/cyclonedds.xml
+# Fast DDS configuration
+COPY .devcontainer/fastdds.xml /etc/fastdds.xml
 
 # Source ROS 2 setup
 SHELL [ "/bin/bash", "-c" ]

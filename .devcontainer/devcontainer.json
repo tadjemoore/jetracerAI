@@ -14,7 +14,8 @@
     ],
 
     "runArgs": [
-        "--net=bridge",
+        "--net=ros2_net",
+        "--ip=${localEnv:CONTAINER_IP}",
         "--ipc=host",
         "--privileged",
         "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",

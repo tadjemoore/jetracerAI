@@ -1,0 +1,132 @@
+1753308116.838249 [0] _ros2_daem: config: Domain/General/NetworkInterfaceAddress/#text: eth0 {1}
+1753308116.839469 [0] _ros2_daem: config: Domain/General/MulticastRecvNetworkInterfaceAddresses/#text: preferred {}
+1753308116.840040 [0] _ros2_daem: config: Domain/General/ExternalNetworkAddress/#text: auto {}
+1753308116.841163 [0] _ros2_daem: config: Domain/General/ExternalNetworkMask/#text: 0.0.0.0 {}
+1753308116.843625 [0] _ros2_daem: config: Domain/General/AllowMulticast/#text: default {}
+1753308116.844465 [0] _ros2_daem: config: Domain/General/PreferMulticast/#text: false {}
+1753308116.845255 [0] _ros2_daem: config: Domain/General/MulticastTimeToLive/#text: 32 {}
+1753308116.847073 [0] _ros2_daem: config: Domain/General/DontRoute/#text: false {}
+1753308116.848356 [0] _ros2_daem: config: Domain/General/Transport/#text: udp {}
+1753308116.849725 [0] _ros2_daem: config: Domain/General/EnableMulticastLoopback/#text: true {}
+1753308116.850831 [0] _ros2_daem: config: Domain/General/MaxMessageSize/#text: 14720 B {}
+1753308116.852344 [0] _ros2_daem: config: Domain/General/MaxRexmitMessageSize/#text: 1456 B {}
+1753308116.853010 [0] _ros2_daem: config: Domain/General/FragmentSize/#text: 1344 B {}
+1753308116.853918 [0] _ros2_daem: config: Domain/Sizing/ReceiveBufferSize/#text: 1 MiB {}
+1753308116.854784 [0] _ros2_daem: config: Domain/Sizing/ReceiveBufferChunkSize/#text: 128 KiB {}
+1753308116.855831 [0] _ros2_daem: config: Domain/Compatibility/StandardsConformance/#text: lax {}
+1753308116.856438 [0] _ros2_daem: config: Domain/Compatibility/ExplicitlyPublishQosSetToDefault/#text: false {}
+1753308116.857869 [0] _ros2_daem: config: Domain/Compatibility/ManySocketsMode/#text: single {}
+1753308116.859334 [0] _ros2_daem: config: Domain/Compatibility/AssumeRtiHasPmdEndpoints/#text: false {}
+1753308116.860614 [0] _ros2_daem: config: Domain/Discovery/Tag/#text:  {}
+1753308116.861733 [0] _ros2_daem: config: Domain/Discovery/ExternalDomainId/#text: 0 {}
+1753308116.862890 [0] _ros2_daem: config: Domain/Discovery/DSGracePeriod/#text: 30 s {}
+1753308116.864495 [0] _ros2_daem: config: Domain/Discovery/Peers/Peer[@Address]: 10.53.135.154 {1}
+1753308116.865474 [0] _ros2_daem: config: Domain/Discovery/Peers/Peer[@Address]: 10.53.135.90 {1}
+1753308116.866253 [0] _ros2_daem: config: Domain/Discovery/ParticipantIndex/#text: auto {1}
+1753308116.867661 [0] _ros2_daem: config: Domain/Discovery/MaxAutoParticipantIndex/#text: 9 {}
+1753308116.868877 [0] _ros2_daem: config: Domain/Discovery/SPDPMulticastAddress/#text: 239.255.0.1 {}
+1753308116.869996 [0] _ros2_daem: config: Domain/Discovery/SPDPInterval/#text: 30 s {}
+1753308116.871461 [0] _ros2_daem: config: Domain/Discovery/DefaultMulticastAddress/#text: auto {}
+1753308116.872462 [0] _ros2_daem: config: Domain/Discovery/Ports/Base/#text: 7400 {}
+1753308116.873470 [0] _ros2_daem: config: Domain/Discovery/Ports/DomainGain/#text: 250 {}
+1753308116.874541 [0] _ros2_daem: config: Domain/Discovery/Ports/ParticipantGain/#text: 2 {}
+1753308116.875405 [0] _ros2_daem: config: Domain/Discovery/Ports/MulticastMetaOffset/#text: 0 {}
+1753308116.876381 [0] _ros2_daem: config: Domain/Discovery/Ports/UnicastMetaOffset/#text: 10 {}
+1753308116.878225 [0] _ros2_daem: config: Domain/Discovery/Ports/MulticastDataOffset/#text: 1 {}
+1753308116.879219 [0] _ros2_daem: config: Domain/Discovery/Ports/UnicastDataOffset/#text: 11 {}
+1753308116.879833 [0] _ros2_daem: config: Domain/Tracing/Category/#text: fatal,error,warning,info,config {1}
+1753308116.881300 [0] _ros2_daem: config: Domain/Tracing/OutputFile/#text: cyclonedds.log {}
+1753308116.883360 [0] _ros2_daem: config: Domain/Tracing/AppendToFile/#text: false {}
+1753308116.885284 [0] _ros2_daem: config: Domain/Tracing/PacketCaptureFile/#text:  {}
+1753308116.887269 [0] _ros2_daem: config: Domain/Internal/DeliveryQueueMaxSamples/#text: 256 {}
+1753308116.888044 [0] _ros2_daem: config: Domain/Internal/PrimaryReorderMaxSamples/#text: 128 {}
+1753308116.888990 [0] _ros2_daem: config: Domain/Internal/SecondaryReorderMaxSamples/#text: 128 {}
+1753308116.890449 [0] _ros2_daem: config: Domain/Internal/DefragUnreliableMaxSamples/#text: 4 {}
+1753308116.893291 [0] _ros2_daem: config: Domain/Internal/DefragReliableMaxSamples/#text: 16 {}
+1753308116.894298 [0] _ros2_daem: config: Domain/Internal/BuiltinEndpointSet/#text: writers {}
+1753308116.895251 [0] _ros2_daem: config: Domain/Internal/MeasureHbToAckLatency/#text: false {}
+1753308116.896391 [0] _ros2_daem: config: Domain/Internal/UnicastResponseToSPDPMessages/#text: true {}
+1753308116.897392 [0] _ros2_daem: config: Domain/Internal/SynchronousDeliveryPriorityThreshold/#text: 0 {}
+1753308116.898961 [0] _ros2_daem: config: Domain/Internal/SynchronousDeliveryLatencyBound/#text: inf {}
+1753308116.900280 [0] _ros2_daem: config: Domain/Internal/MaxParticipants/#text: 0 {}
+1753308116.901636 [0] _ros2_daem: config: Domain/Internal/AccelerateRexmitBlockSize/#text: 0 {}
+1753308116.902882 [0] _ros2_daem: config: Domain/Internal/RetransmitMerging/#text: never {}
+1753308116.904362 [0] _ros2_daem: config: Domain/Internal/RetransmitMergingPeriod/#text: 5 ms {}
+1753308116.905257 [0] _ros2_daem: config: Domain/Internal/HeartbeatInterval/#text: 100 ms {}
+1753308116.906694 [0] _ros2_daem: config: Domain/Internal/HeartbeatInterval[@min]: 5 ms {}
+1753308116.907754 [0] _ros2_daem: config: Domain/Internal/HeartbeatInterval[@minsched]: 20 ms {}
+1753308116.908754 [0] _ros2_daem: config: Domain/Internal/HeartbeatInterval[@max]: 8 s {}
+1753308116.909897 [0] _ros2_daem: config: Domain/Internal/MaxQueuedRexmitBytes/#text: 512 KiB {}
+1753308116.910663 [0] _ros2_daem: config: Domain/Internal/MaxQueuedRexmitMessages/#text: 200 {}
+1753308116.911890 [0] _ros2_daem: config: Domain/Internal/LeaseDuration/#text: 10 s {}
+1753308116.912703 [0] _ros2_daem: config: Domain/Internal/WriterLingerDuration/#text: 1 s {}
+1753308116.914017 [0] _ros2_daem: config: Domain/Internal/MinimumSocketReceiveBufferSize/#text: default {}
+1753308116.914948 [0] _ros2_daem: config: Domain/Internal/MinimumSocketSendBufferSize/#text: 64 KiB {}
+1753308116.915727 [0] _ros2_daem: config: Domain/Internal/NackDelay/#text: 100 ms {}
+1753308116.916656 [0] _ros2_daem: config: Domain/Internal/AckDelay/#text: 10 ms {}
+1753308116.917707 [0] _ros2_daem: config: Domain/Internal/AutoReschedNackDelay/#text: 1 s {}
+1753308116.920470 [0] _ros2_daem: config: Domain/Internal/PreEmptiveAckDelay/#text: 10 ms {}
+1753308116.921134 [0] _ros2_daem: config: Domain/Internal/ScheduleTimeRounding/#text: 0 s {}
+1753308116.921938 [0] _ros2_daem: config: Domain/Internal/DDSI2DirectMaxThreads/#text: 1 {}
+1753308116.922552 [0] _ros2_daem: config: Domain/Internal/SquashParticipants/#text: false {}
+1753308116.923144 [0] _ros2_daem: config: Domain/Internal/SPDPResponseMaxDelay/#text: 0 s {}
+1753308116.924598 [0] _ros2_daem: config: Domain/Internal/LateAckMode/#text: false {}
+1753308116.925292 [0] _ros2_daem: config: Domain/Internal/RetryOnRejectBestEffort/#text: false {}
+1753308116.925908 [0] _ros2_daem: config: Domain/Internal/GenerateKeyhash/#text: false {}
+1753308116.926923 [0] _ros2_daem: config: Domain/Internal/MaxSampleSize/#text: 2147483647 B {}
+1753308116.927695 [0] _ros2_daem: config: Domain/Internal/WriteBatch/#text: false {}
+1753308116.928668 [0] _ros2_daem: config: Domain/Internal/LivelinessMonitoring/#text: false {}
+1753308116.930237 [0] _ros2_daem: config: Domain/Internal/LivelinessMonitoring[@StackTraces]: true {}
+1753308116.931464 [0] _ros2_daem: config: Domain/Internal/LivelinessMonitoring[@Interval]: 1 s {}
+1753308116.932527 [0] _ros2_daem: config: Domain/Internal/MonitorPort/#text: -1 {}
+1753308116.933751 [0] _ros2_daem: config: Domain/Internal/AssumeMulticastCapable/#text:  {}
+1753308116.934718 [0] _ros2_daem: config: Domain/Internal/PrioritizeRetransmit/#text: true {}
+1753308116.935546 [0] _ros2_daem: config: Domain/Internal/UseMulticastIfMreqn/#text: 0 {}
+1753308116.936413 [0] _ros2_daem: config: Domain/Internal/SendAsync/#text: false {}
+1753308116.937420 [0] _ros2_daem: config: Domain/Internal/RediscoveryBlacklistDuration/#text: 0 s {}
+1753308116.938522 [0] _ros2_daem: config: Domain/Internal/RediscoveryBlacklistDuration[@enforce]: false {}
+1753308116.939645 [0] _ros2_daem: config: Domain/Internal/MultipleReceiveThreads/#text: default {}
+1753308116.941276 [0] _ros2_daem: config: Domain/Internal/MultipleReceiveThreads[@maxretries]: 4294967295 {}
+1753308116.941808 [0] _ros2_daem: config: Domain/Internal/Test/XmitLossiness/#text: 0 {}
+1753308116.942655 [0] _ros2_daem: config: Domain/Internal/Watermarks/WhcLow/#text: 1 KiB {}
+1753308116.944050 [0] _ros2_daem: config: Domain/Internal/Watermarks/WhcHigh/#text: 500 KiB {}
+1753308116.945111 [0] _ros2_daem: config: Domain/Internal/Watermarks/WhcHighInit/#text: 30 KiB {}
+1753308116.946025 [0] _ros2_daem: config: Domain/Internal/Watermarks/WhcAdaptive/#text: true {}
+1753308116.947278 [0] _ros2_daem: config: Domain/Internal/BurstSize/MaxRexmit/#text: 1 MiB {}
+1753308116.948580 [0] _ros2_daem: config: Domain/Internal/BurstSize/MaxInitTransmit/#text: 4294967295 {}
+1753308116.949341 [0] _ros2_daem: config: Domain/Internal/EnableExpensiveChecks/#text:  {}
+1753308116.950445 [0] _ros2_daem: config: Domain/TCP/NoDelay/#text: true {}
+1753308116.951379 [0] _ros2_daem: config: Domain/TCP/Port/#text: -1 {}
+1753308116.952613 [0] _ros2_daem: config: Domain/TCP/ReadTimeout/#text: 2 s {}
+1753308116.953009 [0] _ros2_daem: config: Domain/TCP/WriteTimeout/#text: 2 s {}
+1753308116.953848 [0] _ros2_daem: config: Domain/TCP/AlwaysUsePeeraddrForUnicast/#text: false {}
+1753308116.954793 [0] _ros2_daem: config: Domain/ThreadPool/Enable/#text: false {}
+1753308116.955551 [0] _ros2_daem: config: Domain/ThreadPool/Threads/#text: 4 {}
+1753308116.956558 [0] _ros2_daem: config: Domain/ThreadPool/ThreadMax/#text: 8 {}
+1753308116.957723 [0] _ros2_daem: config: Domain[@Id]: 0 {1}
+1753308116.958947 [0] _ros2_daem: started at 1753308116.06958814 -- 2025-07-23 22:01:56+00:00
+1753308116.959823 [0] _ros2_daem: udp initialized
+1753308116.961687 [0] _ros2_daem: interfaces: lo udp/127.0.0.1(q1) eth0 udp/172.17.0.2(q9)
+1753308116.963068 [0] _ros2_daem: selected interface: eth0 (index 11)
+1753308116.964438 [0] _ros2_daem: presumed robust multicast support, use for everything
+1753308116.966730 [0] _ros2_daem: ownip: udp/172.17.0.2
+1753308116.967968 [0] _ros2_daem: extip: udp/172.17.0.2
+1753308116.968669 [0] _ros2_daem: extmask: invalid/0
+1753308116.970321 [0] _ros2_daem: SPDP MC: udp/239.255.0.1
+1753308116.971425 [0] _ros2_daem: default MC: udp/239.255.0.1
+1753308116.972797 [0] _ros2_daem: SSM support included
+1753308116.973530 [0] _ros2_daem: rtps_init: trying to find a free participant index
+1753308116.974128 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.974892 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.975728 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.976829 [0] _ros2_daem: rtps_init: uc ports: disc 7412 data 7413
+1753308116.977960 [0] _ros2_daem: rtps_init: domainid 0 participantid 2
+1753308116.978804 [0] _ros2_daem: Unicast Ports: discovery 7412 data 7413
+1753308116.979670 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.980808 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.982962 [0] _ros2_daem: Multicast Ports: discovery 7400 data 7401 
+1753308116.984435 [0] _ros2_daem: failed to increase socket receive buffer size to 1048576 bytes, continuing with 425984 bytes
+1753308116.985051 [0] _ros2_daem: add_peer_addresses: add udp/10.53.135.154:7410, :7412, :7414, :7416, :7418, :7420, :7422, :7424, :7426
+1753308111753308117.524613 [0]       ros2: udp finalized
+1753308117.525796 [0]       ros2: Finis.
+16, :7418, :7420, :7422, :7424, :7426
