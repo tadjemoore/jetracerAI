@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CycloneDDS>
+<CycloneDDS xmlns="https://cdds.io/config">
     <Domain id="any">
         <General>
             <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>
-            <AllowMulticast>true</AllowMulticast>
         </General>
         <Discovery>
+            <AllowMulticast>true</AllowMulticast>
             <Peers>
                 <Peer address="10.53.135.90"/>
                 <Peer address="10.53.135.154"/>
