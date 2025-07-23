@@ -2,10 +2,10 @@
 <CycloneDDS xmlns="https://cdds.io/config">
     <Domain id="any">
         <General>
-            <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>
+            <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
         </General>
         <Discovery>
-            <AllowMulticast>true</AllowMulticast>
+            <AllowMulticast>false</AllowMulticast>
             <Peers>
                 <Peer address="10.53.135.90"/>
                 <Peer address="10.53.135.154"/>
