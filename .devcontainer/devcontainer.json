@@ -10,6 +10,7 @@
 
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
+        "source=${localWorkspaceFolder}/.devcontainer/fastdds.xml,target=/etc/fastdds.xml,type=bind,consistency=cached",
         "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
     ],
 
