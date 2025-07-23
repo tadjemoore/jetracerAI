@@ -10,13 +10,16 @@
 
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
-        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached, readonly"
+        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
     ],
 
     "runArgs": [
         "--net=bridge",
-        // "--device=/dev/ttyUSB0",
-        "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no"
+        "--ipc=host",
+        "--privileged",
+        "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",
+        "--env", "DISPLAY=${localEnv:DISPLAY}",
+        "--device=/dev/video0"
     ],
 
     "settings": {
