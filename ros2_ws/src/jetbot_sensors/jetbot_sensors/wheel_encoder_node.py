@@ -2,7 +2,7 @@ import rclpy
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 
-class WheelOdometryNode(Node):
+class WheelEncoderNode(Node):
     def __init__(self):
         super().__init__('wheel_odometry_node')
         self.publisher_ = self.create_publisher(Odometry, '/wheel_odometry', 10)
@@ -17,7 +17,7 @@ class WheelOdometryNode(Node):
     
 def main(args=None):
     rclpy.init(args=args)
-    node = WheelOdometryNode()
+    node = WheelEncoderNode()
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
