@@ -5,7 +5,6 @@
             <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
         </General>
         <Discovery>
-            <AllowMulticast>false</AllowMulticast>
             <Peers>
                 <Peer address="10.53.135.90"/>
                 <Peer address="10.53.135.154"/>
