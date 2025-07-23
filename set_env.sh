@@ -1,8 +1,8 @@
-if["$1" = "mac"]; then
+if [ "$1" = "mac" ]; then
   export CONTAINER_IP=192.168.100.10
   export LOCAL_IP=192.168.100.10
   export PEER_IP=192.168.100.11
-elif ["$1" = "jetson"]; then
+elif [ "$1" = "jetson" ]; then
     export CONTAINER_IP=192.168.100.11
     export LOCAL_IP=192.168.100.11
     export PEER_IP=192.168.100.10
