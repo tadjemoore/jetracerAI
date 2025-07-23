@@ -1,4 +1,4 @@
-if["$1" = "macos"]; then
+if["$1" = "mac"]; then
   export CONTAINER_IP=192.168.100.10
   export LOCAL_IP=192.168.100.10
   export PEER_IP=192.168.100.11
