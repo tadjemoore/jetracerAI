@@ -7,8 +7,8 @@
         </General>
         <Discovery>
             <Peers>
-                <Peer address="${JETSON_IP}"/>
-                <Peer address="${HOST_IP}"/>
+                <Peer address="10.53.135.90"/>
+                <Peer address="10.53.135.154"/>
             </Peers>
             <ParticipantIndex>auto</ParticipantIndex>
         </Discovery>
