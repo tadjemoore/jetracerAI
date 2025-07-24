@@ -20,10 +20,6 @@
                         </locator>
                     </metatrafficUnicastLocatorList>
                 </builtin>
-                <userTransports>
-                    <transport_id>udp</transport_id>
-                    <type>UDPv4</type>
-                </userTransports>
             </rtps>
         </participant>
     </profiles>
