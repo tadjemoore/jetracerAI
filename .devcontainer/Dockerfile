@@ -17,6 +17,7 @@ RUN apt-get update && apt-get install -y \
     python3-colcon-common-extensions \
     python3-pip \
     locales \
+    ros-${ROS_DISTRO}-demo-nodes-cpp \
     ros-${ROS_DISTRO}-image-tools \
     ros-${ROS_DISTRO}-v4l2-camera \
     ros-${ROS_DISTRO}-tf2-ros \
@@ -42,6 +43,7 @@ RUN rosdep update
 
 # Fast DDS configuration
 COPY .devcontainer/fastdds.xml /etc/fastdds.xml
+RUN echo "export FASTRTPS_DEFAULT_PROFILES_FILE=/etc/fastdds.xml" >> ~/.bashrc
 
 # Source ROS 2 setup
 SHELL [ "/bin/bash", "-c" ]
