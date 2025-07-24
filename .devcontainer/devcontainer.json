@@ -21,6 +21,7 @@
         "--privileged",
         "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",
         "--env", "DISPLAY=${localEnv:DISPLAY}",
+        "--env", "RMW_IMPLEMENTATION=rmw_fastrtps_cpp",
         "--device=/dev/video0"
     ],
 

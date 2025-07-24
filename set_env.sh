@@ -11,3 +11,11 @@ else
     return 1
 fi
 echo "ENV set: CONTAINER_IP=$CONTAINER_IP, LOCAL_IP=$LOCAL_IP, PEER_IP=$PEER_IP"
+
+sed -e "s|\${CONTAINER_IP}|$CONTAINER_IP|g" \
+    -e "s|\${LOCAL_IP}|$LOCAL_IP|g" \
+    -e "s|\${PEER_IP}|$PEER_IP|g" \
+    /ros2_ws/.devcontainer/fastdds.xml > /etc/fastdds.xml
+
+export FASTRTPS_DEFAULT_PROFILES_FILE=/etc/fastdds.xml
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
