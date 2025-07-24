@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-tf2-ros \
     ros-${ROS_DISTRO}-rosbridge-server \
     ros-${ROS_DISTRO}-rmw-fastrtps-cpp \
+    ros-${ROS_DISTRO}-rmw-fastrtps-dynamic-cpp \
+    ros-${ROS_DISTRO}-fastrtps \
     && rm -rf /var/lib/apt/lists/*
 
 # GIT configuration

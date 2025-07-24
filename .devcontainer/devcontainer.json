@@ -46,5 +46,5 @@
 
     "remoteUser": "root",
 
-    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export RMW_IMPLEMENTATION=rmw_fastrtps_cpp && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }
