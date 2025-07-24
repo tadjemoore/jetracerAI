@@ -21,8 +21,10 @@
         "--privileged",
         "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",
         "--env", "DISPLAY=${localEnv:DISPLAY}",
+        "--env", "QT_X11_NO_MITSHM=1",
         "--env", "RMW_IMPLEMENTATION=rmw_fastrtps_cpp",
-        "--device=/dev/video0"
+        "--device=/dev/video0",
+        "--volume=/tmp/.X11-unix:/tmp/.X11-unix:rw"
     ],
 
     "settings": {
