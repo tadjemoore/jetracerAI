@@ -10,19 +10,18 @@
 
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
-        "source=${localWorkspaceFolder}/.devcontainer/fastdds.xml,target=/etc/fastdds.xml,type=bind,consistency=cached",
+        "source=${localWorkspaceFolder}/.devcontainer/cyclonedds.xml,target=/root/cyclonedds.xml,type=bind",
         "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
     ],
 
     "runArgs": [
-        "--net=ros2_net",
-        "--ip=${localEnv:CONTAINER_IP}",
+        "--net=host",
         "--ipc=host",
         "--privileged",
         "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",
-        "--env", "DISPLAY=${localEnv:DISPLAY}",
+        "--env", "DISPLAY=host.docker.internal:0",
         "--env", "QT_X11_NO_MITSHM=1",
-        "--env", "RMW_IMPLEMENTATION=rmw_fastrtps_cpp",
+        "--env", "RMW_IMPLEMENTATION=rmw_cyclone_cpp",
         "--device=/dev/video0",
         "--volume=/tmp/.X11-unix:/tmp/.X11-unix:rw"
     ],
@@ -49,5 +48,5 @@
 
     "remoteUser": "root",
 
-    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export RMW_IMPLEMENTATION=rmw_fastrtps_cpp && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export RMW_IMPLEMENTATION=rmw_cyclone_cpp && export DISPLAY=host.docker.internal:0 && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }

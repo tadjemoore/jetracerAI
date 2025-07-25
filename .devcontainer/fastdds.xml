@@ -1,26 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <dds>
-    <profiles>
-        <participant profile_name="unicast_profile" is_default_profile="true">
-            <rtps>
-                <useBuiltinTransports>false</useBuiltinTransports>
-                <builtin>
-                    <metatrafficUnicastLocatorList>
-                        <locator>
-                            <udpv4>
-                                <address>${LOCAL_IP}</address>
-                                <port>7400</port>
-                            </udpv4>
-                        </locator>
-                        <locator>
-                            <udpv4>
-                                <address>${PEER_IP}</address>
-                                <port>7400</port>
-                            </udpv4>
-                        </locator>
-                    </metatrafficUnicastLocatorList>
-                </builtin>
-            </rtps>
-        </participant>
-    </profiles>
+  <participant>
+    <rtps>
+      <name>Participant_pubsub</name>
+      <useBuiltinTransports>true</useBuiltinTransports>
+    </rtps>
+  </participant>
 </dds>
