@@ -40,7 +40,6 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-rviz2 \
     ros-${ROS_DISTRO}-demo-nodes-cpp \
     ros-${ROS_DISTRO}-v4l2-camera \
-    ros-${ROS_DISTRO}-rplidar-ros \
     python3-rosdep \
     && rm -rf /var/lib/apt/lists/* \
 
@@ -48,7 +47,17 @@ RUN apt-get update && apt-get install -y \
 RUN pip3 install -U \
     colcon-common-extensions \
     vcstool \
-    pyserial
+    pyserial\
+
+# RPLidar ROS2 branch
+RUN mkdir -p /ros2_ws/src && \
+    cd /ros2_ws/src && \
+    git clone -b ros2 https://github.com/Slamtec/rplidar_ros.git
+
+#Build workspace
+SHELL ["/bin/bash", "-c"]
+RUN source /opt/ros/${ROS_DISTRO}/setup.bash && \
+    cd /ros2_ws && colcon build
 
 # git identity
 RUN git config --global user.name "n1338495" \
@@ -63,7 +72,8 @@ RUN rosdep update
 
 # Source ROS 2 setup
 SHELL ["/bin/bash", "-c"]
-RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> ~/.bashrc
+RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> ~/.bashrc && \
+    echo "source /ros2_ws/install/setup.bash" >> ~/.bashrc
 
 # Workspace
 WORKDIR /ros2_ws
