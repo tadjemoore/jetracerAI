@@ -3,7 +3,8 @@
 FROM nvcr.io/nvidia/l4t-base:r36.2.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    ROS_DISTRO=foxy
+    ROS_DISTRO=foxy \
+    ROS_ROOT_WS=/root/ros2_ws
 
 RUN apt-get update && apt-get install -y software-properties-common && \
     add-apt-repository universe && add-apt-repository multiverse
@@ -45,21 +46,36 @@ RUN python3 -m pip install --upgrade pip && \
 RUN rosdep init || true && rosdep update
 
 #Create WS
-WORKDIR /root/ros2_ws/src
+WORKDIR ${ROS_ROOT_WS}
+RUN mkdir -p src
+
+#Clone Foxy from source
+RUN git clone -b foxy https://github.com/ros2/ros2.git ros2_src && \
+    vcs import src < ros2_src/ros2.repos
+
+#Dependencies for core ROS 2
+RUN rosdep install --from-paths src --ignore-src -r -y
+
+#Build core ROS 2
+RUN colcon build --symlink-install
+
+#Source Ros 2 env
+SHELL ["/bin/bash", "-c"]
+RUN echo "source ${ROS_ROOT_WS}/install/setup.bash">> ~/.bashrc
+ENV PATH="${ROS_ROOT_WS}/install/bin:$PATH" \
+    LD_LIBRARY_PATH="${ROS_ROOT_WS}/install/lib:$LD_LIBRARY_PATH" \
+    PYTHONPATH="${ROS_ROOT_WS}/install/lib/python3.6/site-packages:${PYTHONPATH}"
 
 #Clone rosbridge_suite/foxglove_bridge from source
+WORKDIR ${ROS_ROOT_WS}
 RUN git clone -b ros2 https://github.com/RobotWebTools/rosbridge_suite.git && \
     git clone -b main https://github.com/foxglove/ros-foxglove-bridge.git
 
 #Install dependencies for rosbridge
-WORKDIR /root/ros2_ws
-
+WORKDIR ${ROS_ROOT_WS}
 RUN rosdep install --from-paths src --ignore-src -r -y
 
-#Build WS
+#Build overlay
 RUN colcon build --symlink-install
-
-#Source overlay by default
-RUN echo "source /root/ros2_ws/install/setup.bash" >> ~/.bashrc
 
 CMD [ "bash" ]
