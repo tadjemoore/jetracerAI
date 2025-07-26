@@ -16,11 +16,8 @@ RUN apt-get update && apt-get install -y\
     apt-get install -y nodejs && \
     rm -rf /var/lib/apt/lists/*
 
-# Check verions
-RUN node -v && npm -v
-
 # foxglove websocket
-RUN npm install -g @foxglove/ws-bridge
+RUN apt install -g @foxglove/ws-bridge
 
 COPY ./ros2_ws /ros2_ws
 RUN bash -c "source /opt/ros/foxy/setup.sh && \
