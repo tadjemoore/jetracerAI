@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM nvcr.io/nvidia/l4t-base:r32.6.1
+FROM nvcr.io/nvidia/l4t-base:r32.6.1-py3
 
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy \
@@ -13,11 +13,8 @@ RUN apt-get update && apt-get install -y \
     gnupg2  \
     lsb-release \
     build-essential \
-    python3-setuptools \
-    python3-rosdep \
-    python3-colcon-common-extensions \
     python3-pip \
-    python3-vcstool \
+    python3-setuptools \
     git \
     iproute2 \
     net-tools \
@@ -28,10 +25,11 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Add ROS 2 apt repository
-RUN curl -sSL http://repo.ros2.org/repos.key | apt-key add - && \
-    echo "deb [arch=arm64 signed-by=/etc/apt/trusted.gpg] http://repo.ros2.org/ubuntu $(lsb_release -cs) main" > /etc/apt/sources.list.d/ros2-latest.list && \
-    apt-get update && \
-    apt-get install -y \
+RUN apt-get update && apt-get install -y curl gnupg2 lsb-release && \
+    curl -sSL http://repo.ros2.org/repos.key | apt-key add - && \
+    echo "deb [arch=arm64 signed-by=/etc/apt/trusted.gpg] http://repo.ros2.org/ubuntu/main bionic main" > /etc/apt/sources.list.d/ros2-latest.list
+
+RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-desktop \
     ros-${ROS_DISTRO}-rosbridge-server \
     ros-${ROS_DISTRO}-navigation2 \
@@ -42,12 +40,15 @@ RUN curl -sSL http://repo.ros2.org/repos.key | apt-key add - && \
     ros-${ROS_DISTRO}-rviz2 \
     ros-${ROS_DISTRO}-demo-nodes-cpp \
     ros-${ROS_DISTRO}-v4l2-camera \
+    ros-${ROS_DISTRO}-rplidar-ros \
+    python3-rosdep \
     && rm -rf /var/lib/apt/lists/* \
-    && pip3 install pyserial
 
-# Install foxglove
-RUN apt-get update && apt-get install -y \
-    && pip3 install foxglove-websocket 
+# Install colcon
+RUN pip3 install -U \
+    colcon-common-extensions \
+    vcstool \
+    pyserial
 
 # git identity
 RUN git config --global user.name "n1338495" \
@@ -67,5 +68,7 @@ RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> ~/.bashrc
 # Workspace
 WORKDIR /ros2_ws
 VOLUME /ros2_ws
+
+EXPOSE 9090
 
 CMD ["bash"]

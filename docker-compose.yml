@@ -11,7 +11,7 @@ services:
     runtime: nvidia
     privileged: true
     volumes:
-      - .:/ros2_ws
+      - ./src:/ros2_ws/src
     ports:
       - "9090:9090"
     environment:
