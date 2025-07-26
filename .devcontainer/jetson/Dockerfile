@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y \
     python3-rosdep \
     python3-argcomplete \
     wget \
-    ca-certificates &&\
+    ca-certificates \
     ros-${ROS_DISTRO}-desktop \
     libasio-dev \
     libssl-dev \
