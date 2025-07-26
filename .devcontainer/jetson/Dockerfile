@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM nvidiajetson/l4t-ros2-foxy-pytorch:32.5
+FROM nvidiajetson/l4t-ros2-foxy-pytorch:r32.5
 
 ENV ROS_DOMAIN_ID=0 \
     ROS_NAMESPACE=jetson \
