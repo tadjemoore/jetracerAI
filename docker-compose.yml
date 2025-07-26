@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  ros2:
+    build:
+      context: .
+      dockerfile: .devcontainer/jetson/Dockerfile
+    image: ros2-foxy-jetson
+    container_name: ros2_container
+    network_mode: host
+    runtime: nvidia
+    privileged: true
+    volumes:
+      - .:/ros2_ws
+    ports:
+      - "9090:9090"
+    environment:
+      - ROS_DOMAIN_ID=0
+    devices:
+      - "/dev/video0:/dev/video0"  # Adjust if you have multiple cameras
+      - "/dev/ttyUSB0:/dev/ttyUSB0"  # Adjust if you have multiple cameras
+    command: bash
