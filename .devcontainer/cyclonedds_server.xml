@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CycloneDDS>
+  <Domain id="any">
+    <General>
+      <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>
+      <AllowMulticast>false</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <DiscoveryServer>
+        <Id>1</Id>
+        <Port>7400</Port>
+      </DiscoveryServer>
+    </Discovery>
+  </Domain>
+</CycloneDDS>
