@@ -1,14 +1,11 @@
 # Dockerfile for ROS 2 Foxy on ARM64
-FROM arm64v8/ros:foxy
+FROM arm64v8/ros:foxy AS base
 
 # set environment variables
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy \
     LANG=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
-    ROS_DOMAIN_ID=0 \
-    CYCLONEDDS_URI=file:///root/cyclonedds.xml \
-    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp 
+    LC_ALL=en_US.UTF-8 
 
 # Install dependencies
 RUN apt-get update && apt-get install -y \
@@ -19,6 +16,10 @@ RUN apt-get update && apt-get install -y \
     iproute2 \
     net-tools \
     locales \
+    mesa-utils \
+    libgl1-mesa-glx \
+    x11-apps \
+    git \
     ros-${ROS_DISTRO}-turtlebot3-gazebo \
     ros-${ROS_DISTRO}-navigation2 \
     ros-${ROS_DISTRO}-nav2-bringup \
@@ -29,17 +30,14 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-joint-state-publisher-gui \
     ros-${ROS_DISTRO}-robot-state-publisher \
     ros-${ROS_DISTRO}-rviz2 \
-    mesa-utils \
-    libgl1-mesa-glx \
-    x11-apps \
     ros-${ROS_DISTRO}-demo-nodes-cpp \
     ros-${ROS_DISTRO}-image-tools \
     ros-${ROS_DISTRO}-v4l2-camera \
     ros-${ROS_DISTRO}-tf2-ros \
     ros-${ROS_DISTRO}-rosbridge-server \
     ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install pyserial
 
 # GIT configuration
 RUN git config --global user.name "N1338495" &&\
@@ -47,9 +45,6 @@ RUN git config --global user.name "N1338495" &&\
 
 # Set locale
 RUN locale-gen en_US en_US.UTF-8 && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
-
-# Install python packages
-RUN pip3 install pyserial
 
 # rosdep init
 RUN rosdep update
@@ -63,5 +58,4 @@ WORKDIR /ros2_ws
 VOLUME /ros2_ws
 
 # Default command
-CMD ["bash"] \
-    [ "ros2", "run", "cyclonedds", "ddsdiscovery"]
+CMD ["bash"]

@@ -2,29 +2,23 @@
     "name": "ROS 2 Foxy (ARM64)",
 
     "build":{
-        "dockerfile": "Dockerfile",
+        "dockerfile": ".devcontainer/mac/Dockerfile",
         "context": ".."
     },
-
-    "workspaceFolder": "/ros2_ws",
-
+    
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
-        "source=${localWorkspaceFolder}/.devcontainer/cyclonedds.xml,target=/root/cyclonedds.xml,type=bind",
         "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
     ],
-
+    
     "runArgs": [
         "--net=host",
-        "--ipc=host",
         "--privileged",
-        "--env", "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=no",
-        "--env", "DISPLAY=host.docker.internal:0",
-        "--env", "QT_X11_NO_MITSHM=1",
-        "--env", "RMW_IMPLEMENTATION=rmw_cyclonedds_cpp",
-        "--device=/dev/video0",
-        "--volume=/tmp/.X11-unix:/tmp/.X11-unix:rw"
     ],
+
+    "forwardPorts": [9090],
+
+    "workspaceFolder": "/ros2_ws",
 
     "settings": {
         "terminal.integrated.shell.linux": "bash"
@@ -48,5 +42,5 @@
 
     "remoteUser": "root",
 
-    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp && export DISPLAY=host.docker.internal:0 && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export DISPLAY=host.docker.internal:0 && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }

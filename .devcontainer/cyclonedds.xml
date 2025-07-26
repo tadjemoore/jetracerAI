@@ -1,12 +1,13 @@
 <CycloneDDS>
   <Domain>
     <General>
-      <Discovery>
-        <DiscoveryServer>
-          <Address>udp://<DISCOVERY_SERVER_IP>:11811</Address>
-        </DiscoveryServer>
-        <AllowMulticast>false</AllowMulticast>
-      </Discovery>
+      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+      <AllowMulticast>false</AllowMulticast>
     </General>
+    <Discovery>
+      <Peers>
+        <Peer address="10.53.137.156"/>
+      </Peers>
+    </Discovery>
   </Domain>
 </CycloneDDS>
