@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM nvcr.io/nvidia/l4t-ros2:r32.6.1
+FROM nvcr.io/nvidia/l4t-base:r36.2.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy
