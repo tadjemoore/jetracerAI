@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y\
     gnupg2 \
     lsb-release
 
-RUN && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | apt-key add - &&\
+RUN curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | apt-key add - &&\
     echo "deb http://packages.ros.org/ros2/ubuntu bionic main" > /etc/apt/sources.list.d/ros2-latest.list 
 
 RUN apt-get update && apt-get install -y \
