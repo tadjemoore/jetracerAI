@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y\
     gnupg2 \
     ca-certificates \
     build-essential \
-    ros-foxy-foxglove-bridge \
+    ros-foxy-foxglove-bridge &&\
     rm -rf /var/lib/apt/lists/*
 
 COPY ./ros2_ws /ros2_ws
