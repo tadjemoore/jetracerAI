@@ -12,12 +12,8 @@ RUN apt-get update && apt-get install -y\
     gnupg2 \
     ca-certificates \
     build-essential \
-    && curl -fsSL https://deb.nodesource.com/setup_16.x | bash - && \
-    apt-get install -y nodejs && \
+    ros-foxy-foxglove-bridge \
     rm -rf /var/lib/apt/lists/*
-
-# foxglove websocket
-RUN apt install -g @foxglove/ws-bridge
 
 COPY ./ros2_ws /ros2_ws
 RUN bash -c "source /opt/ros/foxy/setup.sh && \
