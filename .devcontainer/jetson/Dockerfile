@@ -5,14 +5,19 @@ FROM nvcr.io/nvidia/l4t-base:r36.2.0
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy
 
+RUN apt-get update && apt-get install -y software-properties-common && \
+    add-apt-repository universe && add-apt-repository multiverse
+
 # Install dev tools and ROS packages
 RUN apt-get update && apt-get install -y\
     curl \
     gnupg2 \
-    lsb-release \
-    && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | apt-key add - \
-    && echo "deb http://packages.ros.org/ros2/ubuntu bionic main" > /etc/apt/sources.list.d/ros2-latest.list \
-    && apt-get update && apt-get install -y \
+    lsb-release
+
+RUN && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | apt-key add - \
+    && echo "deb http://packages.ros.org/ros2/ubuntu bionic main" > /etc/apt/sources.list.d/ros2-latest.list 
+
+RUN apt-get update && apt-get install -y \
     build-essential \
     cmake \
     git \
@@ -21,7 +26,16 @@ RUN apt-get update && apt-get install -y\
     python3-argcomplete \
     wget \
     ca-certificates &&\
-    rm -rf /var/lib/apt/lists/*
+    ros-${ROS_DISTRO}-foxy-desktop \
+    libasio-dev \
+    libssl-dev \
+    libwebsocketpp-dev \
+    nlohman-json3-dev \
+    python3-bson \
+    python3-tornado \
+    python3 twisted \
+    python3-autobahn \
+    && rm -rf /var/lib/apt/lists/*
 
 #Upgrade pip, install colcon, vcstool
 RUN python3 -m pip install --upgrade pip && \
@@ -40,6 +54,7 @@ RUN git clone -b ros2 https://github.com/RobotWebTools/rosbridge_suite.git && \
 
 #Install dependencies for rosbridge
 WORKDIR /root/ros2_ws
+
 RUN rosdep install --from-paths src --ignore-src -r -y
 
 #Build WS
