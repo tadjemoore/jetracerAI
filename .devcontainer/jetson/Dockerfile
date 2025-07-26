@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM nvcr.io/nvidia/l4t-ros2-foxy-pytorch:r32.6.1
+FROM nvcr.io/nvidia/l4t-ros2:r32.6.1
 
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=foxy
