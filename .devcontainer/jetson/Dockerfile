@@ -26,14 +26,14 @@ RUN apt-get update && apt-get install -y \
     python3-argcomplete \
     wget \
     ca-certificates &&\
-    ros-${ROS_DISTRO}-foxy-desktop \
+    ros-${ROS_DISTRO}-desktop \
     libasio-dev \
     libssl-dev \
     libwebsocketpp-dev \
-    nlohman-json3-dev \
+    nlohmann-json3-dev \
     python3-bson \
     python3-tornado \
-    python3 twisted \
+    python3-twisted \
     python3-autobahn \
     && rm -rf /var/lib/apt/lists/*
 
