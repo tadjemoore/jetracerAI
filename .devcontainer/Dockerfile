@@ -38,11 +38,11 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-tf2-ros \
     ros-${ROS_DISTRO}-rosbridge-server \
     ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
+    git \
     && rm -rf /var/lib/apt/lists/*
 
 # GIT configuration
-RUN apt-get update && apt-get install -y git && \
-    git config --global user.name "N1338495" &&\
+RUN git config --global user.name "N1338495" &&\
     git config --global user.email "N1338495@my.ntu.ac.uk"
 
 # Set locale
@@ -63,4 +63,5 @@ WORKDIR /ros2_ws
 VOLUME /ros2_ws
 
 # Default command
-CMD ["bash"]
+CMD ["bash"] \
+    [ "ros2", "run", "cyclonedds", "ddsdiscovery"]
