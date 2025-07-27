@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<dds>
-  <participant>
-    <rtps>
-      <name>Participant_pubsub</name>
-      <useBuiltinTransports>true</useBuiltinTransports>
-    </rtps>
-  </participant>
-</dds>

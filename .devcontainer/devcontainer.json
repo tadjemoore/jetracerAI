@@ -2,7 +2,7 @@
     "name": "ROS 2 Foxy (ARM64)",
 
     "build":{
-        "dockerfile": ".devcontainer/mac/Dockerfile",
+        "dockerfile": "Dockerfile",
         "context": ".."
     },
     
