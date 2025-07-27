@@ -1,14 +1,24 @@
-# syntax=docker/dockerfile:1
+FROM dustynv/ros:humble-desktop-l4t-r34.1.1
 
-FROM dustynv/ros:humble-desktop-l4t-r32.7.1
+ENV DEBIAN_FRONTEND=noninteractive \
+    ROS_WORKSPACE=/ros2_ws
 
-WORKDIR /root/ros2_ws/src
+# Create workspace and clone foxglove_bridge
+RUN mkdir -p ${ROS_WORKSPACE}/src
+WORKDIR ${ROS_WORKSPACE}/src
+RUN git clone https://github.com/foxglove/foxglove_bridge.git
 
-RUN git clone -b main https://github.com/foxglove/ros-foxglove-bridge.git
+# Install dependencies and build
+WORKDIR ${ROS_WORKSPACE}
+RUN apt-get update && apt-get install -y \
+    python3-colcon-common-extensions \
+    python3-pip \
+    && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /root/ros2_ws
-RUN rosdep update && rosdep install --from-paths src --ignore-src -r -y
+RUN /bin/bash -c ". /opt/ros/humble/setup.bash && \
+    rosdep update && \
+    rosdep install --from-paths src --ignore-src -r -y && \
+    colcon build"
 
-RUN colcon build --symlink-install
-
-RUN echo "source /root/ros2_ws/isntall/setup.bash" >> ~/.bashrc
+# Source the workspace on container start
+RUN echo "source ${ROS_WORKSPACE}/install/setup.bash" >> /root/.bashrc
