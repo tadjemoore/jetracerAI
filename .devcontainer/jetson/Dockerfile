@@ -4,6 +4,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=humble \
     ROS_WORKSPACE=/ros2_ws
 
+# Refresh GPG keys for ROS + Kitware
+RUN apt-get update && apt-get install -y curl gnupg2 lsb-release && \
+    curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key | apt-key add - && \
+    curl -sSL https://apt.kitware.com/keys/kitware-archive-latest.asc | apt-key add -
+
 # Install extra build tools
 RUN apt-get update && apt-get install -y \
     python3-colcon-common-extensions \
