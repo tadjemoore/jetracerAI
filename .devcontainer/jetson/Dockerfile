@@ -7,10 +7,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # Remove old keys, install tools, add new keys, install dependencies
 RUN apt-key del F42ED6FBAB17C654 || true && \
     apt-key del 16FAAD7AF99A65E2 || true && \
-    apt-get update && apt-get install -y curl gnupg2 lsb-release python3-colcon-common-extensions python3-vcstool python3-rosdep git wget && \
     rm -f /etc/apt/trusted.gpg.d/kitware.gpg /etc/apt/trusted.gpg.d/ros2.gpg && \
+    apt-get update && apt-get install -y curl gnupg2 lsb-release python3-colcon-common-extensions python3-vcstool python3-rosdep git wget && \
     curl -fsSL https://apt.kitware.com/keys/kitware-archive-latest.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/kitware.gpg && \
-    curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/ros2.gpg && \
+    curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/ros2.gpg && \
     apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
