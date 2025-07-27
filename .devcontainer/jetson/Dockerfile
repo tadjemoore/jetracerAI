@@ -4,6 +4,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=humble \
     ROS_WORKSPACE=/ros2_ws
 
+# Remove old keys first (ROS + Kitware)
+RUN apt-key del F42ED6FBAB17C654 || true && \
+    apt-key del 16FAAD7AF99A65E2 || true
+
+# Install curl & gnupg to fetch new keys
+RUN apt-get update && apt-get install -y curl gnupg2 lsb-release
+
 # Refresh GPG keys for ROS + Kitware
 RUN apt-get update && apt-get install -y curl gnupg2 lsb-release && \
     curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key | apt-key add - && \
