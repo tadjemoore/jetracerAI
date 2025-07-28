@@ -1,0 +1,4 @@
+battery_monitor_node:
+  ros__parameters:
+    adc_channel: 0
+    low_battery_threshold: 11.0

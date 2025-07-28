@@ -1,0 +1,5 @@
+wheel_encoder_node:
+  ros__parameters:
+    left_encoder_pin: 17
+    right_encoder_pin: 27
+    ticks_per_rev: 2048

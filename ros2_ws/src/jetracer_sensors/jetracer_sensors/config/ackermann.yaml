@@ -1,0 +1,6 @@
+ackermann_driver:
+  ros__parameters:
+    max_speed: 1.0
+    max_steering_angle: 0.5
+    pwm_channel_steering: 0
+    pwm_channel_steering: 1
