@@ -30,7 +30,7 @@ def generate_launch_description():
         ("jetracer_sensors", "oled_display_node", "oled_display", None),
         ("rplidar_ros", "rplidar_node", "rplidar", [{'serial_port': '/dev/ttyACM1', 'frame_id': 'laser'}]),
         ("csi_camera", "csi_camera_node", "camera", [{'image_size': [640, 480], 'frame_rate': 30}]),
-        ("jetracer_control", "ackermann_driver", "ackermann_driver","ackermann.yaml"),
+        ("jetracer_control", "ackermann_driver", "ackermann_driver",[{"i2c_bus":1}, {"i2c_address": 0x10}]),
         ("jetracer_control", "rp2040_interface_node", "rp2040_interface", "rp2040.yaml")
     ]
     nodes =[
