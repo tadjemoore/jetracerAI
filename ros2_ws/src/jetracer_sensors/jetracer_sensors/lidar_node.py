@@ -1,3 +1,4 @@
+#for simulation, see RPLidar 
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
@@ -20,9 +21,9 @@ class LidarNode(Node):
         self.angle_min = -math.pi / 2  # -90 degrees
         self.angle_max = math.pi / 2   # 90 degrees
         self.angle_increment = math.pi / 180  # 1 degree
-        self.scan_mg.scan_time = timer_period
+        self.scan_msg.scan_time = timer_period
         self.range_min = 0.1  # Minimum range in meters
-        self.range_max = 10.0  # Maximum range in meters
+        self.range_max = 12.0  # Maximum range in meters
 
         self.num_readings = int((self.angle_max - self.angle_min) / self.angle_increment) + 1
 

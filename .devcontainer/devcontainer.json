@@ -1,5 +1,5 @@
 {
-    "name": "ROS 2 Foxy (ARM64)",
+    "name": "ROS 2 Humble (ARM64)",
 
     "build":{
         "dockerfile": "Dockerfile",
@@ -8,12 +8,18 @@
     
     "mounts": [
         "source=${localWorkspaceFolder}/ros2_ws,target=/ros2_ws,type=bind",
-        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached"
+        "source=${env:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached",
+        "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind,consistency=cached"
     ],
-    
+
+    "containerEnv": {
+        "DISPLAY": "unix:0"
+    },
+
     "runArgs": [
         "--net=host",
         "--privileged",
+        "-e", "DISPLAY=${env:DISPLAY}"
     ],
 
     "forwardPorts": [9090],
@@ -42,5 +48,5 @@
 
     "remoteUser": "root",
 
-    "postCreateCommand": "bash -lc 'source /opt/ros/foxy/setup.bash && export DISPLAY=host.docker.internal:0 && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
+    "postCreateCommand": "bash -lc 'source /opt/ros/humble/setup.bash && export DISPLAY=host.docker.internal:0 && rosdep update && rosdep install --from-paths src  --ignore-src -r -y && colcon build --symlink-install'"
 }

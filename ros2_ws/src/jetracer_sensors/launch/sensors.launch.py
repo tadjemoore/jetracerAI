@@ -6,7 +6,7 @@ from launch_ros.substitutions import FindPackageShare
 TODO = "code quality  \
         resolve so its easier to add new nodes"
 
-def create_node(package, executable, name, parameters=NONE, output="screen"):
+def create_node(package, executable, name, parameters=None, output="screen"):
     if parameters and isinstance(parameters, str):
         parameters = [PathJoinSubstitution([FindPackageShare(package),'config', parameters])]
     elif parameters and isinstance(parameters, dict):
@@ -28,7 +28,7 @@ def generate_launch_description():
         ("jetbot_sensors", "battery_monitor_node", "battery_monitor", "battery.yaml"),
         ("jetbot_sensors", "wheel_encoder_node", "wheel_encoder", "encoders.yaml"),
         ("jetbot_sensors", "oled_display_node", "oled_display", None),
-        ("rplidar_ros", "rplidar_node", "rplidar", [{'serial_port': '/dev/ttyUSB0', 'frame_id': 'laser_frame'}]),
+        ("rplidar_ros", "rplidar_node", "rplidar", [{'serial_port': '/dev/ttyACM1', 'frame_id': 'laser'}]),
         ("csi_camera", "csi_camera_node", "camera", [{'image_size': [640, 480], 'frame_rate': 30}]),
         ("jetracer_control", "ackermann_driver", "ackermann_driver","ackermann.yaml"),
         ("jetracer_control", "rp2040_interface_node", "rp2040_interface", "rp2040.yaml")

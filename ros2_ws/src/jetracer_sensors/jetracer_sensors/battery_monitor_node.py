@@ -1,42 +1,55 @@
 import rclpy
 from rclpy.node import Node
+from rclpy.publisher import Publisher
 from sensor_msgs.msg import BatteryState
-import smbus2
-TODO = "smbus2 is not installed, \
-        codde quality \
-        I2C addresses \
-        error handling needs added"
+from jetracer_control.rp2040_interface import RP2040Interface
 
 class BatteryMonitorNode(Node):
     def __init__(self):
-        super().__init__('battery_monitor_node')
-        self.publisher_ = self.create_publisher(BatteryState, '/battery_state', 10)
-        self.timer = self.create_timer(1.0, self.read_and_publish_battery_data)
-        self.bus = smbus2.SMBus(1)  # Use the appropriate bus number
-        self.address = 0x40  # I2C address of the battery monitor (default is 0x40, change if needed)
+        super().__init__('battery_monitor')
+        self.declare_parameter('i2c_bus',1)
+        self.declare_parameter('i2c_address', 0x10)
+        self.declare_parameter('topic', 'battery_state')
+        self.declare_parameter('rate', 1.0) # 1 hz
 
-    def read_register(self, reg):
-        high = self.bus.read_byte_data(self.address, reg)
-        low = self.bus.read_byte_data(self.address, reg + 1)
-        return (high << 8) + low
+        bus = self.get_parameter('i2c_bus').value
+        addr = self.get_parameter('i2c_address').value
+        self.rp2040 = RP2040Interface(bus_num=bus, addr=addr)
 
-    def read_and_publish_battery_voltage(self):
+        self.pub = self.create_publisher(BatteryState, self.get_parameter('topic').value, 10)
+        self.create_timer(1.0 / self.get_parameter('rate').value, self.publish_battery)
+        self.get_logger().info("Battery monitor started")
+    
+    def publish_battery(self):
+        try:
+            voltage = self.rp2040.read_battery()
+        except Exception as e:
+            self.get_logger().warn(f"Battery read failed: {e}")
+            return
+        
         msg = BatteryState()
-        raw_voltage = self.read_register(0x02)  # Read the voltage register
-        msg.voltage = raw_voltage * 0.00125  # Convert to volts (assuming raw value is in mV)
-        self.publisher_.publish(msg)
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.voltage = voltage
+        msg.current = float('nan') #not implemented
+        msg.capacity = float('nan')
+        msg.design_capacity = float('nan')
+        msg.percentage = min(max((voltage - 9.0) / (12.6 - 9.0), 0.0), 1.0) #3s Li-ion estimate
+        msg.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_DISCHARGING
+        msg.present = True
 
-    def read_and_publish_battery_data(self):
-        battery_msg = BatteryState()
-        battery_msg.voltage = self.read_and_publish_battery_voltage()
-        battery_msg.percentage = 1.0  # Placeholder for percentage
-        battery_msg.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_UNKNOWN
-        battery_msg.power_supply_health = BatteryState.POWER_SUPPLY_HEALTH_UNKNOWN
-        self.publisher_.publish(battery_msg)
+        self.pub.publish(msg)
+
+    def destroy_node(self):
+        self.rp2040.close()
+        return super().destroy_node()
 
 def main(args=None):
     rclpy.init(args=args)
     node = BatteryMonitorNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()

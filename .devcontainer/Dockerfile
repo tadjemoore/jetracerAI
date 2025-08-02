@@ -1,9 +1,9 @@
 # Dockerfile for ROS 2 Foxy on ARM64
-FROM arm64v8/ros:foxy AS base
+FROM arm64v8/ros:humble AS base
 
 # set environment variables
 ENV DEBIAN_FRONTEND=noninteractive \
-    ROS_DISTRO=foxy \
+    ROS_DISTRO=humble \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 
 
@@ -20,12 +20,6 @@ RUN apt-get update && apt-get install -y \
     libgl1-mesa-glx \
     x11-apps \
     git \
-    ros-${ROS_DISTRO}-turtlebot3-gazebo \
-    ros-${ROS_DISTRO}-navigation2 \
-    ros-${ROS_DISTRO}-nav2-bringup \
-    ros-${ROS_DISTRO}-gazebo-ros-pkgs \
-    ros-${ROS_DISTRO}-gazebo-ros \
-    ros-${ROS_DISTRO}-gazebo-plugins \
     ros-${ROS_DISTRO}-xacro \
     ros-${ROS_DISTRO}-joint-state-publisher-gui \
     ros-${ROS_DISTRO}-robot-state-publisher \
