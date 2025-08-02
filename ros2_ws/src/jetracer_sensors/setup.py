@@ -2,7 +2,7 @@ from setuptools import setup
 from glob import glob
 import os
 
-package_name = 'jetbot_sensors'
+package_name = 'jetracer_sensors'
 
 setup(
     name=package_name,
@@ -23,12 +23,12 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'imu_sensor_node = jetbot_sensors.imu_sensor_node:main',
-            'battery_monitor_node = jetbot_sensors.battery_monitor_node:main',
-            'wheel_encoder_node = jetbot_sensors.wheel_encoder_node:main',
-            'oled_display_node = jetbot_sensors.oled_display_node:main',
-            'csi_camera_node = jetbot_sensors.csi_camera_node:main',
-            'lidar_node = jetbot_sensors.lidar_node:main',
+            'imu_sensor_node = jetracer_sensors.imu_sensor_node:main',
+            'battery_monitor_node = jetracer_sensors.battery_monitor_node:main',
+            'wheel_encoder_node = jetracer_sensors.wheel_encoder_node:main',
+            'oled_display_node = jetracer_sensors.oled_display_node:main',
+            'csi_camera_node = jetracer_sensors.csi_camera_node:main',
+            'lidar_node = jetracer_sensors.lidar_node:main',
         ],
     },
 )

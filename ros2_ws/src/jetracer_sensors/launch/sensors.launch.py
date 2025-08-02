@@ -24,10 +24,10 @@ def create_node(package, executable, name, parameters=None, output="screen"):
 def generate_launch_description():
 
     sensor_nodes_config = [
-        ("jetbot_sensors", "imu_sensor_node", "imu_sensor", "imu.yaml"),
-        ("jetbot_sensors", "battery_monitor_node", "battery_monitor", "battery.yaml"),
-        ("jetbot_sensors", "wheel_encoder_node", "wheel_encoder", "encoders.yaml"),
-        ("jetbot_sensors", "oled_display_node", "oled_display", None),
+        ("jetracer_sensors", "imu_sensor_node", "imu_sensor", "imu.yaml"),
+        ("jetracer_sensors", "battery_monitor_node", "battery_monitor", "battery.yaml"),
+        ("jetracer_sensors", "wheel_encoder_node", "wheel_encoder", "encoders.yaml"),
+        ("jetracer_sensors", "oled_display_node", "oled_display", None),
         ("rplidar_ros", "rplidar_node", "rplidar", [{'serial_port': '/dev/ttyACM1', 'frame_id': 'laser'}]),
         ("csi_camera", "csi_camera_node", "camera", [{'image_size': [640, 480], 'frame_rate': 30}]),
         ("jetracer_control", "ackermann_driver", "ackermann_driver","ackermann.yaml"),

@@ -6,7 +6,7 @@ from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Quaternion, TransformStamped
 from tf_transformations import quaternion_from_euler
 from tf2_ros import transform_broadcaster
-from .rp2040_interface import RP2040Interface
+from jetracer_control.rp2040_interface import RP2040Interface
 
 
 class WheelEncoderNode(Node):
