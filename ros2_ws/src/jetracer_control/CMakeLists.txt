@@ -37,5 +37,5 @@ endif()
 
 add_executable(ackermann_driver src/ackermann_driver.cpp)
 ament_target_dependencies(ackermann_driver rclcpp ackermann_msgs)
-isntall(TARGETS ackermann_driver DESTINATION lib/${PROJECT_NAME})
+install(TARGETS ackermann_driver DESTINATION lib/${PROJECT_NAME})
 ament_package()
