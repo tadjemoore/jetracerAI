@@ -13,6 +13,7 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
+        ('share/' + package_name + '/config', glob('config/*.yaml'))
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -28,7 +29,7 @@ setup(
             'wheel_encoder_node = jetracer_sensors.wheel_encoder_node:main',
             'oled_display_node = jetracer_sensors.oled_display_node:main',
             'csi_camera_node = jetracer_sensors.csi_camera_node:main',
-            'lidar_node = jetracer_sensors.lidar_node:main',
+            'rpilidar_node = jetracer_sensors.lidar_node:main',
         ],
     },
 )
