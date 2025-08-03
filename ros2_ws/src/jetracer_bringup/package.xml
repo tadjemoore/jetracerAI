@@ -18,7 +18,7 @@
   <exec_depend>jetracer_control</exec_depend>
   <exec_depend>jetracer_common</exec_depend>
   <exec_depend>rplidar_ros</exec_depend>
-  <exec_depend>CSI-Camera</exec_depend>
+  <exec_depend>csi_camera</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>
