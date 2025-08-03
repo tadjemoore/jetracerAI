@@ -11,7 +11,7 @@ def gstreamer_pipeline(
     capture_height=1080,
     display_width=960,
     display_height=540,
-    framerate=30,
+    framerate=60,
     flip_method=0,
 ):
     return(
@@ -20,7 +20,7 @@ def gstreamer_pipeline(
         "nvvidconv flip-method=%d ! "
         "video/x-raw, width=(int)%d, height=(int)%d, format=(string)BGRx ! "
         "videoconvert ! "
-        "video/x-raw, format=(string)BGR ! appsink appsink max-buffers=1 drop=True"
+        "video/x-raw, format=(string)BGR ! appsink max-buffers=1 drop=True"
         %(
             sensor_id,
             capture_width,
