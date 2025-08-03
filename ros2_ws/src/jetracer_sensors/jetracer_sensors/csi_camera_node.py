@@ -45,7 +45,7 @@ class CSICameraNode(Node):
             self.get_logger().error("Unable to open camera")
             raise RuntimeError("Unable to open camera")
         
-        timer_period = 1.0 / 30.0 #30 hz
+        timer_period = 1.0 / 10.0 #30 hz
         self.timer = self.create_timer(timer_period, self.timer_callback)
 
     def timer_callback(self):
