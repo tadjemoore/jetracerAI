@@ -39,7 +39,7 @@ class CSICameraNode(Node):
         self.bridge = CvBridge()
 
         # GStreamer pipeline for Jetson CSI camera
-        self.cap = cv2.VideoCapture(0)
+        self.cap = cv2.VideoCapture(gstreamer_pipeline(flip_method=0), cv2.CAP_GSTREAMER)
 
         if not self.cap.isOpened():
             self.get_logger().error("Unable to open camera")
