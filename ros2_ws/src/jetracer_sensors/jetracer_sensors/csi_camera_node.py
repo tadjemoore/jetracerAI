@@ -35,18 +35,41 @@ def gstreamer_pipeline(
 class CSICameraNode(Node):
     def __init__(self):
         super().__init__('csi_camera_node')
-        self.publisher_ = self.create_publisher(Image, 'camera/image_raw', 10)
-        self.bridge = CvBridge()
+        self.declare_parameter('sensor_id', 0)
+        self.declare_parameter('image_size', [960, 540])
+        self.declare_parameter('capture_size', [1920, 1080])
+        self.declare_parameter('frame_rate', 30)
+        self.declare_parameter('flip_method', 0)
 
-        # GStreamer pipeline for Jetson CSI camera
+        sensor_id = self.get_parameter('sensor_id').value
+        display_size = self.get_parameter('image_size').value
+        capture_size = self.get_parameter('capture_size').value
+        frame_rate = self.get_parameter('frame_rate').value
+        flip_method = self.get_parameter('flip_method').value
+
+        # build pipeline
+        pipeline = gstreamer_pipeline(
+            sensor_id=sensor_id,
+            capture_width=capture_size[0],
+            capture_height=capture_size[1],
+            display_width=display_size[0],
+            display_height=display_size[1],
+            framerate=frame_rate,
+            flip_method=flip_method,
+        )
+
         self.cap = cv2.VideoCapture(gstreamer_pipeline(flip_method=0), cv2.CAP_GSTREAMER)
-
         if not self.cap.isOpened():
             self.get_logger().error("Unable to open camera")
             raise RuntimeError("Unable to open camera")
         
-        timer_period = 1.0 / 10.0 #30 hz
+        self.bridge = CvBridge()
+        self.publisher_ = self.create_publisher(Image, 'camera/image_raw', 10)
+        
+        timer_period = 1.0 / frame_rate #30 hz
         self.timer = self.create_timer(timer_period, self.timer_callback)
+
+        self.get_logger().info(f"Camera started with {display_size[0]}x{display_size[1]} @ {frame_rate}fps")
 
     def timer_callback(self):
         ret, frame = self.cap.read()
@@ -57,6 +80,7 @@ class CSICameraNode(Node):
         image_msg = self.bridge.cv2_to_imgmsg(frame, encoding='bgr8')
         image_msg.header.stamp = self.get_clock().now().to_msg()
         self.publisher_.publish(image_msg)
+        
 def main(args=None):
     rclpy.init(args=args)
     node = CSICameraNode()

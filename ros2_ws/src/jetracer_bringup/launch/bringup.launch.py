@@ -23,8 +23,8 @@ def generate_launch_description():
         ("jetracer_sensors", "imu_sensor_node", "imu_sensor", "imu.yaml"),
         ("jetracer_sensors", "battery_monitor_node", "battery_monitor", "battery.yaml"),
         ("jetracer_sensors", "wheel_encoder_node", "wheel_encoder", "encoders.yaml"),
+        ("jetracer_sensors", "csi_camera_node", "camera", {'image_size': [640, 480], 'frame_rate': 30, 'flip_method': 0}),
         ("rplidar_ros", "rplidar_node", "rplidar", {'serial_port': '/dev/ttyACM1', 'frame_id': 'laser'}),
-        ("csi_camera", "csi_camera_node", "camera", {'image_size': [640, 480], 'frame_rate': 30}),
     ]
 
     control_nodes = [
