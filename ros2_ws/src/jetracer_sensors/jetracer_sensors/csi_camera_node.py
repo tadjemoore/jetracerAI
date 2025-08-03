@@ -4,12 +4,6 @@ from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import cv2
 # node adapted from https://github.com/JetsonHacksNano/CSI-Camera/blob/master/simple_camera.py
-TODO = "Implement camera initialization, \
-       set up GStreamer pipeline, \
-       capture images, \
-       convert to ROS Image message, \
-       and publish the image \
-       code quality and performance"
 
 def gstreamer_pipeline(
     sensor_id=0,
@@ -22,7 +16,7 @@ def gstreamer_pipeline(
 ):
     return(
         "nvarguscamerasrc sensor-id=%d ! "
-        "video/x-raw(memory:NVMM), width=(int)%d, height=(int)%d, framrate(fraction)%d/1 ! "
+        "video/x-raw(memory:NVMM), width=(int)%d, height=(int)%d, framerate(fraction)%d/1 ! "
         "nvvidconv flip-method=%d !"
         "video/x-raw, width=(int)%d, height=(int)%d, format(string)BGRx ! "
         "videoconvert ! "
@@ -48,7 +42,7 @@ class CSICameraNode(Node):
         self.cap = cv2.VideoCapture(gstreamer_pipeline(flip_method=0), cv2.CAP_GSTREAMER)
 
         if not self.cap.isOpened():
-            self.get_logger().error("Unable to open camer")
+            self.get_logger().error("Unable to open camera")
             raise RuntimeError("Unable to open camera")
         
         timer_period = 1.0 / 3.0 #30 hz
