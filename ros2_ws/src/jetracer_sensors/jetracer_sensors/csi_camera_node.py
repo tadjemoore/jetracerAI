@@ -20,8 +20,7 @@ def gstreamer_pipeline(
         "nvvidconv flip-method=%d ! "
         "video/x-raw, width=(int)%d, height=(int)%d, format=(string)BGRx ! "
         "videoconvert ! "
-        "video/x-raw, format=(string)BGR ! appsink"
-        "appsink max-buffers=1 drop=True"
+        "video/x-raw, format=(string)BGR ! appsink appsink max-buffers=1 drop=True"
         %(
             sensor_id,
             capture_width,
