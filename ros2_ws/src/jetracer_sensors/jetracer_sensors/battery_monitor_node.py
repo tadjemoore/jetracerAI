@@ -2,7 +2,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.publisher import Publisher
 from sensor_msgs.msg import BatteryState
-from jetracer_control.rp2040_interface import RP2040Interface
+from jetracer_common.rp2040_interface import RP2040Interface
 
 class BatteryMonitorNode(Node):
     def __init__(self):

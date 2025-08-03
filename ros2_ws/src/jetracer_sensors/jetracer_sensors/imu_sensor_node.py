@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
-from jetracer_control.rp2040_interface import RP2040Interface
+from jetracer_common.rp2040_interface import RP2040Interface
 TODO = "code quality can be improved"
 
 class ImuSensorNode(Node):
