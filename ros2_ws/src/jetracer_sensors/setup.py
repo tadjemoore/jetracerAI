@@ -1,6 +1,5 @@
 from setuptools import setup
 from glob import glob
-import os
 
 package_name = 'jetracer_sensors'
 
@@ -29,7 +28,7 @@ setup(
             'wheel_encoder_node = jetracer_sensors.wheel_encoder_node:main',
             'oled_display_node = jetracer_sensors.oled_display_node:main',
             'csi_camera_node = jetracer_sensors.csi_camera_node:main',
-            'rpilidar_node = jetracer_sensors.lidar_node:main',
+            'rplidar_node = jetracer_sensors.lidar_node:main',
         ],
     },
 )
