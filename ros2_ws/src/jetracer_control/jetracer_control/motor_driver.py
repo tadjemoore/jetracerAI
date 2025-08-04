@@ -4,7 +4,7 @@ import rclpy
 from rclpy.node import Node
 from ackermann_msgs.msg import AckermannDrive
 from jetracer_control.ackermann_controller import AckermannController
-from hardware_interface import MotorHardWareInterface
+from jetracer_control.hardware_interface import MotorHardwareInterface
 
 class MotorController(Node):
     def __init__(self):
@@ -27,13 +27,13 @@ class MotorController(Node):
         servo_max = self.get_parameter('servo_max_angle').value
         wheelbase = self.get_parameter('wheelbase').value
         track_width = self.get_parameter('track_width').value
+        cmd_topic = self.get_parameter('cmd_topic').value
 
         self.ackermann = AckermannController(wheelbase, track_width)
-        self.hardware = MotorHardWareInterface(bus, addr, servo_channel, servo_min, servo_max)
-
+        self.hardware = MotorHardwareInterface(bus, addr, servo_channel, servo_min, servo_max)
         self.sub = self.create_subscription(
             AckermannDrive,
-            self.get_parameter('cmd_topic').value,
+            cmd_topic,
             self.drive_callback,
             10,
         )
