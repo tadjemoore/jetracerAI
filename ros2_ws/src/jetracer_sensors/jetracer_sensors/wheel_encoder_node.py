@@ -4,7 +4,7 @@ import math
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Quaternion, TransformStamped
-from tf_transformations import quaternion_from_euler
+from transforms3d.euler import euler2quat
 from tf2_ros import transform_broadcaster
 from encoder_interface import EncoderHardwareInterface
 from odometry_estimator import OdometryEstimator
@@ -69,7 +69,7 @@ class WheelEncoderNode(Node):
         odom_msg.child_frame_id = 'base_link'
         odom_msg.pose.pose.position.x = x
         odom_msg.pose.pose.position.y = y
-        quat = quaternion_from_euler(0, 0, theta)
+        quat = euler2quat(x, y, theta)
         odom_msg.pose.pose.orientation = Quaternion(x=quat[0], y=quat[1], z=quat[2], w=quat[3])
         odom_msg.twist.twist.linear.x = linear_velocity
         odom_msg.twist.twist.angular.z = angular_velocity
