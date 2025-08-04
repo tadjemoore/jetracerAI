@@ -6,7 +6,7 @@ from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Quaternion, TransformStamped
 from transforms3d.euler import euler2quat
 from tf2_ros import transform_broadcaster
-from encoder_interface import EncoderHardwareInterface
+from jetracer_sensors.encoder_interface import EncoderHardwareInterface
 from odometry_estimator import OdometryEstimator
 
 class WheelEncoderNode(Node):
@@ -38,7 +38,7 @@ class WheelEncoderNode(Node):
         topic = self.get_parameter('topic').value
         rate = self.get_parameter('rate').value
         wheel_radius = self.get_parameter('wheel_radius').value
-        wheel_base = self.get_parameter('wheelbase').value
+        wheel_base = self.get_parameter('wheel_base').value
         ticks_per_rev = self.get_parameter('ticks_per_rev').value
 
         self.hardware = EncoderHardwareInterface(bus, addr)

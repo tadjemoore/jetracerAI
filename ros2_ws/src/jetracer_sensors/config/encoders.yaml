@@ -1,5 +1,9 @@
 wheel_encoder_node:
   ros__parameters:
-    left_encoder_pin: 17
-    right_encoder_pin: 27
-    ticks_per_rev: 2048
+    i2c_bus: 1
+    i2c_address: 16
+    topic: 'odom'
+    rate: 30.0
+    wheel_radius: 0.034
+    wheel_base: 0.1652
+    ticks_per_rev: 1440

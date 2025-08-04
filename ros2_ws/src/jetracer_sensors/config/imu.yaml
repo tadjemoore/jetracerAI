@@ -1,5 +1,7 @@
 imu_sensor_node:
   ros__parameters:
-  port: "/dev/ttyUSB0"
-  baud_rate: 115200
-  frame_id: "imu_link"
+    i2c_bus: 1
+    i2c_address: 16
+    topic: 'imu/data_raw'
+    rate: 50.0
+    frame_id: 'imu_link'

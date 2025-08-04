@@ -3,7 +3,7 @@
 import rclpy
 from rclpy.node import Node
 from ackermann_msgs.msg import AckermannDrive
-from ackermann_controller import AckermannController
+from jetracer_control.ackermann_controller import AckermannController
 from hardware_interface import MotorHardWareInterface
 
 class MotorController(Node):
