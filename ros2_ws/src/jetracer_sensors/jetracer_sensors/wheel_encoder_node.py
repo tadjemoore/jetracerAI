@@ -7,7 +7,7 @@ from geometry_msgs.msg import Quaternion, TransformStamped
 from transforms3d.euler import euler2quat
 from tf2_ros import transform_broadcaster
 from jetracer_sensors.encoder_interface import EncoderHardwareInterface
-from odometry_estimator import OdometryEstimator
+from jetracer_sensors.odometry_estimator import OdometryEstimator
 
 class WheelEncoderNode(Node):
     def __init__(self):
