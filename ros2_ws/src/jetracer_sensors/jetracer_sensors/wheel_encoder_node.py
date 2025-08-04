@@ -5,7 +5,7 @@ from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Quaternion, TransformStamped
 from transforms3d.euler import euler2quat
-from tf2_ros import transform_broadcaster
+from tf2_ros import TransformBroadcaster
 from jetracer_sensors.encoder_interface import EncoderHardwareInterface
 from jetracer_sensors.odometry_estimator import OdometryEstimator
 
