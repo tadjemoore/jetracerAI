@@ -1,5 +1,5 @@
 from typing import Any
-from jetracer_common.jetracer_common.rp2040_interface import RP2040Interface
+from jetracer_common.rp2040_interface import RP2040Interface
 
 class EncoderHardwareInterface:
     def __init__(self, bus, addr):

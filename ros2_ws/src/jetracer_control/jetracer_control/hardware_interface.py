@@ -1,4 +1,4 @@
-from jetracer_common.jetracer_common.rp2040_interface import RP2040Interface
+from jetracer_common.rp2040_interface import RP2040Interface
 from adafruit_servokit import ServoKit
 
 class MotorHardwareInterface:
