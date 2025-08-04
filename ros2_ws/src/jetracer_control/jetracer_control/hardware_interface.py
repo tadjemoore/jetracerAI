@@ -2,7 +2,7 @@ from jetracer_common import rp2040_interface
 from adafruit_servokit import ServoKit
 
 class MotorHardwareInterface:
-    def __init__(self, i2c_bus, i2c_addr, servo_channel, servo_min, servo_max):
+    def __init__(self, bus, addr, servo_channel, servo_min, servo_max):
         self.rp2040 = RP2040Interface(bus_num=bus, addr=addr) #rp2040 interface
         self.servo_kit = ServoKit(channels=16)
         self.servo_channel = servo_channel
