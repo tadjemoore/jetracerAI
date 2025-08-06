@@ -2,7 +2,7 @@
 #and https://github.com/dusty-nv/jetbot_ros/blob/master/jetbot_ros/motors_waveshare.py
 import rclpy
 from rclpy.node import Node
-from ackermann_msgs.msg import AckermannDrive
+from geometry_msgs.msg import Twist
 from jetracer_control.ackermann_controller import AckermannController
 from jetracer_control.hardware_interface import MotorHardwareInterface
 
@@ -17,7 +17,8 @@ class MotorController(Node):
         self.declare_parameter('servo_max_angle', 150)
         self.declare_parameter('wheelbase', 0.034)
         self.declare_parameter('track_width', 0.1652)
-        self.declare_parameter('cmd_topic', 'cmd_drive')
+        self.declare_parameter('max_speed', 1.0)
+        self.declare_parameter('cmd_topic', 'cmd_vel')
 
         # params
         bus = self.get_parameter('i2c_bus').value
@@ -27,28 +28,31 @@ class MotorController(Node):
         servo_max = self.get_parameter('servo_max_angle').value
         wheelbase = self.get_parameter('wheelbase').value
         track_width = self.get_parameter('track_width').value
+        max_speed = self.get_parameter('max_speed').value
         cmd_topic = self.get_parameter('cmd_topic').value
 
         self.ackermann = AckermannController(wheelbase, track_width)
-        self.hardware = MotorHardwareInterface(bus, addr, servo_channel, servo_min, servo_max)
+        self.hardware = MotorHardwareInterface(bus, addr, servo_channel, servo_min, servo_max, max_speed)
         self.sub = self.create_subscription(
-            AckermannDrive,
+            Twist,
             cmd_topic,
             self.drive_callback,
             10,
         )
 
-        self.get_logger().info(f"Motor/Servo ready, listening on {self.get_parameter('cmd_topic').value}")
+        self.get_logger().info(f"Motor/Servo ready, listening on '{cmd_topic}")
 
-    def drive_callback(self, msg: AckermannDrive):
-        # speed[-1,1] steering [1,-1]
-        speed = max(min(msg.speed, 1.0), -1.0) #throttle
-        steering = max(min(msg.steering_angle, 1.0), -1.0) #steering
+    def drive_callback(self, msg: Twist):
+        speed = msg.linear.x # m/s
+        yaw_rate = msg.angular.z # rads/s
 
-        velocity_left, velocity_right = self.ackermann.compute_wheel_speeds(speed, steering)
+        velocity_left, velocity_right, steering_angle = self.ackermann.compute_wheel_speeds(speed, yaw_rate)
+        self.get_logger().info(f"Wheels speeds: Left={velocity_left:.2f}, Right={velocity_right:.2f}")
 
         try:
-            self.hardware.set_motor_and_steering(velocity_left, velocity_right, steering)
+            self.hardware.set_motor_and_steering(velocity_left, velocity_right, steering_angle)
+            self.get_logger().info(f"Motor/Steering sent")
+
         except Exception as e:
             self.get_logger().warn(f"Hardware error: {e}")
 

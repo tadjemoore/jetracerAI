@@ -67,9 +67,11 @@ class WheelEncoderNode(Node):
         odom_msg.header.stamp = self.get_clock().now().to_msg()
         odom_msg.header.frame_id = 'odom'
         odom_msg.child_frame_id = 'base_link'
+        
         odom_msg.pose.pose.position.x = x
         odom_msg.pose.pose.position.y = y
-        quat = euler2quat(x, y, theta)
+
+        quat = euler2quat(0, 0, theta)
         odom_msg.pose.pose.orientation = Quaternion(x=quat[0], y=quat[1], z=quat[2], w=quat[3])
         odom_msg.twist.twist.linear.x = linear_velocity
         odom_msg.twist.twist.angular.z = angular_velocity
@@ -81,8 +83,8 @@ class WheelEncoderNode(Node):
         transform.header.stamp = odom_msg.header.stamp
         transform.header.frame_id = 'odom'
         transform.child_frame_id = 'base_link'
-        transform.transform.translation.x = self.x
-        transform.transform.translation.y = self.y
+        transform.transform.translation.x = x
+        transform.transform.translation.y = y
         transform.transform.translation.z = 0.0
         transform.transform.rotation = odom_msg.pose.pose.orientation
         self.tf_broadcaster.sendTransform(transform)

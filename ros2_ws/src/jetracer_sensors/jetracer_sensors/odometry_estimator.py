@@ -9,13 +9,14 @@ class OdometryEstimator:
 
         self.x = 0.0
         self.y = 0.0
-        self.theta = 0,0
+        self.theta = 0.0
         self.prev_left = None
         self.prev_right = None
         self.last_time = time.time()
 
     def update(self, left_ticks, right_ticks, now):
         delta_time = now - self.last_time
+
         if delta_time <= 0:
             return self.x, self.y, self.theta, 0.0, 0.0
         
@@ -40,11 +41,13 @@ class OdometryEstimator:
 
         # update pose
         self.theta += dist_theta
+        # wrap andgle between +- pi
+        self.theta = (self.theta + math.pi) % (2 * math.pi) - math.pi
         self.x += dist_center * math.cos(self.theta)
         self.y += dist_center * math.sin(self.theta)
 
         # velocities
         linear_velocity = dist_center / delta_time
-        angular_veleocity = dist_theta / delta_time
+        angular_velocity = dist_theta / delta_time
 
-        return self.x, self.y, self.theta, linear_velocity, angular_veleocity
+        return self.x, self.y, self.theta, linear_velocity, angular_velocity
