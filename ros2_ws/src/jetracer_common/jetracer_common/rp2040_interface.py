@@ -58,6 +58,7 @@ class RP2040Interface:
         return struct.unpack('<ffffff', bytes(imu_raw))
     
     def _read(self, cmd, length):
+        time.sleep(0.01)
         try:
             data = self.bus.read_i2c_block_data(self.addr, cmd, length)
             time.sleep(0.05)
@@ -66,6 +67,7 @@ class RP2040Interface:
             raise IOError(f"I2C read failed (cmd={cmd}): {e}")
         
     def _write(self, cmd, data):
+        time.sleep(0.01)
         try:
             self.bus.write_i2c_block_data(self.addr, cmd, list(data))
             time.sleep(0.05)
