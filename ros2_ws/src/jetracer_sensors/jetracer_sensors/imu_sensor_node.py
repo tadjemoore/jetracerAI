@@ -1,6 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
+from geometry_msgs.msg import Vector3
 from jetracer_common.rp2040_interface import RP2040Interface
 TODO = "code quality can be improved"
 
@@ -33,14 +34,10 @@ class ImuSensorNode(Node):
             msg.header.stamp = self.get_clock().now().to_msg()
             msg.header.frame_id = self.frame_id
 
-            msg.linear_acceleration = ax
-            msg.linear_acceleration = ay
-            msg.linear_acceleration = az
+            msg.linear_acceleration = Vector3(x=ax, y=ay, z=az)
             msg.linear_acceleration_covariance[0] = -1.0 #placeholder for unknown
 
-            msg.angular_velocity = gx
-            msg.angular_velocity = gy
-            msg.angular_velocity = gz
+            msg.angular_velocity = Vector3(x=gx, y=gy, z=gz)
             msg.angular_velocity_covariance[0] = -1.0 #placeholder for unknown
 
             msg.orientation_covariance[0] = -1.0 #orientation not avaliabel

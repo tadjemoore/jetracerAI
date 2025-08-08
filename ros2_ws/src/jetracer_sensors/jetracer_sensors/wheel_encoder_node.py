@@ -76,8 +76,9 @@ class WheelEncoderNode(Node):
         odom_msg.pose.pose.orientation = Quaternion(x=quat[1], y=quat[2], z=quat[3], w=quat[0])
         odom_msg.twist.twist.linear.x = linear_velocity
         odom_msg.twist.twist.angular.z = angular_velocity
-        odom_msg.pose.covariance = self.pose_covariance
-        odom_msg.twist.covariance = self.twist_covariance        
+
+        odom_msg.pose.covariance = [float(val) for val in self.pose_covariance]
+        odom_msg.twist.covariance = [float(val) for val in self.twist_covariance ]       
         
         # broadcast TF
         transform = TransformStamped()
