@@ -12,8 +12,8 @@ from jetracer_sensors.odometry_estimator import OdometryEstimator
 class WheelEncoderNode(Node):
     def __init__(self):
         super().__init__('wheel_encoder_node')
-        self.declare_parameter('i2c_bus', 1)
-        self.declare_parameter('i2c_address', 0x10)
+        self.declare_parameter('i2c_bus', 7)
+        self.declare_parameter('i2c_address', 0x40)
         self.declare_parameter('topic', 'odom')
         self.declare_parameter('rate', 30.0) #30hz
         self.declare_parameter('wheel_radius', 0.034) #meters

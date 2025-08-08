@@ -10,7 +10,7 @@ class MotorController(Node):
     def __init__(self):
         super().__init__('motor_driver')
 
-        self.declare_parameter('i2c_bus', 1)
+        self.declare_parameter('i2c_bus', 7)
         self.declare_parameter('i2c_address', 0x40)
         self.declare_parameter('servo_channel', 0) #channel for steering
         self.declare_parameter('servo_min_angle', 30) #steering angles degrees

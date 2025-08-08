@@ -11,7 +11,7 @@ class RP2040Interface:
     CMD_GET_IMU = 0X04
     CMD_SET_STEERING = 0x05
 
-    def __init__(self, bus_num=1, addr=0x40):
+    def __init__(self, bus_num=7, addr=0x40):
         self.bus = smbus2.SMBus(bus_num)
         self.addr = addr
         self.lock = threading.Lock()
@@ -58,7 +58,7 @@ class RP2040Interface:
         return struct.unpack('<ffffff', bytes(imu_raw))
     
     def _read(self, cmd, length):
-        time.sleep(0.01)
+        time.sleep(0.05)
         try:
             data = self.bus.read_i2c_block_data(self.addr, cmd, length)
             time.sleep(0.05)
@@ -67,7 +67,7 @@ class RP2040Interface:
             raise IOError(f"I2C read failed (cmd={cmd}): {e}")
         
     def _write(self, cmd, data):
-        time.sleep(0.01)
+        time.sleep(0.05)
         try:
             self.bus.write_i2c_block_data(self.addr, cmd, list(data))
             time.sleep(0.05)

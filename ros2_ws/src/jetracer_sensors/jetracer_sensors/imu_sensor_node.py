@@ -7,8 +7,8 @@ TODO = "code quality can be improved"
 class ImuSensorNode(Node):
     def __init__(self):
         super().__init__('imu_sensor_node')
-        self.declare_parameter('i2c_bus', 1)
-        self.declare_parameter('i2c_address', 0x10)
+        self.declare_parameter('i2c_bus', 7)
+        self.declare_parameter('i2c_address', 0x40)
         self.declare_parameter('topic', 'imu/data_raw')
         self.declare_parameter('rate', 50.0) #50.0 hz
         self.declare_parameter('frame_id', 'imu_link')
