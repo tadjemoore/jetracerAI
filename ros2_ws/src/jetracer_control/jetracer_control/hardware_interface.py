@@ -3,8 +3,10 @@ from adafruit_servokit import ServoKit
 import math
 
 class MotorHardwareInterface:
-    def __init__(self, bus, addr, servo_channel, servo_min, servo_max, max_speed=1.0):
-        self.rp2040 = RP2040Interface(bus_num=bus, addr=addr) #rp2040 interface
+    def __init__(self, bus, left_addr, right_addr, servo_channel, servo_min, servo_max, max_speed=1.0):
+        self.left_rp2040 = RP2040Interface(bus_num=bus, addr = left_addr)
+        self.right_rp2040 = RP2040Interface(bus_num=bus, addr = right_addr)
+
         self.servo_kit = ServoKit(channels=16)
         self.servo_channel = servo_channel
         self.servo_min = servo_min
@@ -15,7 +17,9 @@ class MotorHardwareInterface:
     def set_motor_and_steering(self, velocity_left, velocity_right, steering_angle):
         throttle_left = max(min(velocity_left / self.max_speed, 1.0), -1.0)
         throttle_right = max(min(velocity_right / self.max_speed, 1.0), -1.0)
-        self.rp2040.set_motor_throttle(throttle_left, throttle_right)
+
+        self.left_rp2040.set_motor_throttle(throttle_left, 0)
+        self.right_rp2040.set_motor_throttle(0, throttle_right)
         
         steering_normalized = max(min( steering_angle / (math.radians(30)), 1.0, -1.0)) #+- 30 degrees
         steering_servo = self._map(steering_normalized, -1.0, 1.0, self.servo_min, self.servo_max)
@@ -25,4 +29,5 @@ class MotorHardwareInterface:
         return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
     
     def close(self):
-        self.rp2040.close()
+        self.left_rp2040.close()
+        self.right_rp2040.close()

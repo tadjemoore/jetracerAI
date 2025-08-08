@@ -10,8 +10,9 @@ class MotorController(Node):
     def __init__(self):
         super().__init__('motor_driver')
 
-        self.declare_parameter('i2c_bus', 7)
-        self.declare_parameter('i2c_address', 0x40)
+        self.declare_parameter('i2c_bus', 0)
+        self.declare_parameter('left_i2c_address', 0x50)
+        self.declare_parameter('right_i2c_address', 0x55)
         self.declare_parameter('servo_channel', 0) #channel for steering
         self.declare_parameter('servo_min_angle', 30) #steering angles degrees
         self.declare_parameter('servo_max_angle', 150)
@@ -22,7 +23,8 @@ class MotorController(Node):
 
         # params
         bus = self.get_parameter('i2c_bus').value
-        addr = self.get_parameter('i2c_address').value
+        left_addr = self.get_parameter('left_i2c_address').value
+        right_addr = self.get_parameter('right_i2c_address').value
         servo_channel = self.get_parameter('servo_channel').value
         servo_min = self.get_parameter('servo_min_angle').value
         servo_max = self.get_parameter('servo_max_angle').value
@@ -32,7 +34,7 @@ class MotorController(Node):
         cmd_topic = self.get_parameter('cmd_topic').value
 
         self.ackermann = AckermannController(wheelbase, track_width)
-        self.hardware = MotorHardwareInterface(bus, addr, servo_channel, servo_min, servo_max, max_speed)
+        self.hardware = MotorHardwareInterface(bus, left_addr, right_addr, servo_channel, servo_min, servo_max, max_speed)
         self.sub = self.create_subscription(
             Twist,
             cmd_topic,

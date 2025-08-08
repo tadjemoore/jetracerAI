@@ -16,13 +16,12 @@ class RP2040Interface:
         self.addr = addr
         self.lock = threading.Lock()
 
-    def set_motor_throttle(self, left_speed, right_speed):
+    def set_motor_throttle(self, speed):
         # sets throttle only
         # rp2040 expects int 16 range [-4096, 4096]
         max_pwm = 4096
-        pwm_left = int(max(-1.0, min(1.0, left_speed)) * max_pwm)
-        pwm_right = int(max(-1.0, min(1.0, right_speed)) * max_pwm)
-        data = struct.pack('<hh', pwm_left, pwm_right) #wheels same speed
+        pmw_value = int(max(-1.0, min(1.0, speed)) * max_pwm)
+        data = struct.pack('<h', pmw_value) #wheels same speed
         with self.lock:
             self._write(self.CMD_SET_PWM, data)
     
@@ -39,9 +38,9 @@ class RP2040Interface:
     def read_encoders(self):
         # returns (left count, rigth count) as int32
         with self.lock:
-            encoders_raw = self._read(self.CMD_GET_ENCODERS, 8)
-        left, right = struct.unpack('<ii', bytes(encoders_raw))
-        return left, right
+            encoders_raw = self._read(self.CMD_GET_ENCODERS, 4)
+        (count,) = struct.unpack('<i', bytes(encoders_raw))
+        return count
     
     def read_battery(self):
         # returns battery voltage as float
