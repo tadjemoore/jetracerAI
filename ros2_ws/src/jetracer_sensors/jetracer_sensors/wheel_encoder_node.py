@@ -56,6 +56,7 @@ class WheelEncoderNode(Node):
 
         try:
             left_ticks, right_ticks = self.hardware.read_ticks()
+            self.get_logger().info(f"Ticks read: L={left_ticks}, R={right_ticks}")
         except Exception as e:
             self.get_logger().warn(f"Encoder read failed: {e}")
             return 
@@ -88,7 +89,9 @@ class WheelEncoderNode(Node):
         transform.transform.translation.z = 0.0
         transform.transform.rotation = odom_msg.pose.pose.orientation
         self.tf_broadcaster.sendTransform(transform)
+
         self.odom_pub.publish(odom_msg)
+        self.get_logger().info(f"Published odom at time {odom_msg.header.stamp.sec}")
 
     def destroy_node(self):
         self.hardware.close()
