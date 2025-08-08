@@ -72,7 +72,7 @@ class WheelEncoderNode(Node):
         odom_msg.pose.pose.position.y = y
 
         quat = euler2quat(0, 0, theta)
-        odom_msg.pose.pose.orientation = Quaternion(x=quat[0], y=quat[1], z=quat[2], w=quat[3])
+        odom_msg.pose.pose.orientation = Quaternion(x=quat[1], y=quat[2], z=quat[3], w=quat[0])
         odom_msg.twist.twist.linear.x = linear_velocity
         odom_msg.twist.twist.angular.z = angular_velocity
         odom_msg.pose.covariance = self.pose_covariance
@@ -88,6 +88,7 @@ class WheelEncoderNode(Node):
         transform.transform.translation.z = 0.0
         transform.transform.rotation = odom_msg.pose.pose.orientation
         self.tf_broadcaster.sendTransform(transform)
+        self.odom_pub.publish(odom_msg)
 
     def destroy_node(self):
         self.hardware.close()
