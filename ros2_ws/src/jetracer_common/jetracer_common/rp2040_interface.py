@@ -1,6 +1,7 @@
 import threading
 import smbus2
 import struct
+import time
 
 
 class RP2040Interface:
@@ -59,6 +60,7 @@ class RP2040Interface:
     def _read(self, cmd, length):
         try:
             data = self.bus.read_i2c_block_data(self.addr, cmd, length)
+            time.sleep(0.01)
             return bytes(data)
         except Exception as e:
             raise IOError(f"I2C read failed (cmd={cmd}): {e}")
@@ -66,6 +68,7 @@ class RP2040Interface:
     def _write(self, cmd, data):
         try:
             self.bus.write_i2c_block_data(self.addr, cmd, list(data))
+            time.sleep(0.01)
         except Exception as e:
             raise IOError(f"I2C write failed (cmd={cmd}): {e}")
     
