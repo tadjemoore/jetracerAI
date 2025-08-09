@@ -1,5 +1,5 @@
 import struct
-from smbus2
+from smbus2 import SMBus
 
 class EncoderHardwareInterface:
     def __init__(self, bus_num=7, addr=50):

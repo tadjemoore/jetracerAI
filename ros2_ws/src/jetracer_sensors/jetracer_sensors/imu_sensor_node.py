@@ -37,18 +37,22 @@ class ImuSensorNode(Node):
             msg.linear_acceleration.x = float(ax)
             msg.linear_acceleration.y = float(ay)
             msg.linear_acceleration.z = float(az)
-            msg.linear_acceleration_covariance[1e-2, 0.0, 0.0,
-                                               0.0, 0.0, 0.0,
-                                               0.0, 0.0, 0.0,]
+            msg.linear_acceleration_covariance[
+                1e-2, 0.0, 0.0,
+                0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0,
+            ]
 
             msg.angular_velocity.x = float(gx)
             msg.angular_velocity.y = float(gy)
             msg.angular_velocity.z = float(gz)
-            msg.angular_velocity_covariance[1e6, 0.0, 0.0,
-                                            0.0, 1e6, 0.0,
-                                            0.0, 0.0, 1e6]
+            msg.angular_velocity_covariance[
+                1e6, 0.0, 0.0,
+                0.0, 1e6, 0.0,
+                0.0, 0.0, 1e6,
+            ]
 
-            msg.orientation_covariance[-1.0] * 9 #orientation not avaliabe
+            msg.orientation_covariance[-1.0] + [0.0]*8 #orientation not avaliabe
 
             self.publisher.publish(msg)
         except Exception as e:

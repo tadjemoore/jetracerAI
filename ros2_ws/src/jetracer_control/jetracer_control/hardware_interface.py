@@ -4,14 +4,13 @@ import math
 
 class MotorHardwareInterface:
     def __init__(self, bus, addr, servo_channel, servo_min, servo_max, max_speed=1.0):
-       self.rp2040 = RP2040Interface(bus_num=bus, addr=addr)
-
-        #self.servo_kit = ServoKit(channels=16)
+        self.rp2040 = RP2040Interface(bus_num=bus, addr=addr)
+        self.servo_kit = ServoKit(channels=16)
         self.servo_channel = servo_channel
         self.servo_min = servo_min
         self.servo_max = servo_max
         self.max_speed = max_speed
-        #self.servo_kit[self.servo_channel].set_pulse_width_range(500, 2500)
+        self.servo_kit[self.servo_channel].set_pulse_width_range(500, 2500)
 
     def set_motor_and_steering(self, velocity_left, velocity_right, steering_angle):
         throttle_left = max(min(velocity_left / self.max_speed, 1.0), -1.0)
@@ -27,5 +26,4 @@ class MotorHardwareInterface:
         return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
     
     def close(self):
-        self.left_rp2040.close()
-        self.right_rp2040.close()
+        self.rp2040.cloe()
