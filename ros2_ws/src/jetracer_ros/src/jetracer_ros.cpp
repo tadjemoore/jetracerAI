@@ -37,17 +37,17 @@ public:
       c_(-23.428084f), 
       d_(1500.0f)
     {
-        this->declare_parameter<std::string>("port_name", "/dev/tty/ACM0");
+        this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", true);
         this->declare_parameter<double>("linear_correction", 1.0);
         this->declare_parameter<double>("coefficient_a", -0.16073);
         this->declare_parameter<double>("coefficient_b", 0.176183);
-        this->declare_parameter<double>("coeffiecient_c", -23.428084);
+        this->declare_parameter<double>("coefficient_c", -23.428084);
         this->declare_parameter<double>("coefficient_d", 1500.0);
 
         this->get_parameter("port_name", port_name_);
-        this->get_parameter("publish_odom_transform", publilsh_odom_transform_);
-        this->get_parameter("liner_correction", linear_correction_);
+        this->get_parameter("publish_odom_transform", publish_odom_transform_);
+        this->get_parameter("linear_correction", linear_correction_);
         this->get_parameter("coefficient_a", a_);
         this->get_parameter("coefficient_b", b_);
         this->get_parameter("coefficient_c", c_);
@@ -58,23 +58,23 @@ public:
         sp_.open(port_name_, ec);
 
         if (ec) {
-            RCLCPP(this->get_logger(), "Failed to open serial port: %s", ec.message().c_str());
+            RCLCPP_ERROR(this->get_logger(), "Failed to open serial port: %s", ec.message().c_str());
             throw std::runtime_error("Failed to open serial port");
         }
 
-        sp_.set_option(boost::asio::serial_port_base::baud_rate(1115200));
+        sp_.set_option(boost::asio::serial_port_base::baud_rate(115200));
         sp_.set_option(boost::asio::serial_port_base::flow_control(boost::asio::serial_port_base::flow_control::none));
         sp_.set_option(boost::asio::serial_port_base::parity(boost::asio::serial_port_base::parity::none));
-        sp._set_option(boost::asio::serial_port_base::stop_bits(boost::asio::serial_port_base::stop_bits::one));
-        sp._set_option(boost::asio::serial_port_base::character_size(8));
+        sp_.set_option(boost::asio::serial_port_base::stop_bits(boost::asio::serial_port_base::stop_bits::one));
+        sp_.set_option(boost::asio::serial_port_base::character_size(8));
 
         //pubs
         imu_pub_ = this->create_publisher<sensor_msgs::msg::Imu>("imu/data_raw", 10);
         odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("odom", 10);
-        lvel_pub_ = this->create_publish<std_msgs::msg::Int32>("motor/lvel", 10);
-        rvel_pub_ = this->create_publish<std_msgs::msg::Int32>("motor/rvel", 10);
-        lset_pub_ = this->create_publish<std_msgs::msg::Int32>("motor/lset", 10);
-        rset_pub_ = this->create_publish<std_msgs::msg::Int32>("motor/rset", 10);
+        lvel_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/lvel", 10);
+        rvel_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/rvel", 10);
+        lset_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/lset", 10);
+        rset_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/rset", 10);
 
         //subs
         cmd_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
@@ -95,7 +95,7 @@ public:
         last_cmd_time = this->now();
 
         // send init coe
-        SetCoefficient(a_, b_, c_, d_, );
+        SetCoefficient(a_, b_, c_, d_);
 
         // launch serial read thread
         serial_thread_ = std::thread(std::bind(&JetRacerNode::serial_task, this));
@@ -120,7 +120,7 @@ private:
         return sum;
     }
 
-    void SetParams(int p, int i, in d, double linear_acceleration, int servo_bias)
+    void SetParams(int p, int i, int d, double linear_acceleration, int servo_bias)
     {
         uint8_t tmp[15];
         tmp[0] = 0xAA;
@@ -138,8 +138,8 @@ private:
         tmp[12] = ((int16_t)servo_bias >> 8) & 0xff;
         tmp[13] = ((int16_t)servo_bias) & 0xff;
         tmp[14] = checksum(tmp, 14);
-        write(sp_, boots::asio::buffer(tmp, 15));
-        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d llinear_correciton=%f servo_bias=%d", p, i, d, liner_correciton, servo_bias);
+        write(sp_, boost::asio::buffer(tmp, 15));
+        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d linear_correciton=%f servo_bias=%d", p, i, d, linear_correction, servo_bias);
     }
     
     void SetCoefficient(float a, float b, float c, float d){
@@ -164,11 +164,11 @@ private:
         tmp[1] = 0x55;
         tmp[2] = 0x0B;
         tmp[3] = 0x11;
-        tmp[4] = ((int16_t)(x * 1000) >> 8)0xff;
+        tmp[4] = ((int16_t)(x * 1000) >> 8) & 0xff;
         tmp[5] = ((int16_t)(x * 1000)) & 0xff;
-        tmp[6] = ((int16_t)(y * 1000) >> 8)0xff;
+        tmp[6] = ((int16_t)(y * 1000) >> 8) & 0xff;
         tmp[7] = ((int16_t)(y * 1000)) & 0xff;
-        tmp[8] = ((int16_t)(yaw * 1000) >> 8)0xff;
+        tmp[8] = ((int16_t)(yaw * 1000) >> 8) & 0xff;
         tmp[9] = ((int16_t)(yaw * 1000)) & 0xff;
         tmp[10] = checksum(tmp, 10);
         write(sp_, boost::asio::buffer(tmp, 11));
@@ -176,7 +176,7 @@ private:
 
 
     void send_velocity(){
-        auto now = this->now(0);
+        auto now = this->now();
         std::lock_guard<std::mutex> lock(cmd_mutex_);
         if ((now - last_cmd_time_).seconds()>1.0)
         {
@@ -223,13 +223,13 @@ private:
                     case State_Size:
                         boost::asio::read(sp_, boost::asio::buffer(&data[2], 1));
                         frame_size = data[2];
-                        state = State_Date;
+                        state = State_Data;
                         break;
-                    case State_Data;
+                    case State_Data:
                         boost::asio::read(sp_, boost::asio::buffer(&data[3], frame_size - 4));
-                        frame_type = date[3];
+                        frame_type = data[3];
                         state = State_CheckSum;
-                        break:
+                        break;
                     case State_CheckSum:
                         boost::asio::read(sp_, boost::asio::buffer(&data[frame_size - 1], 1));
                         frame_sum = checksum(data, frame_size - 1);
@@ -246,30 +246,30 @@ private:
                     {
                         now_time = this->now();
 
-                        double imu_data[9];
-                        imu_data[0] = ((int16_t)(data[4] << 8 | data[5])) / 32768.0 * 2000.0 / 180.0 * M_PI;
+                        double imu_list[9];
+                        imu_list[0] = ((int16_t)(data[4] << 8 | data[5])) / 32768.0 * 2000.0 / 180.0 * M_PI;
                         imu_list[1] = ((int16_t)(data[6] << 8 | data[7])) / 32768.0 * 2000.0 / 180.0 * M_PI;
                         imu_list[2] = ((int16_t)(data[8] << 8 | data[9])) / 32768.0 * 2000.0 / 180.0 * M_PI;
 
-                        imu_data[3] = ((int16_t)(data[10] << 8 | data[11])) / 32768.0 * 2.0 * 9.8;
-                        imu_data[4] = ((int16_t)(data[12] << 8 | data[13])) / 32768.0 * 2.0 * 9.8;
-                        imu_data[5] = ((int16_t)(data[14] << 8 | data[15])) / 32768.0 * 2.0 * 9.8;
+                        imu_list[3] = ((int16_t)(data[10] << 8 | data[11])) / 32768.0 * 2.0 * 9.8;
+                        imu_list[4] = ((int16_t)(data[12] << 8 | data[13])) / 32768.0 * 2.0 * 9.8;
+                        imu_list[5] = ((int16_t)(data[14] << 8 | data[15])) / 32768.0 * 2.0 * 9.8;
 
-                        imu_data[6] = ((int16_t)(data[16] << 8 | data[17])) / 10.0;
-                        imu_data[7] = ((int16_t)(data[18] << 8 | data[19])) / 10.0;
-                        imu_data[8] = ((int16_t)(data[20] << 8 | data[21])) / 10.0;
+                        imu_list[6] = ((int16_t)(data[16] << 8 | data[17])) / 10.0;
+                        imu_list[7] = ((int16_t)(data[18] << 8 | data[19])) / 10.0;
+                        imu_list[8] = ((int16_t)(data[20] << 8 | data[21])) / 10.0;
 
-                        sensor_msgs::mesg::Imu imu_msg;
-                        imu_msgs.header.stamp = now_time;
-                        imu_msgs.header.frame_id = "imu_link";
+                        sensor_msgs::msg::Imu imu_msg;
+                        imu_msg.header.stamp = now_time;
+                        imu_msg.header.frame_id = "imu_link";
 
-                        imu_msgs.angular_velocity.x = imu_list[0];
-                        imu_msgs.angular_velocity.y = imu_list[1];
-                        imu_msgs.angular_velocity.z = imu_list[2];
+                        imu_msg.angular_velocity.x = imu_list[0];
+                        imu_msg.angular_velocity.y = imu_list[1];
+                        imu_msg.angular_velocity.z = imu_list[2];
 
-                        imu_msgs.linear_acceleration.x = imu_list[3];
-                        imu_msgs.linser_acceleration.y = imu_list[4];
-                        imu_msgs.linear_acceleration.z = imu_list[5];
+                        imu_msg.linear_acceleration.x = imu_list[3];
+                        imu_msg.linear_acceleration.y = imu_list[4];
+                        imu_msg.linear_acceleration.z = imu_list[5];
 
                         tf2::Quaternion q;
                         q.setRPY(0, 0, imu_list[8]);
@@ -290,32 +290,32 @@ private:
 
                         odom_list[3] = static_cast<double>(static_cast<int16_t>(data[28] << 8 | data[29])) / 1000.0;
                         odom_list[4] = static_cast<double>(static_cast<int16_t>(data[30] << 8 | data[31])) / 1000.0;
-                        odom_list[5] = static_cast<double>(static_cast<int16_t>(data[32] << 8 | data[32])) / 1000.0;
+                        odom_list[5] = static_cast<double>(static_cast<int16_t>(data[32] << 8 | data[33])) / 1000.0;
 
                         nav_msgs::msg::Odometry odom_msg;
                         odom_msg.header.stamp = now_time;
                         odom_msg.header.frame_id="odom";
                         odom_msg.child_frame_id = "base_link";
 
-                        odom_msgs.pose.pose.position.x = odom_list[0];
-                        odom_msgs.pose.pose.position.y = odom_list[1];
-                        odom_msgs.pose.pose.position.z = 0.0;
+                        odom_msg.pose.pose.position.x = odom_list[0];
+                        odom_msg.pose.pose.position.y = odom_list[1];
+                        odom_msg.pose.pose.position.z = 0.0;
 
                         tf2::Quaternion odom_q;
                         q.setRPY(0, 0, odom_list[2]);
-                        odom_tf.transform.rotation.x = q.x();
-                        odom_tf.transform.rotation.y = q.y();
-                        odom_tf.transform.rotation.z = q.z();
-                        odom_tf.transform.rotation.w = q.w();
+                        odom_trans.transform.rotation.x = q.x();
+                        odom_trans.transform.rotation.y = q.y();
+                        odom_trans.transform.rotation.z = q.z();
+                        odom_trans.transform.rotation.w = q.w();
 
                         double dt = (now_time - last_time).seconds();
                         if(dt<=0.0)
-                            dt 0.01;
-                        odom_msgs.twist.twist.linear.x = odom_list[3] / dt;
-                        odom_msgs.twist.twist.linear.y = odom_list[4] / dt;
-                        odom_msgs.twist.twist.angular.z = odom_list[5] / dt;
+                            dt = 0.01;
+                        odom_msg.twist.twist.linear.x = odom_list[3] / dt;
+                        odom_msg.twist.twist.linear.y = odom_list[4] / dt;
+                        odom_msg.twist.twist.angular.z = odom_list[5] / dt;
 
-                        odom_msgs.twist.covariance = {
+                        odom_msg.twist.covariance = {
                             1e-9, 0, 0, 0, 0, 0,
                             0, 1e-3, 1e-9, 0, 0, 0,
                             0, 0, 1e6, 0, 0, 0,
@@ -323,7 +323,7 @@ private:
                             0, 0, 0, 0, 1e6, 0,
                             0, 0, 0, 0, 0, 0.1};
 
-                        odom_msgs.pose.covariance = {
+                        odom_msg.pose.covariance = {
                             1e-9, 0, 0, 0, 0, 0,
                             0, 1e-3, 1e-9, 0, 0, 0,
                             0, 0, 1e6, 0, 0, 0,
@@ -331,7 +331,7 @@ private:
                             0, 0, 0, 0, 1e6, 0,
                             0, 0, 0, 0, 0, 1e3};
 
-                        odom_pub_->publish(odom_msg);
+                        odom_pub_->(publish_odom_transform_);
 
                         odom_trans.transform.translation.x = odom_list[0];
                         odom_trans.transform.translation.y = odom_list[1];
@@ -363,10 +363,10 @@ private:
                         }
 
                         std_msgs::msg::Int32 lvel_msg, rvel_msg, lset_msg, rset_msg;
-                        lvel_msg.data = static_cast<int16_t>(data[34] << 8 | data[35]);
-                        rvel_msg.data = static_cast<int16_t>(data[36] << 8 | data[37]);
-                        lset_msg.data = static_cast<int16_t>(data[38] << 8 | data[39]);
-                        rset_msg.data = static_cast<int16_t>(data[40] << 8 | data[41]);
+                        lvel_msg.data = static_cast<int16_t>((data[34] << 8 | data[35]));
+                        rvel_msg.data = static_cast<int16_t>((data[36] << 8 | data[37]));
+                        lset_msg.data = static_cast<int16_t>((data[38] << 8 | data[39]));
+                        rset_msg.data = static_cast<int16_t>((data[40] << 8 | data[41]));
 
                         lvel_pub_->publish(lvel_msg);
                         rvel_pub_->publish(rvel_msg);
@@ -387,9 +387,9 @@ private:
 
     int main(int arc, char** argv)
     {
-        ros::init(argc, argv, "ws_serial_node");
-        ros::NodeHandle nh;
-        ros::NodeHandle pnh("~");
+        rclcpp::init(argc, argv, "ws_serial_node");
+        rclcpp::NodeHandle nh;
+        rclcpp::NodeHandle pnh("~");
 
         pnh.param<std::string>("port", port_name, "/dev/ttyTHS1");
         pnh.param<bool>("publish_odom_tf", publish_odom_transform, true);
@@ -413,9 +413,9 @@ private:
             return -1;
         }
         std::thread t(serial_task);
-        ros::spin();
+        rclcpp::spin();
         t.join();
         return0;
     }
 }
-}
+};
