@@ -1,6 +1,7 @@
 devel/
-logs/
-build/
+ros2_ws/logs/
+ros2_ws/build/
+ros2_ws/install/
 bin/
 lib/
 msg_gen/
