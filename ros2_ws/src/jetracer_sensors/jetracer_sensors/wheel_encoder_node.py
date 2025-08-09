@@ -14,7 +14,7 @@ class WheelEncoderNode(Node):
         super().__init__('wheel_encoder_node')
 
         self.declare_parameter('i2c_bus', 7) #bus 7
-        self.declare_parameter('i2c_address', 0x40) #i2c address
+        self.declare_parameter('i2c_addr', 0x40) #i2c address
 
         self.declare_parameter('topic', 'odom')
         self.declare_parameter('rate', 30.0) #30hz
