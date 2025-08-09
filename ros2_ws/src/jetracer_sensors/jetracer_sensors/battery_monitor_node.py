@@ -24,7 +24,7 @@ class BatteryMonitorNode(Node):
         try:
             voltage = self.rp2040.read_battery()
         except Exception as e:
-            self.get_logger().warn(f"Battery read failed: {e}")
+            #self.get_logger().warn(f"Battery read failed: {e}")
             return
         
         msg = BatteryState()
