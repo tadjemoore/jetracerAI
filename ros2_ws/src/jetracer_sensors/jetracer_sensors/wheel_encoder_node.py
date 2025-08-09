@@ -1,9 +1,13 @@
 import rclpy
 import time
 import math
+
 from rclpy.node import Node
+from rclpy import Parameter
+
 from nav_msgs.msg import Odometry
-from geometry_msgs.msg import Quaternion, TransformStamped
+from geometry_msgs.msg import Quaternion, TransformStamped, Twist
+
 from transforms3d.euler import euler2quat
 from tf2_ros import TransformBroadcaster
 from jetracer_sensors.encoder_interface import EncoderHardwareInterface
@@ -34,6 +38,8 @@ class WheelEncoderNode(Node):
                                      0, 0, 0, 1e6, 0, 0,
                                      0, 0, 0, 0, 1e6, 0,
                                      0, 0, 0, 0, 0, 0.1]
+        
+        self.cmd_vel_sub = self.create_subscription(Twist, 'cmd_vel', self.cmd_vel_callback, 10)
 
         bus = self.get_parameter('i2c_bus').value
         addr = self.get_parameter('i2c_addr').value

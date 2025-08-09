@@ -48,7 +48,7 @@ class RP2040Interface:
 
     def send_velocity(self, x, y, yaw):
         x_i = int(x * 1000)
-        y_i = int(x * 1000)
+        y_i = int(y * 1000)
         yaw_i = int(yaw * 1000)
         payload = struct.pack('>hhh', x_i, y_i, yaw_i)
 
@@ -56,9 +56,11 @@ class RP2040Interface:
         head2 = 0x55
         frame_type = self.CMD_SET_VELOCITY
         size = 0xBB
+
+        frame = struct.pack('>BBBB', head1, head2, frame_type, size) + payload
         
         with self.lock:
-            self._write(self.CMD_SET_VELOCITY, payload)
+            self._write(0, frame)
 
     def send_params(self, kp, ki, kd, linear_acceleration, servo_bias):
         kp_i = int(kp) & 0xFFFF
@@ -66,7 +68,7 @@ class RP2040Interface:
         kd_i = int(kd) & 0xFFFF
         lin_i = int(linear_acceleration * 1000) & 0xFFFF
         servo_i = int(servo_bias) & 0xFFFF
-        payload = struct.pack('>HHHH', kp_i, ki_i, kd_i, linear_acceleration, servo_i)
+        payload = struct.pack('>HHHHH', kp_i, ki_i, kd_i, lin_i, servo_i)
         with self.lock:
             self._write(self.CMD_SET_PARAMS, payload)
 
