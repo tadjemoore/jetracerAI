@@ -13,9 +13,8 @@ class WheelEncoderNode(Node):
     def __init__(self):
         super().__init__('wheel_encoder_node')
 
-        self.declare_parameter('i2c_bus', 0) #bus 0
-        self.declare_parameter('left_i2c_address', 0x50) #left encoder address
-        self.declare_parameter('right_i2c_address', 0x57) #right encoder address
+        self.declare_parameter('i2c_bus', 7) #bus 7
+        self.declare_parameter('i2c_address', 50) #i2c address
 
         self.declare_parameter('topic', 'odom')
         self.declare_parameter('rate', 30.0) #30hz
@@ -37,15 +36,14 @@ class WheelEncoderNode(Node):
                                      0, 0, 0, 0, 0, 0.1]
 
         bus = self.get_parameter('i2c_bus').value
-        left_addr = self.get_parameter('left_i2c_address').value
-        right_addr = self.get_parameter('right_i2c_address').value
+        addr = self.get_parameter('i2c_addr').value
         topic = self.get_parameter('topic').value
         rate = self.get_parameter('rate').value
         wheel_radius = self.get_parameter('wheel_radius').value
         wheel_base = self.get_parameter('wheel_base').value
         ticks_per_rev = self.get_parameter('ticks_per_rev').value
 
-        self.hardware = EncoderHardwareInterface(bus, left_addr, right_addr)
+        self.hardware = EncoderHardwareInterface(bus, addr)
         self.odom_estimator = OdometryEstimator(wheel_radius, wheel_base, ticks_per_rev)
 
         self.odom_pub = self.create_publisher(Odometry, topic, 10)

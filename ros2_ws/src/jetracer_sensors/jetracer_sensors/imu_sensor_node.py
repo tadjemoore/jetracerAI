@@ -34,13 +34,21 @@ class ImuSensorNode(Node):
             msg.header.stamp = self.get_clock().now().to_msg()
             msg.header.frame_id = self.frame_id
 
-            msg.linear_acceleration = Vector3(x=ax, y=ay, z=az)
-            msg.linear_acceleration_covariance[0] = -1.0 #placeholder for unknown
+            msg.linear_acceleration.x = float(ax)
+            msg.linear_acceleration.y = float(ay)
+            msg.linear_acceleration.z = float(az)
+            msg.linear_acceleration_covariance[1e-2, 0.0, 0.0,
+                                               0.0, 0.0, 0.0,
+                                               0.0, 0.0, 0.0,]
 
-            msg.angular_velocity = Vector3(x=gx, y=gy, z=gz)
-            msg.angular_velocity_covariance[0] = -1.0 #placeholder for unknown
+            msg.angular_velocity.x = float(gx)
+            msg.angular_velocity.y = float(gy)
+            msg.angular_velocity.z = float(gz)
+            msg.angular_velocity_covariance[1e6, 0.0, 0.0,
+                                            0.0, 1e6, 0.0,
+                                            0.0, 0.0, 1e6]
 
-            msg.orientation_covariance[0] = -1.0 #orientation not avaliabel
+            msg.orientation_covariance[-1.0] * 9 #orientation not avaliabe
 
             self.publisher.publish(msg)
         except Exception as e:

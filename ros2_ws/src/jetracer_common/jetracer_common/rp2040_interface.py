@@ -11,10 +11,21 @@ class RP2040Interface:
     CMD_GET_IMU = 0X04
     CMD_SET_STEERING = 0x05
 
+    CMD_SET_PARAMS = 0x12
+    CMD_SET_COEFFICIENT = 0x13
+    CMD_SET_VELOCITY = 0x11
+
     def __init__(self, bus_num=7, addr=0x40):
         self.bus = smbus2.SMBus(bus_num)
         self.addr = addr
         self.lock = threading.Lock()
+        self._delay = 0.05
+    
+    def checksum(self, data_bytes: bytes) -> int:
+        s = 0
+        for b in data_bytes:
+            s = (s+b) & 0xFF
+        return s
 
     def set_motor_throttle(self, speed):
         # sets throttle only
@@ -34,6 +45,35 @@ class RP2040Interface:
         data = struct.pack('<H', pulse)
         with self.lock:
             self._write(self.CMD_SET_STEERING, data)
+
+    def send_velocity(self, x, y, yaw):
+        x_i = int(x * 1000)
+        y_i = int(x * 1000)
+        yaw_i = int(yaw * 1000)
+        payload = struct.pack('>hhh', x_i, y_i, yaw_i)
+
+        head1 = 0xAA
+        head2 = 0x55
+        frame_type = self.CMD_SET_VELOCITY
+        size = 0xBB
+        
+        with self.lock:
+            self._write(self.CMD_SET_VELOCITY, payload)
+
+    def send_params(self, kp, ki, kd, linear_acceleration, servo_bias):
+        kp_i = int(kp) & 0xFFFF
+        ki_i = int(ki) & 0xFFFF
+        kd_i = int(kd) & 0xFFFF
+        lin_i = int(linear_acceleration * 1000) & 0xFFFF
+        servo_i = int(servo_bias) & 0xFFFF
+        payload = struct.pack('>HHHH', kp_i, ki_i, kd_i, linear_acceleration, servo_i)
+        with self.lock:
+            self._write(self.CMD_SET_PARAMS, payload)
+
+    def send_coefficients(self, a, b, c, d):
+        payload = struct.pack('<ffff', float(a), float(b), float(c), float(d))
+        with self.lock:
+            self._write(self.CMD_SET_COEFFICIENT, payload)
             
     def read_encoders(self):
         # returns (left count, rigth count) as int32
@@ -57,19 +97,19 @@ class RP2040Interface:
         return struct.unpack('<ffffff', bytes(imu_raw))
     
     def _read(self, cmd, length):
-        time.sleep(0.05)
+        time.sleep(self._delay)
         try:
             data = self.bus.read_i2c_block_data(self.addr, cmd, length)
-            time.sleep(0.05)
+            time.sleep(self._delay)
             return bytes(data)
         except Exception as e:
             raise IOError(f"I2C read failed (cmd={cmd}): {e}")
         
-    def _write(self, cmd, data):
-        time.sleep(0.05)
+    def _write(self, cmd, data: bytes):
+        time.sleep(self._delay)
         try:
             self.bus.write_i2c_block_data(self.addr, cmd, list(data))
-            time.sleep(0.05)
+            time.sleep(self._delay)
         except Exception as e:
             raise IOError(f"I2C write failed (cmd={cmd}): {e}")
     

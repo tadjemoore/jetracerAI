@@ -3,9 +3,8 @@ from jetracer_common.rp2040_interface import RP2040Interface
 import math
 
 class MotorHardwareInterface:
-    def __init__(self, bus, left_addr, right_addr, servo_channel, servo_min, servo_max, max_speed=1.0):
-        self.left_rp2040 = RP2040Interface(bus_num=bus, addr = left_addr)
-        self.right_rp2040 = RP2040Interface(bus_num=bus, addr = right_addr)
+    def __init__(self, bus, addr, servo_channel, servo_min, servo_max, max_speed=1.0):
+       self.rp2040 = RP2040Interface(bus_num=bus, addr=addr)
 
         #self.servo_kit = ServoKit(channels=16)
         self.servo_channel = servo_channel
@@ -18,10 +17,9 @@ class MotorHardwareInterface:
         throttle_left = max(min(velocity_left / self.max_speed, 1.0), -1.0)
         throttle_right = max(min(velocity_right / self.max_speed, 1.0), -1.0)
 
-        self.left_rp2040.set_motor_throttle(throttle_left, 0)
-        self.right_rp2040.set_motor_throttle(0, throttle_right)
+        self.rp2040.set_motor_throttle(throttle_left, throttle_right)
         
-        steering_normalized = max(min( steering_angle / (math.radians(30)), 1.0, -1.0)) #+- 30 degrees
+        steering_normalized = max(min(steering_angle / (math.radians(30)), 1.0, -1.0)) #+- 30 degrees
         steering_servo = self._map(steering_normalized, -1.0, 1.0, self.servo_min, self.servo_max)
         #self.servo_kit.servo[self.servo_channel].angle = steering_servo
 
