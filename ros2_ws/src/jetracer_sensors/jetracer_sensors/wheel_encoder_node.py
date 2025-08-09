@@ -39,8 +39,6 @@ class WheelEncoderNode(Node):
                                      0, 0, 0, 0, 1e6, 0,
                                      0, 0, 0, 0, 0, 0.1]
         
-        self.cmd_vel_sub = self.create_subscription(Twist, 'cmd_vel', self.cmd_vel_callback, 10)
-
         bus = self.get_parameter('i2c_bus').value
         addr = self.get_parameter('i2c_addr').value
         topic = self.get_parameter('topic').value
