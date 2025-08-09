@@ -5,7 +5,7 @@ class EncoderHardwareInterface:
     def __init__(self, bus_num=7, addr=40):
         self.bus_num = bus_num
         self.addr = addr
-        self.bus = smbus2.SMBus(bus_num)
+        self.bus = SMBus(bus_num)
 
     def read_ticks(self):
         try:
