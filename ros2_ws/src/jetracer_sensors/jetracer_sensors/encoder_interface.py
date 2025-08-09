@@ -2,7 +2,7 @@ import struct
 from smbus2 import SMBus
 
 class EncoderHardwareInterface:
-    def __init__(self, bus_num=7, addr=50):
+    def __init__(self, bus_num=7, addr=40):
         self.bus_num = bus_num
         self.addr = addr
         self.bus = smbus2.SMBus(bus_num)
