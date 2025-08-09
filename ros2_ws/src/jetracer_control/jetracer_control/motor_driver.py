@@ -12,7 +12,7 @@ class MotorController(Node):
 
         self.declare_parameter('i2c_bus', 0)
         self.declare_parameter('left_i2c_address', 0x50)
-        self.declare_parameter('right_i2c_address', 0x55)
+        self.declare_parameter('right_i2c_address', 0x57)
         self.declare_parameter('servo_channel', 0) #channel for steering
         self.declare_parameter('servo_min_angle', 30) #steering angles degrees
         self.declare_parameter('servo_max_angle', 150)
@@ -35,6 +35,7 @@ class MotorController(Node):
 
         self.ackermann = AckermannController(wheelbase, track_width)
         self.hardware = MotorHardwareInterface(bus, left_addr, right_addr, servo_channel, servo_min, servo_max, max_speed)
+
         self.sub = self.create_subscription(
             Twist,
             cmd_topic,

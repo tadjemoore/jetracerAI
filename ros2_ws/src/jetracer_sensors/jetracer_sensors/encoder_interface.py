@@ -2,7 +2,7 @@ from typing import Any
 from jetracer_common.rp2040_interface import RP2040Interface
 
 class EncoderHardwareInterface:
-    def __init__(self, bus=0, left_addr=0x50, right_addr=55):
+    def __init__(self, bus=0, left_addr=0x50, right_addr=57):
         self.left_rp2040 = RP2040Interface(bus_num=bus, addr=left_addr)
         self.right_rp2040 = RP2040Interface(bus_num=bus, addr=right_addr)
 

@@ -15,7 +15,7 @@ class WheelEncoderNode(Node):
 
         self.declare_parameter('i2c_bus', 0) #bus 0
         self.declare_parameter('left_i2c_address', 0x50) #left encoder address
-        self.declare_parameter('right_i2c_address', 0x55) #right encoder address
+        self.declare_parameter('right_i2c_address', 0x57) #right encoder address
 
         self.declare_parameter('topic', 'odom')
         self.declare_parameter('rate', 30.0) #30hz
