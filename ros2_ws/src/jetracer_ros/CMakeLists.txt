@@ -14,12 +14,13 @@ find_package(geometry_msgs REQUIRED)
 # find_package(<dependency> REQUIRED)
 
 add_executable(jetracer_node src/jetracer_ros.cpp)
-ament_target_dependencies(jetracer_node rclcpp)
+ament_target_dependencies(jetracer_node 
+  rclcpp
+  geometry_msgs
+)
 
 install(TARGETS
   jetracer_node
-  rclcpp
-  geometry_msgs
   DESTINATION lib/${PROJECT_NAME}
 )
 
