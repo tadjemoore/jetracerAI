@@ -11,7 +11,7 @@ find_package(ament_cmake REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 
-add executable(jetracer_node src/jetracer_ros.cpp)
+add_executable(jetracer_node src/jetracer_ros.cpp)
 ament_target_dependencies(jetracer_node rclcpp)
 
 install(TARGETS
