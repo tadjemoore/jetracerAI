@@ -1,5 +1,5 @@
 from jetracer_common.rp2040_interface import RP2040Interface
-#from adafruit_servokit import ServoKit
+from adafruit_servokit import ServoKit
 import math
 
 class MotorHardwareInterface:
