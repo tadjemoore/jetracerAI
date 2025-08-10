@@ -25,7 +25,7 @@ public:
       publish_odom_transform_(true),
       x_(0.0),
       y_(0.0),
-      yaw_(0.0),
+      yaw_(0.0)
     {
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", true);
@@ -307,8 +307,8 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_msg.linear_acceleration.y = imu_list[4];
         imu_msg.linear_acceleration.z = imu_list[5];
 
-        tf2::Quaternion q;
-        q.setRPY(0, 0, imu_list[8]);
+        tf2::Quaternion q_imu;
+        q_imu.setRPY(0, 0, imu_list[8]);
         imu_msg.orientation.x = q.x();
         imu_msg.orientation.y = q.y();
         imu_msg.orientation.z = q.z();
@@ -337,8 +337,8 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_msg.pose.pose.position.y = odom_list[1];
         odom_msg.pose.pose.position.z = 0.0;
 
-        tf2::Quaternion q;
-        q.setRPY(0, 0, odom_list[2]);
+        tf2::Quaternion q_odom;
+        q_odom.setRPY(0, 0, odom_list[2]);
         odom_trans.transform.rotation.x = q.x();
         odom_trans.transform.rotation.y = q.y();
         odom_trans.transform.rotation.z = q.z();
