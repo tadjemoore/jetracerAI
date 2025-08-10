@@ -337,8 +337,8 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_msg.pose.pose.position.y = odom_list[1];
         odom_msg.pose.pose.position.z = 0.0;
 
-        tf2::Quaternion odom_q;
-        odom_q.setRPY(0, 0, odom_list[2]);
+        tf2::Quaternion q;
+        q.setRPY(0, 0, odom_list[2]);
         odom_trans.transform.rotation.x = q.x();
         odom_trans.transform.rotation.y = q.y();
         odom_trans.transform.rotation.z = q.z();
@@ -379,8 +379,8 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_trans.transform.translation.y = odom_list[1];
         odom_trans.transform.translation.z = 0.0;
 
-        tf2::Quaternion odom_quat;
-        odom_quat.setRPY(0, 0, odom_list[2]);
+        tf2::Quaternion q;
+        q.setRPY(0, 0, odom_list[2]);
         odom_quat.x = q.x();
         odom_quat.y = q.y();
         odom_quat.z = q.y();
