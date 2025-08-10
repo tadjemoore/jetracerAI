@@ -20,7 +20,6 @@ class JetRacerNode : public rclcpp::Node
 public:
     JetRacerNode()
     : Node("jetracer"),
-    {
       io_(),
       serial_(io_),
       publish_odom_transform_(true),
