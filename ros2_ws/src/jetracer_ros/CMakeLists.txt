@@ -12,6 +12,8 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(rplidar_ros REQUIRED)
+find_package(vl42_camera REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -23,6 +25,8 @@ ament_target_dependencies(jetracer_node
   nav_msgs
   sensor_msgs
   tf2_ros
+  rplidar_ros
+  vl42_camera
 )
 
 install(TARGETS
