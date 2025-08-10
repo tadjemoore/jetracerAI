@@ -20,12 +20,14 @@ class JetRacerNode : public rclcpp::Node
 public:
     JetRacerNode()
     : Node("jetracer"),
+    {
       io_(),
       serial_(io_),
       publish_odom_transform_(true),
       x_(0.0),
       y_(0.0),
       yaw_(0.0),
+    }
     {
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", true);
