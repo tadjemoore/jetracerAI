@@ -113,7 +113,7 @@ private:
     geometry_msgs::msg::TransformStamped odom_trans;
     geometry_msgs::msg::Quaternion odom_quat;
 
-    uint8_t checksum(uint8_t *buf, size_t len);
+    uint8_t checksum(uint8_t *buf, size_t len)
     {
         uint8_t sum = 0x00;
         for (size_t i = 0; i < len; i++) 
@@ -136,8 +136,8 @@ private:
         tmp[7] = i & 0xff;
         tmp[8] = (d >> 8) & 0xff;
         tmp[9] = d & 0xff;
-        tmp[10] = ((int16_t)(linear_correction * 1000) >> 8) & 0xff;
-        tmp[11] = ((int16_t)(linear_correction * 1000) & 0xff);
+        tmp[10] = ((int16_t)(linear_acceleration * 1000) >> 8) & 0xff;
+        tmp[11] = ((int16_t)(linear_acceleration * 1000) & 0xff);
         tmp[12] = ((int16_t)servo_bias >> 8) & 0xff;
         tmp[13] = ((int16_t)servo_bias) & 0xff;
         tmp[14] = checksum(tmp, 14);
@@ -271,11 +271,11 @@ private:
     }
 
     void handle_frame(uint8_t *data, uint8_t frame_size)
-    rclcpp::Time now_time;
-    rclcpp::Time last_time;
-    geometry_msgs::msg::TransformStamped odom_trans;
-    geometry_msgs::msg::Quaternion odom_quat;
+    // geometry_msgs::msg::TransformStamped odom_trans;
+    // geometry_msgs::msg::Quaternion odom_quat;
     {
+        rclcpp::Time now_time;
+        rclcpp::Time last_time;
         now_time = this->now();
 
         double imu_list[9];
