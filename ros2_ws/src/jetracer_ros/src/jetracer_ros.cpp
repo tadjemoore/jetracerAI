@@ -109,9 +109,12 @@ private:
     rclcpp::TimerBase::SharedPtr velocity_timer_;
 
     double x_, y_, yaw_;
-    rclcpp::Time last_cmd_time_:
+    rclcpp::Time last_cmd_time_;
+    geometry_msgs::msg::TransformStamped odom_trans;
+    geometry_msgs::msg::Quaternion odom_quat;
 
-    uint8_t checksum(uint8_t *buf, size_t len)
+    uint8_t checksum(uint8_t *buf, size_t len);
+    uint8_t JetRacerNode::checksum(uint8_t *buf, size_t len)
     {
         uint8_t sum = 0x00;
         for (size_t i = 0; i < len; i++) 
@@ -140,7 +143,7 @@ private:
         tmp[13] = ((int16_t)servo_bias) & 0xff;
         tmp[14] = checksum(tmp, 14);
         write(serial_, boost::asio::buffer(tmp, 15));
-        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d linear_correciton=%f servo_bias=%d", p, i, d, linear_correction, servo_bias);
+        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d linear_correction=%f servo_bias=%d", p, i, d, linear_correction, servo_bias);
     }
     
     void SetCoefficient(float a, float b, float c, float d){
@@ -171,7 +174,7 @@ private:
         buf[7] = ((int16_t)(y * 1000)) & 0xff;
         buf[8] = ((int16_t)(yaw * 1000) >> 8) & 0xff;
         buf[9] = ((int16_t)(yaw * 1000)) & 0xff;
-        buf[10] = checksum(tmp, 10);
+        buf[10] = checksum(buf, 10);
         boost::asio::write(serial_, boost::asio::buffer(buf, 11));
     }
 
@@ -347,7 +350,8 @@ private:
             0, 0, 1e6, 0, 0, 0,
             0, 0, 0, 1e6, 0, 0,
             0, 0, 0, 0, 1e6, 0,
-            0, 0, 0, 0, 0, 0.1};
+            0, 0, 0, 0, 0, 0.1
+        };
 
         odom_msg.pose.covariance = {
             1e-9, 0, 0, 0, 0, 0,
@@ -355,18 +359,16 @@ private:
             0, 0, 1e6, 0, 0, 0,
             0, 0, 0, 1e6, 0, 0,
             0, 0, 0, 0, 1e6, 0,
-            0, 0, 0, 0, 0, 1e3};
-
-        odom_pub_->(publish_odom_transform_);
+            0, 0, 0, 0, 0, 1e3
+        };
 
         odom_trans.transform.translation.x = odom_list[0];
         odom_trans.transform.translation.y = odom_list[1];
         odom_trans.transform.translation.z = 0.0;
 
-        odom_quat = tf::createQuaternionMsgFromYaw(odom_list[2]);
         odom_trans.transform.rotation = odom_quat;
 
-        odom_msg.pose.pose.orientaion = odom_quat;
+        odom_msg.pose.pose.orientation = odom_quat;
 
         
         if (publish_odom_transform)
