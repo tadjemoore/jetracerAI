@@ -20,14 +20,12 @@ class JetRacerNode : public rclcpp::Node
 public:
     JetRacerNode()
     : Node("jetracer"),
-    {
       io_(),
       serial_(io_),
       publish_odom_transform_(true),
       x_(0.0),
       y_(0.0),
       yaw_(0.0),
-    }
     {
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", true);
@@ -91,7 +89,6 @@ public:
             serial.close();
         }
     }
-};
 
 private:
 // members
@@ -382,6 +379,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_trans.transform.translation.y = odom_list[1];
         odom_trans.transform.translation.z = 0.0;
 
+        tf2::Quaternion q;
         q.setRPY(0, 0, odom_list[2]);
         odom_quat.x = q.x();
         odom_quat.y = q.y();
@@ -432,4 +430,4 @@ int main(int arc, char** argv)
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;
-}
+};
