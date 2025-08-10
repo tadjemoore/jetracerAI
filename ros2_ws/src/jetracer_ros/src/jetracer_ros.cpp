@@ -274,7 +274,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         }
     }
 
-    void handle_frame(uint8_t *data, /*uint8_t frame_size*/)
+    void handle_frame(uint8_t *data /*uint8_t frame_size*/)
     // geometry_msgs::msg::TransformStamped odom_trans;
     // geometry_msgs::msg::Quaternion odom_quat;
     {
@@ -339,10 +339,10 @@ uint8_t checksum(uint8_t *buf, size_t len)
 
         tf2::Quaternion q_odom;
         q_odom.setRPY(0, 0, odom_list[2]);
-        odom_trans.transform.rotation.x = q.x();
-        odom_trans.transform.rotation.y = q.y();
-        odom_trans.transform.rotation.z = q.z();
-        odom_trans.transform.rotation.w = q.w();
+        odom_trans.transform.rotation.x = q_odom.x();
+        odom_trans.transform.rotation.y = q_odom.y();
+        odom_trans.transform.rotation.z = q_odom.z();
+        odom_trans.transform.rotation.w = q_odom.w();
 
         double dt = (now_time - last_time).seconds();
             if (dt <= 0.0)
