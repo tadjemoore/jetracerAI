@@ -278,9 +278,8 @@ uint8_t checksum(uint8_t *buf, size_t len)
     // geometry_msgs::msg::TransformStamped odom_trans;
     // geometry_msgs::msg::Quaternion odom_quat;
     {
-        rclcpp::Time now_time;
-        rclcpp::Time last_time;
-        now_time = this->now();
+        rclcpp::Time now_time = this->get_clock()->now();
+        static rclcpp::Time last_time = now_time;
 
         double imu_list[9];
         imu_list[0] = ((int16_t)(data[4] << 8 | data[5])) / 32768.0 * 2000.0 / 180.0 * M_PI;
