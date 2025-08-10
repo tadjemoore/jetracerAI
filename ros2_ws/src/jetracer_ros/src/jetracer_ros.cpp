@@ -307,7 +307,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_msg.linear_acceleration.y = imu_list[4];
         imu_msg.linear_acceleration.z = imu_list[5];
 
-        tf2::Quaternion q;
+        //tf2::Quaternion q;
         q.setRPY(0, 0, imu_list[8]);
         imu_msg.orientation.x = q.x();
         imu_msg.orientation.y = q.y();
