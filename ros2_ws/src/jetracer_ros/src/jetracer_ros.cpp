@@ -274,7 +274,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         }
     }
 
-    void handle_frame(uint8_t *data /*uint8_t frame_size*/)
+    void handle_frame(uint8_t *data, uint8_t frame_size)
     // geometry_msgs::msg::TransformStamped odom_trans;
     // geometry_msgs::msg::Quaternion odom_quat;
     {
