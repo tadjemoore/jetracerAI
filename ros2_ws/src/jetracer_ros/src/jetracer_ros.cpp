@@ -114,7 +114,6 @@ private:
     geometry_msgs::msg::Quaternion odom_quat;
 
     uint8_t checksum(uint8_t *buf, size_t len);
-    uint8_t JetRacerNode::checksum(uint8_t *buf, size_t len)
     {
         uint8_t sum = 0x00;
         for (size_t i = 0; i < len; i++) 
@@ -271,7 +270,11 @@ private:
         }
     }
 
-    void handle_frame(uint8_t*data, uint8_t frame_size)
+    void handle_frame(uint8_t *data, uint8_t frame_size)
+    rclcpp::Time now_time;
+    rclcpp::Time last_time;
+    geometry_msgs::msg::TransformStamped odom_trans;
+    geometry_msgs::msg::Quaternion odom_quat;
     {
         now_time = this->now();
 
@@ -340,6 +343,7 @@ private:
         double dt = (now_time - last_time).seconds();
             if (dt <= 0.0)
                 dt = 0.01;
+
         odom_msg.twist.twist.linear.x = odom_list[3] / dt;
         odom_msg.twist.twist.linear.y = odom_list[4] / dt;
         odom_msg.twist.twist.angular.z = odom_list[5] / dt;
@@ -362,18 +366,28 @@ private:
             0, 0, 0, 0, 0, 1e3
         };
 
+        if (publish_odom_transform)
+        {
+            odom_pub_->publish(odom_msg);
+        }
+
         odom_trans.transform.translation.x = odom_list[0];
         odom_trans.transform.translation.y = odom_list[1];
         odom_trans.transform.translation.z = 0.0;
 
+        tf2::Quaternion q;
+        q.setRPY(0, 0, odom_lis[2]);
+        odom_quat.x = q.x();
+        odom_quat.y = q.y();
+        odom_quat.z = q.y();
+        odom_quat.w = q.w();
         odom_trans.transform.rotation = odom_quat;
-
         odom_msg.pose.pose.orientation = odom_quat;
 
-        
-        if (publish_odom_transform)
+        odom_pub_->publish(odom_msg);
+
+        if(publish_odom_transform_)
         {
-            odom_pub_->publish(odom_msg);
             geometry_msgs::msg::TransformStamped odom_tf;
             odom_tf.header.stamp = now_time;
             odom_tf.header.frame_id = "odom";
