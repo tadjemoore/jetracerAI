@@ -86,7 +86,7 @@ public:
         }
         if(serial_.is_open())
         {
-            serial.close();
+            serial_.close();
         }
     }
 
@@ -274,7 +274,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         }
     }
 
-    void handle_frame(uint8_t *data, uint8_t frame_size)
+    void handle_frame(uint8_t *data, /*uint8_t frame_size*/)
     // geometry_msgs::msg::TransformStamped odom_trans;
     // geometry_msgs::msg::Quaternion odom_quat;
     {
@@ -309,10 +309,10 @@ uint8_t checksum(uint8_t *buf, size_t len)
 
         tf2::Quaternion q_imu;
         q_imu.setRPY(0, 0, imu_list[8]);
-        imu_msg.orientation.x = q.x();
-        imu_msg.orientation.y = q.y();
-        imu_msg.orientation.z = q.z();
-        imu_msg.orientation.w = q.w();
+        imu_msg.orientation.x = q_imu.x();
+        imu_msg.orientation.y = q_imu.y();
+        imu_msg.orientation.z = q_imu.z();
+        imu_msg.orientation.w = q_imu.w();
 
         imu_msg.orientation_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 0.05};
         imu_msg.angular_velocity_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 1e6};
