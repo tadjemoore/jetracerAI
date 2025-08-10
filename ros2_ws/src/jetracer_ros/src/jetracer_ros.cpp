@@ -20,6 +20,7 @@ class JetRacerNode : public rclcpp::Node
 public:
     JetRacerNode()
     : Node("jetracer"),
+    {
       io_(),
       serial_(io_),
       publish_odom_transform_(true),
@@ -71,7 +72,7 @@ public:
         // tf broadcast
         tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
 
-        last_cmd_time = this->now();
+        last_cmd_time_ = this->now();
 
         // launch serial read thread
         serial_thread_ = std::thread(std::bind(&JetRacerNode::serial_task, this));
@@ -89,7 +90,7 @@ public:
             serial.close();
         }
     }
-
+}
 private:
     // members
     boost::asio::io_service io_;
@@ -142,10 +143,11 @@ private:
         tmp[13] = ((int16_t)servo_bias) & 0xff;
         tmp[14] = checksum(tmp, 14);
         write(serial_, boost::asio::buffer(tmp, 15));
-        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d linear_correction=%f servo_bias=%d", p, i, d, linear_correction, servo_bias);
+        RCLCPP_INFO(this->get_logger(), "SetParams: p=%d i=%d d=%d linear_acceleration=%f servo_bias=%d", p, i, d, linear_acceleration, servo_bias);
     }
     
-    void SetCoefficient(float a, float b, float c, float d){
+    void SetCoefficient(float a, float b, float c, float d)
+    {
         uint8_t tmp[21];
         tmp[0] = 0xAA;
         tmp[1] = 0x55;
@@ -178,7 +180,8 @@ private:
     }
 
 
-    void send_velocity(){
+    void send_velocity()
+    {
         auto now = this->now();
         std::lock_guard<std::mutex> lock(cmd_mutex_);
         if ((now - last_cmd_time_).seconds()>1.0)
@@ -190,7 +193,8 @@ private:
         SetVelocity(x_, y_, yaw_);
     }
 
-    void serial_task(){
+    void serial_task()
+    {
         enum FrameState
         {
             HEAD1,
@@ -199,6 +203,7 @@ private:
             DATA,
             CHECKSUM,
         };
+
         FrameState state = HEAD1;
 
         uint8_t frame_size = 0;
@@ -366,7 +371,7 @@ private:
             0, 0, 0, 0, 0, 1e3
         };
 
-        if (publish_odom_transform)
+        if (publish_odom_transform_)
         {
             odom_pub_->publish(odom_msg);
         }
@@ -375,8 +380,7 @@ private:
         odom_trans.transform.translation.y = odom_list[1];
         odom_trans.transform.translation.z = 0.0;
 
-        tf2::Quaternion q;
-        q.setRPY(0, 0, odom_lis[2]);
+        q.setRPY(0, 0, odom_list[2]);
         odom_quat.x = q.x();
         odom_quat.y = q.y();
         odom_quat.z = q.y();
