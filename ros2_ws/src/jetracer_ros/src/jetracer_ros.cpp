@@ -89,39 +89,40 @@ public:
             serial.close();
         }
     }
-}
+};
+
 private:
-    // members
-    boost::asio::io_service io_;
-    boost::asio::serial_port serial_;
-    std::string port_name_;
-    bool publish_odom_transform_;
+// members
+boost::asio::io_service io_;
+boost::asio::serial_port serial_;
+std::string port_name_;
+bool publish_odom_transform_;
 
-    rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
-    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
-    rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr lvel_pub_, rvel_pub_, lset_pub_, rset_pub_;
-    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
-    std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
+rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
+rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr lvel_pub_, rvel_pub_, lset_pub_, rset_pub_;
+rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
+std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
-    std::thread serial_thread_;
-    std::mutex cmd_mutex_;
+std::thread serial_thread_;
+std::mutex cmd_mutex_;
 
-    rclcpp::TimerBase::SharedPtr velocity_timer_;
+rclcpp::TimerBase::SharedPtr velocity_timer_;
 
-    double x_, y_, yaw_;
-    rclcpp::Time last_cmd_time_;
-    geometry_msgs::msg::TransformStamped odom_trans;
-    geometry_msgs::msg::Quaternion odom_quat;
+double x_, y_, yaw_;
+rclcpp::Time last_cmd_time_;
+geometry_msgs::msg::TransformStamped odom_trans;
+geometry_msgs::msg::Quaternion odom_quat;
 
-    uint8_t checksum(uint8_t *buf, size_t len)
+uint8_t checksum(uint8_t *buf, size_t len)
+{
+    uint8_t sum = 0x00;
+    for (size_t i = 0; i < len; i++)
     {
-        uint8_t sum = 0x00;
-        for (size_t i = 0; i < len; i++) 
-        {
-            sum += buf[i];
-        }
-        return sum;
+        sum += buf[i];
     }
+    return sum;
+}
 
     void SetParams(int p, int i, int d, double linear_acceleration, int servo_bias)
     {
