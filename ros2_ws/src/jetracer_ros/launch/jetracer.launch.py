@@ -38,5 +38,30 @@ def generate_launch_description():
                 'frame_id': 'laser'
             }],
             output="screen"
+        ),
+        Node(
+            package="slam_toolbox",
+            executable="sync_slam_toolbox_node",
+            name="slam_toolbox",
+            output="screen",
+            parameters=[{
+                "use_sim_time": False
+            }]
+        ),
+        Node(
+            package="nav2_bringup",
+            executable="bringup_launch.py",
+            name="nav2_bringup",
+            output="screen",
+            parameters=[{
+                "use_sim_time": False
+            }]
+        ),
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="laser_broadcaster",
+            arguments=["0","0","0.1","0","0","0","base_link","laser"],
+            output="screen"
         )
     ])
