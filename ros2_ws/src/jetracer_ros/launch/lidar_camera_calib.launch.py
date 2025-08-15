@@ -34,7 +34,8 @@ def generate_launch_description():
             parameters=[{
                 'video_device': '/dev/video0',
                 'image_size': [640, 480],
-                'frame_rate': 30.0
+                'frame_rate': 30.0,
+                'image_transport': 'compressed',
             }],
             output="screen"
         ),
