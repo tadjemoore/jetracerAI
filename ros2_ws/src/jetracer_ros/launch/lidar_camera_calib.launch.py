@@ -23,7 +23,7 @@ def generate_launch_description():
                 LaunchConfiguration("roll"),
                 LaunchConfiguration("pitch"),
                 LaunchConfiguration("yaw"),
-                "lidar_frame",  # Source frame
+                "laser",  # Source frame
                 "camera_link"  # Target frame
             ]
         ),
