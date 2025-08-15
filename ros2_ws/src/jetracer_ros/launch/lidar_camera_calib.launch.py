@@ -24,7 +24,7 @@ def generate_launch_description():
                 LaunchConfiguration("pitch"),
                 LaunchConfiguration("yaw"),
                 "laser",  # Source frame
-                "camera_link"  # Target frame
+                "base_link"  # Target frame
             ]
         ),
         Node(
