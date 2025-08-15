@@ -40,22 +40,11 @@ def generate_launch_description():
             output="screen"
         ),
         Node(
-            package="slam_toolbox",
-            executable="sync_slam_toolbox_node",
-            name="slam_toolbox",
-            output="screen",
-            parameters=[{
-                "use_sim_time": False
-            }]
-        ),
-        Node(
             package="nav2_bringup",
             executable="bringup_launch.py",
             name="nav2_bringup",
             output="screen",
-            parameters=[{
-                "use_sim_time": False
-            }]
+            parameters=["/ros2_ws/src/jetracer_ros/config/nav2_params.yaml"]
         ),
         Node(
             package="tf2_ros",
@@ -63,5 +52,37 @@ def generate_launch_description():
             name="laser_broadcaster",
             arguments=["0","0","0.1","0","0","0","base_link","laser"],
             output="screen"
-        )
+        ),
+        Node(
+            package="slam_toolbox",
+            executable="sync_slam_toolbox_node",
+            name="slam_toolbox",
+            parameters=[{
+                'use_sim_time': False,
+                'slam_mode': True,
+                'base_frame': 'base_link',
+                'odom_frame': 'odom',
+                'map_frame': 'map',
+                'scan_topic': 'scan',
+                'resolution': 0.05,
+                'max_laser_range': 12.0,
+                'loop_search_space_resolution': 0.5,
+                'loop_search_space_smear_deviation': 1.0,
+                'distance_variance_penalty': 0.1,
+                'angle_variance_penalty': 0.1,
+                'use_response_expansion': True,
+                'min_pass_through': 5,
+                'occupancy_threshold': 0.65,
+                'solver_plugin': 'solver_plugins::CeresSolver',
+                'ceres_linear_solver': 'SPARSE_NORMAL_CHOLESKY',
+                'ceres_loss_function': 'None'
+            }],
+            output="screen",
+        ),
+        Node(
+            package="pedestrian_fusion",
+            executable="pedestrian_fusion_node",
+            name="pedestrian_fusion",
+            output="screen"
+        ),
     ])

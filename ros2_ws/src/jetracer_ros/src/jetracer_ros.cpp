@@ -122,7 +122,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
     }
     return sum;
 }
-
+    //PID
     void SetParams(int p, int i, int d, double linear_acceleration, int servo_bias)
     {
         uint8_t tmp[15];
@@ -275,8 +275,6 @@ uint8_t checksum(uint8_t *buf, size_t len)
     }
 
     void handle_frame(uint8_t *data, uint8_t frame_size)
-    // geometry_msgs::msg::TransformStamped odom_trans;
-    // geometry_msgs::msg::Quaternion odom_quat;
     {
         rclcpp::Time now_time = this->get_clock()->now();
         static rclcpp::Time last_time = now_time;
