@@ -37,7 +37,10 @@ link_directories(
   /usr/local/cuda/lib64
 )
 
-add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
+add_executable(pedestrian_fusion_node 
+  src/main.cpp 
+  src/pedestrian_fusion_node.cpp
+)
 
 ament_target_dependencies(pedestrian_fusion_node
   rclcpp
