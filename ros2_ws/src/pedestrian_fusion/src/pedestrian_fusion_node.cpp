@@ -5,6 +5,7 @@
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node...");
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
     fy_ = 615.0;
