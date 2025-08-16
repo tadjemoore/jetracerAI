@@ -2,6 +2,7 @@ devel/
 ros2_ws/logs/
 ros2_ws/build/
 ros2_ws/install/
+ros2_ws/deprecated/
 bin/
 lib/
 # Ignore generated docs

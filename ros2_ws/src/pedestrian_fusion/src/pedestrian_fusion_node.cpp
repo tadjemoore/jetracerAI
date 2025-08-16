@@ -36,7 +36,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     pc_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/scan_points", 10);
 
     // init jetson-inference detector
-    detector_.reset(detectNet::Create(detectNet::"peoplenet", 0.5f)); // Example threshold, adjust as needed
+    detector_.reset(detectNet::Create("peoplenet", 0.5f)); // Example threshold, adjust as needed
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
