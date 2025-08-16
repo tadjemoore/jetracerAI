@@ -43,6 +43,7 @@ ament_target_dependencies(pedestrian_fusion_node
   image_transport
   pcl_conversions
   PCL
+  ros_deep_learning
 )
 
 install(TARGETS pedestrian_fusion_node
