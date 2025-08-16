@@ -25,6 +25,7 @@ find_package(pcl_conversions REQUIRED)
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
+  /opt/ros/humble/install/include
 )
 
 install(DIRECTORY include/
