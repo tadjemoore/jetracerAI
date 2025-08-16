@@ -32,6 +32,7 @@ DESTINATION include/
 )
 
 add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
+
 ament_target_dependencies(pedestrian_fusion_node
   rclcpp
   sensor_msgs
@@ -43,7 +44,6 @@ ament_target_dependencies(pedestrian_fusion_node
   image_transport
   pcl_conversions
   PCL
-  ros_deep_learning
 )
 
 install(TARGETS pedestrian_fusion_node
