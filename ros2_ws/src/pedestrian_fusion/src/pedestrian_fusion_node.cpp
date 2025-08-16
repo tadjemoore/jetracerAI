@@ -1,5 +1,7 @@
 #include "pedestrian_fusion_node.hpp"
-#include <Eigen/Dense>
+
+//TODO: replace TODOs with actual implementations \
+// and remove placeholder comments
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
@@ -9,23 +11,37 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     cx_ = 320.0;
     cy_ = 240.0;
 
-    // camera-lidar extrinsics (example, replace with calibration, rotation + translation)
-    R_ = << 1,0,0,
-            0,1,0,
-            0,0,1 >>; // Identity rotation
-    T_ = <<0.0, 0.0, 0.0>>; // No translation
+    tf_buffer_=std::make_unique<tf2_ros::Buffer>(this->get_clock());
+    tf_listener_=std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
     // sub to ros deep learning
     rdl_sub_.subscribe(this, "/ros_deep_learning/detections");
-    // sub to lidar
-    lidar_sub_.subscribe(this, "/points");
+    pc_sub_.subscribe(this, "/lidar_points", rclcpp::QoS(10).get_rmw_qos_profile());
 
-    sync_=std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), rdl_sub_, lidar_sub_);
+    // sync RDL and Lidar messages
+    sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), rdl_sub_, pc_sub_);
     sync_->registerCallback(std::bind(&PedestrianFusionNode::callback, this, std::placeholders::_1, std::placeholders::_2));
+
+    // sub to lidar
+    scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
+        "/scan", 10,
+        std::bind(&PedestrianFusionNode::scanCallback, this, std::placeholders::_1));
 
     pedestrian_sub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
+}
+
+void PedestrianFusionNode::scanCallback(
+    const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
+{
+    // Convert LaserScan to PointCloud2
+    laser_geometry::LaserProjection projector;
+    sensor_msgs::msg::PointCloud2 cloud_msg;
+    projector.projectLaser(*scan_msg, cloud_msg);
+
+    // publish and store
+    pc_sub_.publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
 }
 
 void PedestrianFusionNode::callback(
@@ -45,15 +61,25 @@ void PedestrianFusionNode::callback(
             {
                 // find matching lidar points in bounding box
                 std::vector<pcl::PointXYZ> matched_points;
+
                 for (const auto& point : cloud->points)
                 {
-                    // lidar point to eigen vector
-                    Eigen::Vector3f p_lidar(point.x, point.y, point.z);
+                    // transform point to camera frame using tf2
+                    geometry_msgs::msg::PointStamped p_lidar, p_camera;
+                    p_lidar.header = lidar_msg->header;
+                    p_lidar.point.x = point.x;
+                    p_lidar.point.y = point.y;
+                    p_lidar.point.z = point.z;
 
-                    // transform Lidar to camera coordinates
-                    Eigen::Vector3f p_camera = R_ * p_lidar + T_;
+                    try{
+                        p_camera = tf_buffer_->transform(p_lidar, "camera_link");
+                    } catch (tf2::TransformException & ex) {
+                        RCLCPP_WARN(this->get_logger(), "Transform failed: %s", ex.what());
+                        continue;
+                    }
 
-                    if (p_camera.z() <= 0.0) continue; // Ignore points behind the camera
+                    if (p_camera.z() <= 0.0)
+                        continue; // Ignore points behind the camera
                     {
                         // project to image frame
                         float u = (p_camera.x() * fx_ / p_camera.z()) + cx_;

@@ -50,7 +50,7 @@ def generate_launch_description():
             package="tf2_ros",
             executable="static_transform_publisher",
             name="laser_broadcaster",
-            arguments=["0","0","0.1","0","0","0","base_link","laser"],
+            arguments=["0","0","0.15","0","0","0","base_link","laser"],
             output="screen"
         ),
         Node(
@@ -78,6 +78,21 @@ def generate_launch_description():
                 'ceres_loss_function': 'None'
             }],
             output="screen",
+        ),
+        Node(
+            package="laser_geometry",
+            executable="laser_scan_to_pointcloud",
+            name="laser_scan_to_pointcloud",
+            parameters=[{
+                'target_frame': 'laser_frame',
+                'timeout': 0.1,
+                'max_range': 12.0
+            }],
+            remappings=[
+                ('scan', '/scan'),
+                ('cloud', '/points'),
+            ],
+            output="screen"
         ),
         Node(
             package="pedestrian_fusion",
