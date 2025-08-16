@@ -14,10 +14,11 @@
   <depend>std_msgs</depend>
   <depend>vision_msgs</depend>
   <depend>geometry_msgs</depend>
-  <depend>messege_filters</depend>
+  <depend>message_filters</depend>
   <depend>cv_bridge</depend>
   <depend>image_transport</depend>
   <depend>pcl_conversions</depend>
+  <depend>ros_deep_learning</depend>
 
   <exec_depend>libopencv</exec_depend>
 
