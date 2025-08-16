@@ -38,7 +38,7 @@ ament_target_dependencies(pedestrian_fusion_node
   cv_bridge
   image_transport
   pcl_conversions
-  pcl_ros
+  PCL
 )
 
 install(TARGETS pedestrian_fusion_node
