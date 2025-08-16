@@ -27,7 +27,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // subscribe to lidar scan
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
-        std::bind(&PedestrianFusionNode::scan_Callback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::scan_callback, this, std::placeholders::_1));
     
     // publisher for pedestrian
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
@@ -36,7 +36,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     pc_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/scan_points", 10);
 
     // init jetson-inference detector
-    detector_.reset(detectNet::Create(detectNet::PEDNET, 0.5f)); // Example threshold, adjust as needed
+    detector_.reset(detectNet::Create(detectNet::PEOPLENET, 0.5f)); // Example threshold, adjust as needed
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -80,7 +80,7 @@ void PedestrianFusionNode::image_callback(
     for(int i = 0; i < num_detections; ++i)
     {
         const auto& detection = detections[i];
-        if (detection.ClassID == detectNet::PED_CLASS_ID) // Assuming PED_CLASS_ID is defined in detectNet
+        if (detection.ClassID == 0)
         {
             // compute center of box
             float u = (detection.Left + detection.Right) / 2.0f;
