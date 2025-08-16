@@ -28,9 +28,8 @@ include_directories(
   /opt/ros/humble/install/include
 )
 
-install(DIRECTORY include/
-DESTINATION include/
-)
+include_directories(/usr/local/include)
+link_directories(/usr/local/lib)
 
 add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
 
@@ -45,6 +44,11 @@ ament_target_dependencies(pedestrian_fusion_node
   image_transport
   pcl_conversions
   PCL
+)
+
+target_link_libraries(pedestrian_fusion_node
+  jetson-inference
+  jetson-utils
 )
 
 install(TARGETS pedestrian_fusion_node

@@ -5,7 +5,11 @@
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
-#include <ros_deep_learning/msg/detections.hpp>
+
+#include <jetson-inference/detectNet.h>
+#include <jetson-utils/cudaMappedMemory.h>
+#include <jetson-utils/cudaRGB.h>
+#include <jetson-utils/loadImage.h>
 
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>
