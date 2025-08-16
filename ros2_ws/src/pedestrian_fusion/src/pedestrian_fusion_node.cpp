@@ -17,7 +17,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // subscribe to camera images
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
-        "/camera/image_raw", 10,
+        "/image_raw", 10,
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
 
     // subscribe to point cloud
@@ -143,4 +143,13 @@ void PedestrianFusionNode::fuse_results()
     poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
 
     pedestrian_pub_->publish(poses);
+}
+
+int main(int argc, char **argv)
+{
+    rclcpp::init(argc, argv);
+    auto node = std::make_shared<PedestrianFusionNode>();
+    rclcpp::spin(node);
+    rclcpp::shutdown();
+    return 0;
 }
