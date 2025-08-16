@@ -45,6 +45,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 void PedestrianFusionNode::scan_callback(
     const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
 {
+    RCLCPP_INFO(this->get_logger(), "Received laser scan message with %zu ranges", scan_msg->ranges.size());
     // Convert LaserScan to PointCloud2
     laser_geometry::LaserProjection projector;
     sensor_msgs::msg::PointCloud2 cloud_msg;
@@ -56,6 +57,8 @@ void PedestrianFusionNode::scan_callback(
 void PedestrianFusionNode::image_callback(
     const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
 {
+    RCLCPP_INFO(this->get_logger(), "Received image message (w=%u, h=%u)",
+                image_msg->width, image_msg->height);
     // Convert ROS image to OpenCV format
     cv_bridge::CvImagePtr cv_ptr;
     try {
@@ -102,6 +105,7 @@ void PedestrianFusionNode::image_callback(
 void PedestrianFusionNode::lidar_callback(
     const sensor_msgs::msg::PointCloud2::ConstSharedPtr& lidar_msg)
 {
+    RCLCPP_INFO(this->get_logger(), "Received lidar message with %zu points", lidar_msg->width * lidar_msg->height);
     // Convert PointCloud2 to PCL point cloud
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>());
     pcl::fromROSMsg(*lidar_msg, *cloud);
