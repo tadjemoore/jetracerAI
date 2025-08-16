@@ -17,6 +17,7 @@ find_package(cv_bridge REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(PCL REQUIRED)
 find_package(pcl_conversions REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -47,6 +48,7 @@ ament_target_dependencies(pedestrian_fusion_node
   image_transport
   pcl_conversions
   PCL
+  tf2_ros
 )
 
 target_link_libraries(pedestrian_fusion_node
