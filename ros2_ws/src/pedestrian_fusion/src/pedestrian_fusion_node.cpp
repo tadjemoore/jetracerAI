@@ -36,7 +36,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     pc_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/scan_points", 10);
 
     // init jetson-inference detector
-    detector_.reset(detectNet::Create(detectNet::"peoplenet", 0.5f)); // Example threshold, adjust as needed
+    detector_.reset(detectNet::Create(detectNet::PEOPLENET, 0.5f)); // Example threshold, adjust as needed
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -50,7 +50,7 @@ void PedestrianFusionNode::scan_callback(
     projector.projectLaser(*scan_msg, cloud_msg);
 
     // publish and store
-    pc_pub_.publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
+    pc_pub_->publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
 }
 void PedestrianFusionNode::image_callback(
     const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
