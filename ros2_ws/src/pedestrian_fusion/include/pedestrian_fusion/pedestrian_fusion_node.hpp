@@ -35,10 +35,9 @@ public:
     PedestrianFusionNode();
 
 private:
-    void callback(
-        const sensor_msgs::msg::Image::ConstSharedPtr &rdl_msg,
-        const sensor_msgs::msg::PointCloud2::ConstSharedPtr &lidar_msg);
-
+    void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg);
+    void lidar_callback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& lidar_msg);
+    void scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg);
     void run_lidar_inference(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud);
     void fuse_results();
 
@@ -55,6 +54,7 @@ private:
 
     // publishers
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
+    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pc_pub_;
         
     // placeholder detection storage
     std::vector<geometry_msgs::msg::Pose> camera_detections_;
@@ -62,11 +62,6 @@ private:
 
     //jetson-inference detector
     std::unique_ptr<detectNet> detector_;
-
-    // TensorRT related members, init in constructor
-    void* trt_engine_; // Placeholder for TensorRT engine
-    void* trt_context_; // Placeholder for TensorRT context
-    void *trt_runtime_; // Placeholder for TensorRT runtime
 
     //TODO: TensorRT engine handles / context
 };

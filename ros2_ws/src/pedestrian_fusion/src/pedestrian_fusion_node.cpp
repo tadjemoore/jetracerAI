@@ -28,9 +28,12 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
         std::bind(&PedestrianFusionNode::scan_Callback, this, std::placeholders::_1));
-
+    
     // publisher for pedestrian
-    pedestrian_sub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+    pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+
+    // point cloud publisher
+    pc_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/scan_points", 10);
 
     // init jetson-inference detector
     detector_.reset(detectNet::Create(detectNet::PEDNET, 0.5f)); // Example threshold, adjust as needed
@@ -38,7 +41,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
 
-void PedestrianFusionNode::scan_Callback(
+void PedestrianFusionNode::scan_callback(
     const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
 {
     // Convert LaserScan to PointCloud2
@@ -47,7 +50,7 @@ void PedestrianFusionNode::scan_Callback(
     projector.projectLaser(*scan_msg, cloud_msg);
 
     // publish and store
-    pc_sub_.publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
+    pc_pub_.publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
 }
 void PedestrianFusionNode::image_callback(
     const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
