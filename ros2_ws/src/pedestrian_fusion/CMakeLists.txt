@@ -25,11 +25,14 @@ find_package(pcl_conversions REQUIRED)
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
-  /opt/ros/humble/install/include
+  /usr/local/include
+  /usr/local/cuda/include
 )
 
-include_directories(/usr/local/include)
-link_directories(/usr/local/lib)
+link_directories(
+  /usr/local/lib
+  /usr/local/cuda/lib64
+)
 
 add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
 
@@ -49,6 +52,8 @@ ament_target_dependencies(pedestrian_fusion_node
 target_link_libraries(pedestrian_fusion_node
   jetson-inference
   jetson-utils
+  nvinfer
+  cudart
 )
 
 install(TARGETS pedestrian_fusion_node
