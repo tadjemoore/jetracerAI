@@ -17,7 +17,7 @@
 
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 #include <pcl_conversions/pcl_conversions.h>
 #include <pcl/point_cloud.h>
@@ -29,6 +29,7 @@
 #include <memory>
 #include <vector>
 #include <eigen3/Eigen/Dense>
+
 class PedestrianFusionNode : public rclcpp::Node{
 public:
     PedestrianFusionNode();
@@ -47,23 +48,20 @@ private:
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-
-    message_filters::Subscriber<ros_deep_learning::msg::Detections> rdl_sub_;
-    message_filters::Subscriber<sensor_msgs::msg::PointCloud2> pc_sub_;
-
-    // Synchronizer for the RDL and Lidar messages
-    typedef message_filters::sync_policies::ApproximateTime<
-        ros_deep_learning::msg::Detections,
-        sensor_msgs::msg::PointCloud2> SyncPolicy;
-    std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_;
-    
+    // Subscribers
+    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
+    rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pc_sub_;
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
-    
-    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
 
+    // publishers
+    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
+        
     // placeholder detection storage
     std::vector<geometry_msgs::msg::Pose> camera_detections_;
     std::vector<geometry_msgs::msg::Pose> lidar_detections_;
+
+    //jetson-inference detector
+    std::unique_ptr<detectNet> detector_;
 
     // TensorRT related members, init in constructor
     void* trt_engine_; // Placeholder for TensorRT engine

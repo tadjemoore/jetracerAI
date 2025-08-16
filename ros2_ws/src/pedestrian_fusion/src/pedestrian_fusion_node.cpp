@@ -14,25 +14,31 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     tf_buffer_=std::make_unique<tf2_ros::Buffer>(this->get_clock());
     tf_listener_=std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
-    // sub to ros deep learning
-    rdl_sub_.subscribe(this, "/ros_deep_learning/detections");
-    pc_sub_.subscribe(this, "/lidar_points", rclcpp::QoS(10).get_rmw_qos_profile());
+    // subscribe to camera images
+    image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
+        "/camera/image_raw", 10,
+        std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
 
-    // sync RDL and Lidar messages
-    sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), rdl_sub_, pc_sub_);
-    sync_->registerCallback(std::bind(&PedestrianFusionNode::callback, this, std::placeholders::_1, std::placeholders::_2));
+    // subscribe to point cloud
+    pc_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+        "/lidar/points", 10,
+        std::bind(&PedestrianFusionNode::lidar_callback, this, std::placeholders::_1));
 
-    // sub to lidar
+    // subscribe to lidar scan
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
-        std::bind(&PedestrianFusionNode::scanCallback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::scan_Callback, this, std::placeholders::_1));
 
+    // publisher for pedestrian
     pedestrian_sub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+
+    // init jetson-inference detector
+    detector_.reset(detectNet::Create(detectNet::PEDNET, 0.5f)); // Example threshold, adjust as needed
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
 
-void PedestrianFusionNode::scanCallback(
+void PedestrianFusionNode::scan_Callback(
     const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
 {
     // Convert LaserScan to PointCloud2
@@ -43,83 +49,62 @@ void PedestrianFusionNode::scanCallback(
     // publish and store
     pc_sub_.publish(cloud_msg); //NOTE: placeholder, replace with actual point cloud publisher
 }
-
-void PedestrianFusionNode::callback(
-    const ros_deep_learning::msg::Detections::ConstSharedPtr& rdl_msg,
-    const sensor_msgs::msg::PointCloud2::ConstSharedPtr& lidar_msg)
-    {
-        //convert lidar messgae to PCL point cloud
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>());
-        pcl::fromROSMsg(*lidar_msg, *cloud);
-
-        camera_detections_.clear();
-
-        //store RDL detections
-        for(const auto& detection : rdl_msg->detections)
-        {
-            if (detection.class_id == "pedestrian")
-            {
-                // find matching lidar points in bounding box
-                std::vector<pcl::PointXYZ> matched_points;
-
-                for (const auto& point : cloud->points)
-                {
-                    // transform point to camera frame using tf2
-                    geometry_msgs::msg::PointStamped p_lidar, p_camera;
-                    p_lidar.header = lidar_msg->header;
-                    p_lidar.point.x = point.x;
-                    p_lidar.point.y = point.y;
-                    p_lidar.point.z = point.z;
-
-                    try{
-                        p_camera = tf_buffer_->transform(p_lidar, "camera_link");
-                    } catch (tf2::TransformException & ex) {
-                        RCLCPP_WARN(this->get_logger(), "Transform failed: %s", ex.what());
-                        continue;
-                    }
-
-                    if (p_camera.z() <= 0.0)
-                        continue; // Ignore points behind the camera
-                    {
-                        // project to image frame
-                        float u = (p_camera.x() * fx_ / p_camera.z()) + cx_;
-                        float v = (p_camera.y() * fy_ / p_camera.z()) + cy_;
-
-                        // Check if the point is within the bounding box
-                        if(u>= detection.bbox.center.x - detection.bbox.size.x / 2 &&
-                           u <= detection.bbox.center.x + detection.bbox.size.x / 2 &&
-                           v >= detection.bbox.center.y - detection.bbox.size.y / 2 &&
-                           v <= detection.bbox.center.y + detection.bbox.size.y / 2)
-                        {
-                            matched_points.push_back(point);
-                        }
-                    }
-
-                    // estimate pedestrian position from lidar
-                    if (!matched_points.empty())
-                    {
-                        // Compute average position of matched points
-                        Eigen::Vector3f avg_position(0.0, 0.0, 0.0);
-                        for (const auto& mp : matched_points)
-                        {
-                            avg_position += Eigen::Vector3f(mp.x, mp.y, mp.z);
-                        }
-                        avg_position /= matched_points.size();
-
-                        geometry_msgs::msg::Pose pose;
-                        pose.position.x = avg_position.x();
-                        pose.position.y = avg_position.y();
-                        pose.position.z = avg_position.z();
-                        camera_detections_.push_back(pose);
-                    }
-                    
-                }
-            }
-        }
-
-        run_lidar_inference(cloud);
-        fuse_results();
+void PedestrianFusionNode::image_callback(
+    const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
+{
+    // Convert ROS image to OpenCV format
+    cv_bridge::CvImagePtr cv_ptr;
+    try {
+        cv_ptr = cv_bridge::toCvCopy(image_msg, sensor_msgs::image_encodings::BGR8);
+    } catch (cv_bridge::Exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
+        return;
     }
+
+    // convert opencv to cuda image for jetson-inference
+    int width = cv_ptr->image.cols;
+    int height = cv_ptr->image.rows;
+    uchar3* cuda_image = nullptr;
+    cudaMalloc((void**)&cuda_image, width * height * sizeof(uchar3));
+    cudaMemcpy(cuda_image, cv_ptr->image.data, width * height * sizeof(uchar3), cudaMemcpyHostToDevice);
+
+    // run detection
+    detectNet::Detection* detections = nullptr;
+    int num_detections = detector_->Detect(cuda_image, width, height, &detections, detectNet::OVERLAY_NONE);
+
+    camera_detections_.clear();
+
+    for(int i = 0; i < num_detections; ++i)
+    {
+        const auto& detection = detections[i];
+        if (detection.ClassID == detectNet::PED_CLASS_ID) // Assuming PED_CLASS_ID is defined in detectNet
+        {
+            // compute center of box
+            float u = (detection.Left + detection.Right) / 2.0f;
+            float v = (detection.Top + detection.Bottom) / 2.0f;
+            
+            // Create a pose for the detected pedestrian
+            geometry_msgs::msg::Pose pose;
+            pose.position.x = u;
+            pose.position.y = v;
+            pose.position.z = 0.0; // Assuming ground level
+            camera_detections_.push_back(pose);
+        }
+    }
+    cudaFree(cuda_image); // Free CUDA memory
+    fuse_results();
+}
+
+void PedestrianFusionNode::lidar_callback(
+    const sensor_msgs::msg::PointCloud2::ConstSharedPtr& lidar_msg)
+{
+    // Convert PointCloud2 to PCL point cloud
+    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>());
+    pcl::fromROSMsg(*lidar_msg, *cloud);
+
+    run_lidar_inference(cloud);
+    fuse_results();
+}
 
 void PedestrianFusionNode::run_lidar_inference(const pcl::PointCloud < pcl::PointXYZ>::Ptr &cloud)
 {
