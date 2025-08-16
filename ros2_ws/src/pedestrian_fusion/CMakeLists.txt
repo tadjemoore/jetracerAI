@@ -27,6 +27,10 @@ include_directories(
   ${PCL_INCLUDE_DIRS}
 )
 
+install(DIRECTORY include/
+DESTINATION include/
+)
+
 add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
 ament_target_dependencies(pedestrian_fusion_node
   rclcpp

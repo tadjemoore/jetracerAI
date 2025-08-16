@@ -1,7 +1,7 @@
-#include "pedestrian_fusion_node.hpp"
+#include "pedestrian_fusion/pedestrian_fusion_node.hpp"
 
 //TODO: replace TODOs with actual implementations \
-// and remove placeholder comments
+// and remove placeholder comment
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
