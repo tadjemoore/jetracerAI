@@ -41,10 +41,10 @@ def generate_launch_description():
     peoplenet_node = Node(
         package='ros_deep_learning',
         executable='detectnet',
-        name='person_detector',
+        name='peoplenet',
         output='screen',
         parameters=[{
-            "model_name": "ssd-mobilenet-v2",
+            "model_name": "peoplenet",
             "input_blob": "input_0",
             "threshold": 0.5,
             "image": "/image_raw",
