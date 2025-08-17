@@ -37,7 +37,12 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     pc_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/scan_points", 10);
 
     // init jetson-inference detector
-    detector_.reset(detectNet::Create("peoplenet", 0.5f)); // Example threshold, adjust as needed
+    detector_.reset(detectNet::Create("ssd-mobilenet-v2", 0.5f)); // Example threshold, adjust as needed
+    if (!detector_)
+    {
+        RCLCPP_ERROR(this->get_logger(), "Failed to initialize detectNet");
+        throw std::runtime_error("Failed to initialize detectNet");
+    }
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -84,7 +89,7 @@ void PedestrianFusionNode::image_callback(
     for(int i = 0; i < num_detections; ++i)
     {
         const auto& detection = detections[i];
-        if (detection.ClassID == 0)
+        if (detection.ClassID == 1)
         {
             // compute center of box
             float u = (detection.Left + detection.Right) / 2.0f;
