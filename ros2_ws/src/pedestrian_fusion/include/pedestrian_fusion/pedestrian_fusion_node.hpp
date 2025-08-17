@@ -37,7 +37,7 @@ public:
 
 private:
     void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
-    void lidar_detections_callback(const vision_msgs::msg::Detection3DArray::ConstSharedPtr& detections_msg);
+    void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
     void fuse_results();
 
     // camera intrinsics
