@@ -9,6 +9,10 @@ def generate_launch_description():
         executable='pedestrian_fusion_node',
         name='pedestrian_fusion_node',
         output='screen',
+        remappings=[
+            ("/camera/detections", "/peoplenet/detections"),
+            ("/lidar/detections", "/rplidar/detections")
+        ]
     )
 
     usb_camera_node = Node(
@@ -34,8 +38,23 @@ def generate_launch_description():
             output="screen"
         )
 
+    peoplenet_node = Node(
+        package='ros_deep_learning',
+        executable='detectnet',
+        name='peoplenet',
+        output='screen',
+        parameters=[{
+            "model_name": "peoplenet",
+            "input_blob": "input_0",
+            "threshold": 0.5,
+            "image": "/image_raw",
+            "detections": "/detections",
+        }]
+    )
+
     return LaunchDescription([
         pedestrian_fusion_node,
         usb_camera_node,
-        rplidar_node
+        rplidar_node,
+        peoplenet_node
     ])

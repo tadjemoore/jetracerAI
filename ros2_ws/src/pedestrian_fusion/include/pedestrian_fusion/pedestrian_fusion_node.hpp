@@ -35,10 +35,8 @@ public:
     PedestrianFusionNode();
 
 private:
-    void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg);
-    void lidar_callback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& lidar_msg);
-    void scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg);
-    void run_lidar_inference(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud);
+    void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
+    void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
     void fuse_results();
 
     // camera intrinsics
@@ -47,21 +45,15 @@ private:
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-    // Subscribers
-    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
-    rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pc_sub_;
-    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
+    // subcribers
+    rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
+    rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
 
     // publishers
-    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
-    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pc_pub_;
-        
-    // placeholder detection storage
-    std::vector<geometry_msgs::msg::Pose> camera_detections_;
-    std::vector<geometry_msgs::msg::Pose> lidar_detections_;
+    rclcpp::Publisher<geometry_msgs::msgs::PoseArray>::SharedPtr pedestrian_pub_;
 
-    //jetson-inference detector
-    std::unique_ptr<detectNet> detector_;
+    // detection storage
+    std::vector<vision_msgs::msg::Detection2D> camera_detections_;
+    std::vector<vision_msgs::msg::Detection2D> lidar_detections_;
 
-    //TODO: TensorRT engine handles / context
 };
