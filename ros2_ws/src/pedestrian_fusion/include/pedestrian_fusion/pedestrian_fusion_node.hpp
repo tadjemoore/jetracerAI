@@ -5,6 +5,7 @@
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
+#include <vision_msgs/msg/detection2_d_array.hpp>
 
 #include <jetson-inference/detectNet.h>
 #include <jetson-utils/cudaMappedMemory.h>
