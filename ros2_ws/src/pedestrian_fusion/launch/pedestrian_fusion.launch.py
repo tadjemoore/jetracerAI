@@ -44,7 +44,8 @@ def generate_launch_description():
         name='mobilenet',
         output='screen',
         parameters=[{
-            "model_name": "ssd-mobilenet-v2",
+            "model_path": "/jetson-inference/data/networks/SSD-Mobilenet-v2/ssd_mobilenet_v2_coco.onnx",
+            "labels_path": "/jetson-inference/data/networks/SSD-Mobilenet-v2/ssd_mobilenet_v2_coco_labels.txt",
             "input_blob": "input_0",
             "threshold": 0.5,
             "image": "/image_raw",
