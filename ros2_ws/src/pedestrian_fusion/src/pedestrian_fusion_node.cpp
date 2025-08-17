@@ -35,7 +35,7 @@ void PedestrianFusionNode::camera_detections_callback(
     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
-    camera_detections.clear();
+    camera_detections_.clear();
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
         pose.position.x = detection.bbox.center.x;
