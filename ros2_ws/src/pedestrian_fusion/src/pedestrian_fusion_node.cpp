@@ -38,8 +38,8 @@ void PedestrianFusionNode::camera_detections_callback(
     camera_detections_.clear();
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.x;
-        pose.position.y = detection.bbox.center.y;
+        pose.position.x = detection.bbox.center.position.x;
+        pose.position.y = detection.bbox.center.position.y;
         pose.position.z = 0.0; // Assuming ground level
         camera_detections_.push_back(pose);
     }
@@ -56,8 +56,8 @@ void PedestrianFusionNode::lidar_detections_callback(
     // replace with RPLiDAR A1
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.x;
-        pose.position.y = detection.bbox.center.y;
+        pose.position.x = detection.bbox.center.position.x;
+        pose.position.y = detection.bbox.center.position.y;
         pose.position.z = 0.0; // Assuming ground level
         lidar_detections_.push_back(pose);
     }
