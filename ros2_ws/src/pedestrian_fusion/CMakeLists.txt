@@ -54,7 +54,7 @@ ament_target_dependencies(pedestrian_fusion_node
   tf2_ros
   tf2_geometry_msgs
   laser_geometry
-  people_msgs
+  leg_detector_msgs
 )
 
 target_link_libraries(pedestrian_fusion_node
