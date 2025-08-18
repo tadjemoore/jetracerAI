@@ -40,7 +40,7 @@ def generate_launch_description():
 
     peoplenet_node = Node(
         package='ros_deep_learning',
-        executable='detectnet',
+        executable='tensorrt',
         name='yolov8n',
         output='screen',
         parameters=[{
@@ -49,7 +49,7 @@ def generate_launch_description():
             "input_blob": "images",
             "output_bbox": "output0",
             "threshold": 0.5,
-            "output_coverage": "",
+            "batch_size": 1,
             "image": "/camera/image_raw",
             "detections": "/detections"
         }]
