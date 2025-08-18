@@ -47,8 +47,10 @@ def generate_launch_description():
             "model_path": "/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine",
             "labels_path": "/jetson-inference/data/networks/yolov8/labels.txt",
             "input_blob": "images",
+            "output_bbox": "output0",
             "threshold": 0.5,
-            "image": "/image_raw",
+            "output_coverage": "",
+            "image": "/camera/image_raw",
             "detections": "/detections"
         }]
     )
