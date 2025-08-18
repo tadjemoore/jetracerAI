@@ -32,7 +32,6 @@
 #include <eigen3/Eigen/Dense>
 
 class PedestrianFusionNode : public rclcpp::Node{
-    void people_detections_callback(const people_msgs::msg::People::ConstSharedPtr& msg);
 public:
     PedestrianFusionNode();
 
