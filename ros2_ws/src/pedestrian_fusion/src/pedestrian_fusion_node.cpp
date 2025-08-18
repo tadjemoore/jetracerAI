@@ -25,8 +25,26 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
         "/lidar/detections", 10,
         std::bind(&PedestrianFusionNode::lidar_detections_callback, this, std::placeholders::_1));
     
+        
+        // leg_detector people detections
+        people_detections_sub_ = this->create_subscription<people_msgs::msg::People>(
+            "/people", 10,
+            std::bind(&PedestrianFusionNode::people_detections_callback, this, std::placeholders::_1));
+            
     // pedestrian publisher
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+
+void PedestrianFusionNode::people_detections_callback(const people_msgs::msg::People::ConstSharedPtr& msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received people detections with %zu people", msg->people.size());
+    people_detections_.clear();
+    for (const auto& person : msg->people) {
+        geometry_msgs::msg::Pose pose;
+        pose.position = person.position;
+        people_detections_.push_back(pose);
+    }
+    fuse_results();
+}
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -38,8 +56,8 @@ void PedestrianFusionNode::camera_detections_callback(
     camera_detections_.clear();
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.position.x;
-        pose.position.y = detection.bbox.center.position.y;
+        pose.position.x = detection.bbox.center.x;
+        pose.position.y = detection.bbox.center.y;
         pose.position.z = 0.0; // Assuming ground level
         camera_detections_.push_back(pose);
     }
@@ -56,10 +74,23 @@ void PedestrianFusionNode::lidar_detections_callback(
     // replace with RPLiDAR A1
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.position.x;
-        pose.position.y = detection.bbox.center.position.y;
+        pose.position.x = detection.bbox.center.x;
+        pose.position.y = detection.bbox.center.y;
         pose.position.z = 0.0; // Assuming ground level
         lidar_detections_.push_back(pose);
+    }
+    fuse_results();
+}
+
+void PedestrianFusionNode::people_detections_callback(
+    const people_msgs::msg::People::ConstSharedPtr& msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received people detections with %zu people", msg->people.size());
+    people_detections_.clear();
+    for (const auto& person : msg->people) {
+        geometry_msgs::msg::Pose pose;
+        pose.position = person.position;
+        people_detections_.push_back(pose);
     }
     fuse_results();
 }
@@ -71,9 +102,10 @@ void PedestrianFusionNode::fuse_results()
     poses.header.stamp = this->now();
     poses.header.frame_id = "base_link";
 
-    // placeholder, merge camera and lidar detections
+    // placeholder, merge camera, lidar, and people detections
     poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
     poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+    poses.poses.insert(poses.poses.end(), people_detections_.begin(), people_detections_.end());
 
     pedestrian_pub_->publish(poses);
 }

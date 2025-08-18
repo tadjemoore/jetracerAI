@@ -49,7 +49,19 @@ def generate_launch_description():
             "input_blob": "input_0",
             "threshold": 0.5,
             "image": "/image_raw",
-            "detections": "/detections",
+            "detections": "/detections"
+        }]
+    )
+
+    leg_detector_node = Node(
+        package='leg_detector',
+        executable='leg_detector',
+        name='leg_detector',
+        output='screen',
+        parameters=[{
+            "scan_topic": "/scan",
+            "publish_people": True,
+            "fixed_frame": "base_link"
         }]
     )
 
@@ -57,5 +69,6 @@ def generate_launch_description():
         pedestrian_fusion_node,
         usb_camera_node,
         rplidar_node,
-        peoplenet_node
+        peoplenet_node,
+        leg_detector_node
     ])
