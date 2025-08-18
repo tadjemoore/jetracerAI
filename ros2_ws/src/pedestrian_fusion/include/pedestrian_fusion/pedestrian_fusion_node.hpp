@@ -6,7 +6,6 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
-#include "leg_detector_msgs/msg/People.hpp"
 
 #include <jetson-inference/detectNet.h>
 #include <jetson-utils/cudaMappedMemory.h>
@@ -51,7 +50,6 @@ private:
     // subcribers
     rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
     rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
-    rclcpp::Subscription<people_msgs::msg::People>::SharedPtr people_detections_sub_;
 
     // publishers
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
@@ -59,6 +57,5 @@ private:
     // detection storage
     std::vector<geometry_msgs::msg::Pose> camera_detections_;
     std::vector<geometry_msgs::msg::Pose> lidar_detections_;
-    std::vector<geometry_msgs::msg::Pose> people_detections_;
 
 };

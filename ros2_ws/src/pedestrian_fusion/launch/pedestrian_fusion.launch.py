@@ -41,27 +41,15 @@ def generate_launch_description():
     peoplenet_node = Node(
         package='ros_deep_learning',
         executable='detectnet',
-        name='mobilenet',
+        name='yolov8n',
         output='screen',
         parameters=[{
-            "model_path": "/jetson-inference/data/networks/SSD-Mobilenet-v2/ssd_mobilenet_v2_coco.onnx",
-            "labels_path": "/jetson-inference/data/networks/SSD-Mobilenet-v2/ssd_mobilenet_v2_coco_labels.txt",
-            "input_blob": "input_0",
+            "model_path": "/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine",
+            "labels_path": "/jetson-inference/data/networks/yolov8/labels.txt",
+            "input_blob": "images",
             "threshold": 0.5,
             "image": "/image_raw",
             "detections": "/detections"
-        }]
-    )
-
-    leg_detector_node = Node(
-        package='leg_detector',
-        executable='leg_detector',
-        name='leg_detector',
-        output='screen',
-        parameters=[{
-            "scan_topic": "/scan",
-            "publish_people": True,
-            "fixed_frame": "base_link"
         }]
     )
 
@@ -69,6 +57,5 @@ def generate_launch_description():
         pedestrian_fusion_node,
         usb_camera_node,
         rplidar_node,
-        peoplenet_node,
-        leg_detector_node
+        peoplenet_node
     ])
