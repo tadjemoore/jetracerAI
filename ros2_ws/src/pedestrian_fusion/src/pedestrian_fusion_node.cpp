@@ -1,6 +1,6 @@
 #include "pedestrian_fusion/pedestrian_fusion_node.hpp"
 
-//TODO: replace TODOs with actual implementations \
+//TODO: replace TODOs with actual implementations
 // and remove placeholder comment
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
@@ -27,6 +27,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
             
     // pedestrian publisher
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+
+}
 
 void PedestrianFusionNode::camera_detections_callback(
     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
@@ -82,5 +84,4 @@ int main(int argc, char **argv)
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;
-}
 }
