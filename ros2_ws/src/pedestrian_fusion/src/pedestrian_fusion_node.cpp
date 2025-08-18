@@ -28,21 +28,6 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // pedestrian publisher
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
 
-void PedestrianFusionNode::people_detections_callback(const people_msgs::msg::People::ConstSharedPtr& msg)
-{
-    RCLCPP_INFO(this->get_logger(), "Received people detections with %zu people", msg->people.size());
-    people_detections_.clear();
-    for (const auto& person : msg->people) {
-        geometry_msgs::msg::Pose pose;
-        pose.position = person.position;
-        people_detections_.push_back(pose);
-    }
-    fuse_results();
-}
-
-    RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
-}
-
 void PedestrianFusionNode::camera_detections_callback(
     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
 {
@@ -50,8 +35,8 @@ void PedestrianFusionNode::camera_detections_callback(
     camera_detections_.clear();
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.x;
-        pose.position.y = detection.bbox.center.y;
+        pose.position.x = detection.bbox.position.center.x;
+        pose.position.y = detection.bbox.position.center.y;
         pose.position.z = 0.0; // Assuming ground level
         camera_detections_.push_back(pose);
     }
@@ -68,8 +53,8 @@ void PedestrianFusionNode::lidar_detections_callback(
     // replace with RPLiDAR A1
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.x;
-        pose.position.y = detection.bbox.center.y;
+        pose.position.x = detection.bbox.position.x;
+        pose.position.y = detection.bbox.position.y;
         pose.position.z = 0.0; // Assuming ground level
         lidar_detections_.push_back(pose);
     }
@@ -97,4 +82,5 @@ int main(int argc, char **argv)
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;
+}
 }
