@@ -20,7 +20,7 @@ find_package(pcl_conversions REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(laser_geometry REQUIRED)
-find_package(people_msgs REQUIRED)
+find_package(leg_detector_msgs REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
