@@ -1,4 +1,3 @@
-#include <people_msgs/msg/people.hpp>
 #pragma once
 
 #include <rclcpp/rclcpp.hpp>
@@ -7,6 +6,7 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
+#include <people_msgs/msg/people.hpp>
 
 #include <jetson-inference/detectNet.h>
 #include <jetson-utils/cudaMappedMemory.h>

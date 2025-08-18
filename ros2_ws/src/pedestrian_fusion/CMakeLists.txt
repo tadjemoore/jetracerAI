@@ -20,6 +20,7 @@ find_package(pcl_conversions REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(laser_geometry REQUIRED)
+find_package(people_msgs REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -53,6 +54,7 @@ ament_target_dependencies(pedestrian_fusion_node
   tf2_ros
   tf2_geometry_msgs
   laser_geometry
+  people_msgs
 )
 
 target_link_libraries(pedestrian_fusion_node
