@@ -371,9 +371,9 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         vision_msgs::msg::Detection2D detection;
         
         // Set bounding box
-        detection.bbox.position.center.x = box.x + box.width / 2.0;
-        detection.bbox.position.center.y = box.y + box.height / 2.0;
-        detection.bbox.position.center.theta = 0.0;
+        detection.bbox.center.position.x = box.x + box.width / 2.0;
+        detection.bbox.center.position.y = box.y + box.height / 2.0;
+        detection.bbox.center.theta = 0.0;
         detection.bbox.size_x = box.width;
         detection.bbox.size_y = box.height;
 
