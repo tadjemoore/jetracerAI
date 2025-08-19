@@ -101,40 +101,40 @@ void PedestrianFusionNode::camera_detections_callback(
         pose.position.z = 0.0; // Assuming ground level
         camera_detections_.push_back(pose);
     }
-    //fuse_results();
+    fuse_results();
 }
 
-// void PedestrianFusionNode::lidar_detections_callback(
-//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
-// {
-//     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
-//     // Convert PCL cloud to point pillars input format and run inference
-//     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+void PedestrianFusionNode::lidar_detections_callback(
+    const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
+    // Convert PCL cloud to point pillars input format and run inference
+    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
 
-//     // replace with RPLiDAR A1
-//     for (const auto& detection : detections_msg->detections) {
-//         geometry_msgs::msg::Pose pose;
-//         pose.position.x = detection.bbox.center.position.x;
-//         pose.position.y = detection.bbox.center.position.y;
-//         pose.position.z = 0.0; // Assuming ground level
-//         lidar_detections_.push_back(pose);
-//     }
-//     fuse_results();
-// }
+    // replace with RPLiDAR A1
+    for (const auto& detection : detections_msg->detections) {
+        geometry_msgs::msg::Pose pose;
+        pose.position.x = detection.bbox.center.position.x;
+        pose.position.y = detection.bbox.center.position.y;
+        pose.position.z = 0.0; // Assuming ground level
+        lidar_detections_.push_back(pose);
+    }
+    fuse_results();
+}
 
-// void PedestrianFusionNode::fuse_results()
-// {
-//     //TODO: add EKF
-//     geometry_msgs::msg::PoseArray poses;
-//     poses.header.stamp = this->now();
-//     poses.header.frame_id = "base_link";
+void PedestrianFusionNode::fuse_results()
+{
+    //TODO: add EKF
+    geometry_msgs::msg::PoseArray poses;
+    poses.header.stamp = this->now();
+    poses.header.frame_id = "base_link";
 
-//     // placeholder, merge camera, lidar, and people detections
-//     poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
-//     poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+    // placeholder, merge camera, lidar, and people detections
+    poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
+    poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
 
-//     pedestrian_pub_->publish(poses);
-// }
+    pedestrian_pub_->publish(poses);
+}
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
 {
@@ -202,6 +202,14 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     }
     
     // Get tensor names for TensorRT 10
+    int num_io_tensors = engine_->getNbIOTensors();
+    RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
+    
+    if (num_io_tensors < 2) {
+        RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
+        return false;
+    }
+    
     std::string input_name = engine_->getIOTensorName(0);  // Get input tensor name
     std::string output_name = engine_->getIOTensorName(1); // Get output tensor name
     
@@ -232,12 +240,30 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
     
     // Allocate GPU memory
-    cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
-    cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+    cudaError_t cuda_status;
+    cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+    if (cuda_status != cudaSuccess) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
+        return false;
+    }
+    
+    cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+    if (cuda_status != cudaSuccess) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
+        cudaFree(gpu_input_buffer_);
+        return false;
+    }
     
     // Allocate CPU memory
-    cpu_input_buffer_ = new float[input_size_];
-    cpu_output_buffer_ = new float[output_size_];
+    try {
+        cpu_input_buffer_ = new float[input_size_];
+        cpu_output_buffer_ = new float[output_size_];
+    } catch (const std::bad_alloc& e) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
+        cudaFree(gpu_input_buffer_);
+        cudaFree(gpu_output_buffer_);
+        return false;
+    }
     
     // Store tensor names for inference
     input_tensor_name_ = input_name;
@@ -260,11 +286,22 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
     preprocess_image(image, cpu_input_buffer_);
     
     // Copy input data to GPU
-    cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
+    cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
+    if (cuda_status != cudaSuccess) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
+        return false;
+    }
     
     // Set tensor addresses for TensorRT 10
-    context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_);
-    context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_);
+    if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_)) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
+        return false;
+    }
+    
+    if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_)) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
+        return false;
+    }
     
     // Run inference using new TensorRT 10 API
     bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
@@ -278,7 +315,11 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
     cudaStreamSynchronize(0);
     
     // Copy output data to CPU
-    cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
+    cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
+    if (cuda_status != cudaSuccess) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
+        return false;
+    }
     
     // Post-process detections
     postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
@@ -312,8 +353,18 @@ void PedestrianFusionNode::preprocess_image(const cv::Mat& image, float* input_d
 void PedestrianFusionNode::postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height)
 {
     detections.clear();
-    // YOLOv8 output format: [batch_size, num_detections, 84] where 84 = 4 (bbox) + 80 (classes)
-    int num_detections = output_size_ / (4 + num_classes_);
+    
+    // YOLOv8 output format: [1, 84, 8400] where 84 = 4 (bbox) + 80 (classes)
+    // We need to transpose this to [8400, 84] for easier processing
+    int num_classes = 80;
+    int num_detections = 8400;  // Standard YOLOv8 detection count
+    
+    if (output_size_ != num_detections * (4 + num_classes)) {
+        RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d", 
+                    output_size_, num_detections * (4 + num_classes));
+        // Recalculate based on actual output size
+        num_detections = output_size_ / (4 + num_classes);
+    }
 
     RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
 
@@ -328,19 +379,21 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
     int total_above_threshold = 0;
 
     for (int i = 0; i < num_detections; ++i) {
-        float* detection = output_data + i * (4 + num_classes_);
+        // YOLOv8 output is typically in format [1, 84, 8400]
+        // So we need to access: output_data[bbox_idx * 8400 + i] for bbox coordinates
+        // and output_data[(4 + class_idx) * 8400 + i] for class scores
         
-        // Extract bounding box (cx, cy, w, h)
-        float cx = detection[0];
-        float cy = detection[1];
-        float w = detection[2];
-        float h = detection[3];
+        // Extract bounding box (cx, cy, w, h) - first 4 rows
+        float cx = output_data[0 * num_detections + i];  // x center
+        float cy = output_data[1 * num_detections + i];  // y center  
+        float w = output_data[2 * num_detections + i];   // width
+        float h = output_data[3 * num_detections + i];   // height
         
-        // Get best class
+        // Get best class from rows 4-83 (80 classes)
         float max_score = -1.0f;
         int class_id = -1;
-        for (int c = 0; c < num_classes_; ++c) {
-            float score = detection[4 + c];
+        for (int c = 0; c < 80; ++c) {
+            float score = output_data[(4 + c) * num_detections + i];
             if (score > max_score) {
                 max_score = score;
                 class_id = c;
@@ -350,13 +403,14 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         // Only process person detections (class_id == 0 in COCO)
         if (max_score >= confidence_threshold_) {
             total_above_threshold++;
-            if (class_id == 0) { // COCO class ID for person
+            if (class_id == 0) {
                 person_count++;
                 BBox box;
-                box.x = cx - w / 2.0f;
-                box.y = cy - h / 2.0f;
-                box.width = w;
-                box.height = h;
+                // Convert from normalized coordinates to pixel coordinates
+                box.x = (cx - w / 2.0f) * img_width / input_width_;
+                box.y = (cy - h / 2.0f) * img_height / input_height_;
+                box.width = w * img_width / input_width_;
+                box.height = h * img_height / input_height_;
                 box.score = max_score;
                 box.class_id = class_id;
                 bboxes.push_back(box);
