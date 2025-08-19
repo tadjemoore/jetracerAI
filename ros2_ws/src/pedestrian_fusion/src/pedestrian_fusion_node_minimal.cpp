@@ -4,13 +4,29 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 1: Basic TensorRT test)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 2: TensorRT runtime test)...");
     
-    // Step 1: Initialize TensorRT pointers to nullptr for safety
+    // Step 2: Initialize TensorRT pointers and create runtime
     runtime_ = nullptr;
     engine_ = nullptr;
     context_ = nullptr;
     RCLCPP_INFO(this->get_logger(), "TensorRT pointers initialized to nullptr");
+    
+    // Step 2: Test basic TensorRT runtime creation
+    try {
+        TrtLogger trt_logger;
+        RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        runtime_ = nvinfer1::createInferRuntime(trt_logger);
+        if (runtime_) {
+            RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+        } else {
+            RCLCPP_WARN(this->get_logger(), "TensorRT runtime creation returned null");
+        }
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "Exception creating TensorRT runtime: %s", e.what());
+    } catch (...) {
+        RCLCPP_ERROR(this->get_logger(), "Unknown exception creating TensorRT runtime");
+    }
     
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
