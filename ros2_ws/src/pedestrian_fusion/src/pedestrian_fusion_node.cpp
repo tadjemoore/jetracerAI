@@ -76,9 +76,9 @@ PedestrianFusionNode::~PedestrianFusionNode()
     if (cpu_output_buffer_) delete[] cpu_output_buffer_;
     if (gpu_input_buffer_) cudaFree(gpu_input_buffer_);
     if (gpu_output_buffer_) cudaFree(gpu_output_buffer_);
-    if (context_) context_->destroy();
-    if (engine_) engine_->destroy();
-    if (runtime_) runtime_->destroy();
+    context_ = nullptr;
+    engine_=nullptr;
+    runtime_=nullptr;
 }
 
 void PedestrianFusionNode::camera_detections_callback(
