@@ -21,7 +21,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
             RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
             
             // Step 3: Try to read engine file without deserializing
-            std::string engine_path = "/jetson-inference/data/networks/yolov8/yolov8n.engine";
+            std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
             RCLCPP_INFO(this->get_logger(), "Attempting to read engine file: %s", engine_path.c_str());
             
             std::ifstream file(engine_path, std::ios::binary);
