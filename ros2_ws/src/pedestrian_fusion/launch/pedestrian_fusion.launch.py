@@ -59,5 +59,5 @@ def generate_launch_description():
         pedestrian_fusion_node,
         usb_camera_node,
         rplidar_node,
-        peoplenet_node
+        #peoplenet_node
     ])
