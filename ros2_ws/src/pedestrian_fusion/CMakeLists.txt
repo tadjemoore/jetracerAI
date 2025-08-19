@@ -80,7 +80,32 @@ target_link_libraries(pedestrian_fusion_node
   cudart
 )
 
-install(TARGETS pedestrian_fusion_node
+# Add minimal version for testing
+add_executable(pedestrian_fusion_node_minimal src/pedestrian_fusion_node_minimal.cpp)
+target_include_directories(pedestrian_fusion_node_minimal PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+target_compile_features(pedestrian_fusion_node_minimal PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+
+ament_target_dependencies(pedestrian_fusion_node_minimal
+  rclcpp
+  std_msgs
+  sensor_msgs
+  geometry_msgs
+  vision_msgs
+  message_filters
+  cv_bridge
+  image_transport
+  tf2_ros
+  tf2_geometry_msgs
+  OpenCV
+)
+
+target_link_libraries(pedestrian_fusion_node_minimal
+  ${OpenCV_LIBRARIES}
+)
+
+install(TARGETS pedestrian_fusion_node pedestrian_fusion_node_minimal
   DESTINATION lib/${PROJECT_NAME})
 
 install(DIRECTORY launch

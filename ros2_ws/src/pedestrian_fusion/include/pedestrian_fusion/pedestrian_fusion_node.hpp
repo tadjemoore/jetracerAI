@@ -1,7 +1,13 @@
 #pragma once
 
-#include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <rclcpp/rclc// TensorRT includes (temporarily disabled)
+// #include <NvInfer.h>
+// #include <NvOnnxParser.h>
+// #include <cuda_runtime_api.h>
+#include <fstream>
+#include <iostream>
+
+// #include "pedestrian_fusion/coco_classes.hpp"#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
@@ -53,11 +59,11 @@ private:
     void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg);
     void fuse_results();
     
-    // TensorRT methods
-    bool load_engine(const std::string& engine_path);
+    // TensorRT methods (temporarily disabled)
+    // bool load_engine(const std::string& engine_path);
     bool do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections);
-    void preprocess_image(const cv::Mat& image, float* input_data);
-    void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
+    // void preprocess_image(const cv::Mat& image, float* input_data);
+    // void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
 
     // camera intrinsics
     double fx_, fy_, cx_, cy_;
@@ -65,20 +71,21 @@ private:
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-        // subcribers
-    rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
-    rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
+        // subcribers (minimal for testing)
+    // rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
+    // rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
 
-    // publishers
-    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
+    // publishers (minimal for testing)
+    // rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
 
-    // detection storage
-    std::vector<geometry_msgs::msg::Pose> camera_detections_;
-    std::vector<geometry_msgs::msg::Pose> lidar_detections_;
+    // detection storage (disabled)
+    // std::vector<geometry_msgs::msg::Pose> camera_detections_;
+    // std::vector<geometry_msgs::msg::Pose> lidar_detections_;
 
-    // TensorRT variables
+    // TensorRT variables (disabled for minimal testing)
+    /*
     nvinfer1::IRuntime* runtime_;
     nvinfer1::ICudaEngine* engine_;
     nvinfer1::IExecutionContext* context_;
@@ -98,5 +105,4 @@ private:
     int num_classes_;
     float confidence_threshold_;
     float nms_threshold_;
-
-};
+    */};
