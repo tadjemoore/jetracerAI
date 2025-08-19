@@ -4,65 +4,34 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 5: Execution context test)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 6: Basic inference setup)...");
     
-    // Step 2: Initialize TensorRT pointers and create runtime
+    // Step 6: Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
     engine_ = nullptr;
     context_ = nullptr;
-    RCLCPP_INFO(this->get_logger(), "TensorRT pointers initialized to nullptr");
     
-    // Step 3: Test engine file reading (but no deserialization)
-    try {
-        TrtLogger trt_logger;
-        RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
-        runtime_ = nvinfer1::createInferRuntime(trt_logger);
-        if (runtime_) {
-            RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
-            
-            // Step 4: Try to deserialize the engine (this is where we expect the segfault)
-            std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
-            RCLCPP_INFO(this->get_logger(), "Attempting to read engine file: %s", engine_path.c_str());
-            
-            std::ifstream file(engine_path, std::ios::binary);
-            if (!file.good()) {
-                RCLCPP_WARN(this->get_logger(), "Cannot read engine file: %s (this is expected if file doesn't exist)", engine_path.c_str());
-            } else {
-                file.seekg(0, std::ios::end);
-                size_t size = file.tellg();
-                file.seekg(0, std::ios::beg);
-                
-                std::vector<char> engine_data(size);
-                file.read(engine_data.data(), size);
-                file.close();
-                RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
-                
-                // Step 4: THIS IS THE CRITICAL TEST - engine deserialization
-                RCLCPP_INFO(this->get_logger(), "Starting engine deserialization...");
-                engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
-                if (engine_) {
-                    RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
-                    
-                    // Step 5: Test execution context creation
-                    RCLCPP_INFO(this->get_logger(), "Creating execution context...");
-                    context_ = engine_->createExecutionContext();
-                    if (context_) {
-                        RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
-                    } else {
-                        RCLCPP_ERROR(this->get_logger(), "Execution context creation failed - returned null");
-                    }
-                } else {
-                    RCLCPP_ERROR(this->get_logger(), "Engine deserialization failed - returned null");
-                }
-            }
-            
-        } else {
-            RCLCPP_WARN(this->get_logger(), "TensorRT runtime creation returned null");
-        }
-    } catch (const std::exception& e) {
-        RCLCPP_ERROR(this->get_logger(), "Exception creating TensorRT runtime: %s", e.what());
-    } catch (...) {
-        RCLCPP_ERROR(this->get_logger(), "Unknown exception creating TensorRT runtime");
+    gpu_input_buffer_ = nullptr;
+    gpu_output_buffer_ = nullptr;
+    cpu_input_buffer_ = nullptr;
+    cpu_output_buffer_ = nullptr;
+    
+    input_size_ = 0;
+    output_size_ = 0;
+    input_width_ = 640;  // YOLOv8 standard input size
+    input_height_ = 640;
+    
+    confidence_threshold_ = 0.5f;
+    nms_threshold_ = 0.4f;
+    
+    RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
+    
+    // Step 6: Use our load_engine method instead of inline code
+    std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
+    if (load_engine(engine_path)) {
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
+    } else {
+        RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine");
     }
     
     // camera intrinsics (example, replace with calibration)
@@ -92,9 +61,34 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
 PedestrianFusionNode::~PedestrianFusionNode()
 {
-    RCLCPP_INFO(this->get_logger(), "Node shutting down - Step 1 cleanup");
+    RCLCPP_INFO(this->get_logger(), "Node shutting down - Step 6 cleanup");
     
-    // Step 1: Basic TensorRT cleanup (check for nullptr first)
+    // Step 6: Clean up memory buffers (if allocated)
+    if (cpu_input_buffer_) {
+        delete[] cpu_input_buffer_;
+        cpu_input_buffer_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up CPU input buffer");
+    }
+    
+    if (cpu_output_buffer_) {
+        delete[] cpu_output_buffer_;
+        cpu_output_buffer_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up CPU output buffer");
+    }
+    
+    if (gpu_input_buffer_) {
+        cudaFree(gpu_input_buffer_);
+        gpu_input_buffer_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up GPU input buffer");
+    }
+    
+    if (gpu_output_buffer_) {
+        cudaFree(gpu_output_buffer_);
+        gpu_output_buffer_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up GPU output buffer");
+    }
+    
+    // Clean up TensorRT objects
     if (context_) {
         delete context_;
         context_ = nullptr;
@@ -141,16 +135,122 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
     }
 }
 
+bool PedestrianFusionNode::load_engine(const std::string& engine_path)
+{
+    try {
+        TrtLogger trt_logger;
+
+        // Create TensorRT runtime
+        RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        runtime_ = nvinfer1::createInferRuntime(trt_logger);
+        if (!runtime_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+
+        // Read engine file
+        RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
+        std::ifstream file(engine_path, std::ios::binary);
+        if (!file.good()) {
+            RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
+            return false;
+        }
+        
+        file.seekg(0, std::ios::end);
+        size_t size = file.tellg();
+        file.seekg(0, std::ios::beg);
+        
+        std::vector<char> engine_data(size);
+        file.read(engine_data.data(), size);
+        file.close();
+        RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
+        
+        // Deserialize engine
+        RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
+        engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+        if (!engine_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+        
+        // Create execution context
+        RCLCPP_INFO(this->get_logger(), "Creating execution context...");
+        context_ = engine_->createExecutionContext();
+        if (!context_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
+        
+        // Step 6: Get tensor information (but don't allocate memory yet)
+        int num_io_tensors = engine_->getNbIOTensors();
+        RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
+        
+        if (num_io_tensors < 2) {
+            RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
+            return false;
+        }
+        
+        input_tensor_name_ = engine_->getIOTensorName(0);
+        output_tensor_name_ = engine_->getIOTensorName(1);
+        RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
+        RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
+        
+        // Get tensor dimensions
+        nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
+        nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
+        
+        // Calculate tensor sizes
+        input_size_ = 1;
+        for (int i = 0; i < input_dims.nbDims; ++i) {
+            input_size_ *= input_dims.d[i];
+        }
+        
+        output_size_ = 1;
+        for (int i = 0; i < output_dims.nbDims; ++i) {
+            output_size_ *= output_dims.d[i];
+        }
+        
+        RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed - memory allocation skipped for Step 6");
+        
+        return true;
+        
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
+        return false;
+    } catch (...) {
+        RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
+        return false;
+    }
+}
 bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
 {
-    RCLCPP_INFO(this->get_logger(), "Running minimal inference on image %dx%d", image.cols, image.rows);
+    RCLCPP_INFO(this->get_logger(), "Running Step 6 inference on image %dx%d (no actual inference yet)", image.cols, image.rows);
     
-    // Just return empty detections for testing
+    // Step 6: Just return empty detections - we'll add actual inference later
     detections.clear();
     
-    RCLCPP_INFO(this->get_logger(), "Minimal inference completed, found %zu detections", detections.size());
+    RCLCPP_INFO(this->get_logger(), "Step 6 inference completed, found %zu detections", detections.size());
     
     return true;
+}
+
+// Placeholder preprocessing method
+void PedestrianFusionNode::preprocess_image(const cv::Mat& image, float* input_data)
+{
+    RCLCPP_INFO(this->get_logger(), "Preprocessing image %dx%d (placeholder)", image.cols, image.rows);
+    // Implementation will be added in next step
+}
+
+// Placeholder postprocessing method  
+void PedestrianFusionNode::postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height)
+{
+    RCLCPP_INFO(this->get_logger(), "Postprocessing detections for %dx%d image (placeholder)", img_width, img_height);
+    detections.clear();
+    // Implementation will be added in next step
 }
 
 int main(int argc, char **argv)

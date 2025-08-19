@@ -63,11 +63,11 @@ private:
     void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg);
     void fuse_results();
     
-    // TensorRT methods (temporarily disabled)
-    // bool load_engine(const std::string& engine_path);
+    // TensorRT methods (Step 6: Add essential methods)
+    bool load_engine(const std::string& engine_path);
     bool do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections);
-    // void preprocess_image(const cv::Mat& image, float* input_data);
-    // void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
+    void preprocess_image(const cv::Mat& image, float* input_data);
+    void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
 
     // camera intrinsics
     double fx_, fy_, cx_, cy_;
@@ -88,13 +88,12 @@ private:
     // std::vector<geometry_msgs::msg::Pose> camera_detections_;
     // std::vector<geometry_msgs::msg::Pose> lidar_detections_;
 
-    // Step 1: Add minimal TensorRT variables for testing
+    // Step 6: Add essential TensorRT variables for inference
     nvinfer1::IRuntime* runtime_;
     nvinfer1::ICudaEngine* engine_;
     nvinfer1::IExecutionContext* context_;
     
-    // TensorRT variables (rest disabled for step-by-step testing)
-    /*
+    // Basic inference variables
     std::string input_tensor_name_;
     std::string output_tensor_name_;
     
@@ -107,7 +106,8 @@ private:
     int output_size_;
     int input_width_;
     int input_height_;
-    int num_classes_;
+    
+    // Keep inference thresholds simple for now
     float confidence_threshold_;
     float nms_threshold_;
-    */};
+};
