@@ -4,7 +4,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 4: Engine deserialization test)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 5: Execution context test)...");
     
     // Step 2: Initialize TensorRT pointers and create runtime
     runtime_ = nullptr;
@@ -42,6 +42,15 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
                 engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
                 if (engine_) {
                     RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+                    
+                    // Step 5: Test execution context creation
+                    RCLCPP_INFO(this->get_logger(), "Creating execution context...");
+                    context_ = engine_->createExecutionContext();
+                    if (context_) {
+                        RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
+                    } else {
+                        RCLCPP_ERROR(this->get_logger(), "Execution context creation failed - returned null");
+                    }
                 } else {
                     RCLCPP_ERROR(this->get_logger(), "Engine deserialization failed - returned null");
                 }
