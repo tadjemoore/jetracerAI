@@ -24,7 +24,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
     input_width_(640),
     input_height_(640),
     num_classes_(80),
-    confidence_threshold_(0.5),
+    confidence_threshold_(0.25),  // Lower threshold for testing
     nms_threshold_(0.4)
 {
     RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node...");
@@ -130,6 +130,8 @@ void PedestrianFusionNode::fuse_results()
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
 {
+    RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
+    
     try {
         // Convert ROS image to OpenCV Mat
         cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8);
@@ -143,6 +145,10 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             detection_array.header = msg->header;
             detection_array.detections = detections;
             detections_pub_->publish(detection_array);
+            
+            RCLCPP_INFO(this->get_logger(), "Published %zu detections", detections.size());
+        } else {
+            RCLCPP_WARN(this->get_logger(), "Inference failed");
         }
     } catch (cv_bridge::Exception& e) {
         RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
@@ -236,8 +242,11 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
 bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
 {
     if (!context_) {
+        RCLCPP_ERROR(this->get_logger(), "TensorRT context is null");
         return false;
     }
+    
+    RCLCPP_DEBUG(this->get_logger(), "Running inference on image %dx%d", image.cols, image.rows);
     
     // Preprocess image
     preprocess_image(image, cpu_input_buffer_);
@@ -265,6 +274,8 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
     
     // Post-process detections
     postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
+    
+    RCLCPP_INFO(this->get_logger(), "Inference completed, found %zu person detections", detections.size());
     
     return true;
 }
@@ -296,12 +307,17 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
     // YOLOv8 output format: [batch_size, num_detections, 84] where 84 = 4 (bbox) + 80 (classes)
     int num_detections = output_size_ / (4 + num_classes_);
 
+    RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
+
     struct BBox {
         float x, y, width, height;
         float score;
         int class_id;
     };
     std::vector<BBox> bboxes;
+
+    int person_count = 0;
+    int total_above_threshold = 0;
 
     for (int i = 0; i < num_detections; ++i) {
         float* detection = output_data + i * (4 + num_classes_);
@@ -323,15 +339,20 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
             }
         }
 
+        // Only process person detections (class_id == 0 in COCO)
         if (max_score >= confidence_threshold_) {
-            BBox box;
-            box.x = cx - w / 2.0f;
-            box.y = cy - h / 2.0f;
-            box.width = w;
-            box.height = h;
-            box.score = max_score;
-            box.class_id = class_id;
-            bboxes.push_back(box);
+            total_above_threshold++;
+            if (class_id == PERSON_CLASS_ID) {
+                person_count++;
+                BBox box;
+                box.x = cx - w / 2.0f;
+                box.y = cy - h / 2.0f;
+                box.width = w;
+                box.height = h;
+                box.score = max_score;
+                box.class_id = class_id;
+                bboxes.push_back(box);
+            }
         }
     }
     
@@ -361,9 +382,7 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
                 break;
             }
         }
-        if (keep) {
-            final_boxes.push_back(box);
-        }
+        if (keep) final_boxes.push_back(box);
     }
 
     // Convert to ROS detections
@@ -386,6 +405,9 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         
         detections.push_back(detection);
     }
+    
+    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections", 
+                total_above_threshold, person_count, detections.size());
 }
 
 int main(int argc, char **argv)
