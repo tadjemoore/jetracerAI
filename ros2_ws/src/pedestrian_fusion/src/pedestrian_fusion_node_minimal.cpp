@@ -4,7 +4,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 3: Engine file reading test)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 4: Engine deserialization test)...");
     
     // Step 2: Initialize TensorRT pointers and create runtime
     runtime_ = nullptr;
@@ -20,7 +20,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
         if (runtime_) {
             RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
             
-            // Step 3: Try to read engine file without deserializing
+            // Step 4: Try to deserialize the engine (this is where we expect the segfault)
             std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
             RCLCPP_INFO(this->get_logger(), "Attempting to read engine file: %s", engine_path.c_str());
             
@@ -31,8 +31,20 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
                 file.seekg(0, std::ios::end);
                 size_t size = file.tellg();
                 file.seekg(0, std::ios::beg);
+                
+                std::vector<char> engine_data(size);
+                file.read(engine_data.data(), size);
                 file.close();
-                RCLCPP_INFO(this->get_logger(), "Engine file exists and is %zu bytes - but NOT deserializing yet", size);
+                RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
+                
+                // Step 4: THIS IS THE CRITICAL TEST - engine deserialization
+                RCLCPP_INFO(this->get_logger(), "Starting engine deserialization...");
+                engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+                if (engine_) {
+                    RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+                } else {
+                    RCLCPP_ERROR(this->get_logger(), "Engine deserialization failed - returned null");
+                }
             }
             
         } else {
