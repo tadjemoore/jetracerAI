@@ -47,7 +47,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
 
     // subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
-        "/camera/image_raw", 10,
+        "/image_raw", 10,
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
 
     // subscribe to camera images
@@ -65,6 +65,14 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
     
     // detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
+
+    RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
+    RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
+    RCLCPP_INFO(this->get_logger(), "  - /camera/detections (camera detections)");
+    RCLCPP_INFO(this->get_logger(), "  - /lidar/detections (lidar detections)");
+    RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
+    RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
+    RCLCPP_INFO(this->get_logger(), "  - /pedestrian_states (fused poses)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }

@@ -72,7 +72,7 @@ private:
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
 
-        // detection storage
+    // detection storage
     std::vector<geometry_msgs::msg::Pose> camera_detections_;
     std::vector<geometry_msgs::msg::Pose> lidar_detections_;
 
