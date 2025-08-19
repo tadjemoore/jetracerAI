@@ -1,13 +1,7 @@
 #pragma once
 
-#include <rclcpp/rclc// TensorRT includes (temporarily disabled)
-// #include <NvInfer.h>
-// #include <NvOnnxParser.h>
-// #include <cuda_runtime_api.h>
-#include <fstream>
-#include <iostream>
-
-// #include "pedestrian_fusion/coco_classes.hpp"#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
@@ -39,14 +33,28 @@
 #include <vector>
 #include <eigen3/Eigen/Dense>
 
-// TensorRT includes        
-#include <NvInfer.h>
-#include <NvOnnxParser.h>
-#include <cuda_runtime_api.h>
+// TensorRT includes (temporarily disabled)
+// #include <NvInfer.h>
+// #include <NvOnnxParser.h>
+// #include <cuda_runtime_api.h>
 #include <fstream>
 #include <iostream>
 
-#include "pedestrian_fusion/coco_classes.hpp"
+// #include "pedestrian_fusion/coco_classes.hpp"
+
+// Temporarily comment out PCL includes
+// #include <pcl_conversions/pcl_conversions.h>
+// #include <pcl/point_cloud.h>
+// #include <pcl/point_types.h>
+
+// #include <laser_geometry/laser_geometry.hpp>
+#include <cv_bridge/cv_bridge.h>
+#include <opencv2/opencv.hpp>
+#include <memory>
+#include <vector>
+#include <eigen3/Eigen/Dense>
+
+// #include "pedestrian_fusion/coco_classes.hpp"
 
 class PedestrianFusionNode : public rclcpp::Node{
 public:
