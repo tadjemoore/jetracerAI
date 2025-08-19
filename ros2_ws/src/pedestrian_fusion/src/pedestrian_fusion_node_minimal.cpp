@@ -4,7 +4,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 2: TensorRT runtime test)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 3: Engine file reading test)...");
     
     // Step 2: Initialize TensorRT pointers and create runtime
     runtime_ = nullptr;
@@ -12,13 +12,29 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     context_ = nullptr;
     RCLCPP_INFO(this->get_logger(), "TensorRT pointers initialized to nullptr");
     
-    // Step 2: Test basic TensorRT runtime creation
+    // Step 3: Test engine file reading (but no deserialization)
     try {
         TrtLogger trt_logger;
         RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
         runtime_ = nvinfer1::createInferRuntime(trt_logger);
         if (runtime_) {
             RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+            
+            // Step 3: Try to read engine file without deserializing
+            std::string engine_path = "jetson-inference/data/networks/yolov8/yolov8n.engine";
+            RCLCPP_INFO(this->get_logger(), "Attempting to read engine file: %s", engine_path.c_str());
+            
+            std::ifstream file(engine_path, std::ios::binary);
+            if (!file.good()) {
+                RCLCPP_WARN(this->get_logger(), "Cannot read engine file: %s (this is expected if file doesn't exist)", engine_path.c_str());
+            } else {
+                file.seekg(0, std::ios::end);
+                size_t size = file.tellg();
+                file.seekg(0, std::ios::beg);
+                file.close();
+                RCLCPP_INFO(this->get_logger(), "Engine file exists and is %zu bytes - but NOT deserializing yet", size);
+            }
+            
         } else {
             RCLCPP_WARN(this->get_logger(), "TensorRT runtime creation returned null");
         }
