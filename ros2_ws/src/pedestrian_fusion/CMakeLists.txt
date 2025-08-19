@@ -34,13 +34,22 @@ include_directories(
   ${CUDA_INCLUDE_DIRS}
   /usr/local/include
   /usr/local/cuda/include
-  /usr/include/x86_64-linux-gnu
+  /usr/include/aarch64-linux-gnu
 )
 
 link_directories(
   /usr/local/lib
   /usr/local/cuda/lib64
 )
+
+# TensorRT 10
+find_path(TENSORRT_INCLUDE_DIR NvInfer.h
+  PATHS /usr/lib/aarch64-linus-gnu
+)
+find_library(TENSORRT_LIBRARY nvinfer
+  PATHS /usr/lib/aarch64-linux-gnu
+)
+include_directories(${TENSORRT_INCLUDE_DIR})
 
 add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
 
@@ -64,10 +73,10 @@ ament_target_dependencies(pedestrian_fusion_node
 target_link_libraries(pedestrian_fusion_node
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
+  ${TENSORRT_LIBRARY}
+  ${NVONNXPARSER_LIBRARY}
   jetson-inference
   jetson-utils
-  nvinfer
-  nvonnxparser
   cudart
 )
 

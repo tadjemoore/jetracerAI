@@ -81,6 +81,9 @@ private:
     nvinfer1::ICudaEngine* engine_;
     nvinfer1::IExecutionContext* context_;
     
+    std::string input_tensor_name_;
+    std::string output_tensor_name_;
+    
     void* gpu_input_buffer_;
     void* gpu_output_buffer_;
     float* cpu_input_buffer_;

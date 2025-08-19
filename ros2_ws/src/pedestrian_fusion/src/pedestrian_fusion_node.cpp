@@ -187,37 +187,35 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         return false;
     }
     
-    // Get input/output dimensions
-    int inputIndex=0;
-    int outputIndex=1;
-    nvinfer1::Dims input_dims = engine_->getBindingDimensions(inputIndex);
-    nvinfer1::Dims output_dims = engine_->getBindingDimensions(outputIndex);
-
+    // Get tensor names for TensorRT 10
+    std::string input_name = engine_->getIOTensorName(0);  // Get input tensor name
+    std::string output_name = engine_->getIOTensorName(1); // Get output tensor name
+    
+    RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_name.c_str());
+    RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_name.c_str());
+    
+    // Set input shape for dynamic shapes (TensorRT 10)
+    nvinfer1::Dims input_dims = engine_->getTensorShape(input_name.c_str());
+    nvinfer1::Dims output_dims = engine_->getTensorShape(output_name.c_str());
+    
+    // Handle dynamic batch size if needed
+    if (input_dims.d[0] == -1) {
+        input_dims.d[0] = 1; // Set batch size to 1
+        context_->setInputShape(input_name.c_str(), input_dims);
+    }
+    
+    // Calculate tensor sizes
     input_size_ = 1;
     for (int i = 0; i < input_dims.nbDims; ++i) {
         input_size_ *= input_dims.d[i];
     }
+    
     output_size_ = 1;
     for (int i = 0; i < output_dims.nbDims; ++i) {
         output_size_ *= output_dims.d[i];
     }
-    // int inputIndex = engine_->getBindingIndex("input_0");
-    // int outputIndex = engine_->getBindingIndex("output_0");
-
-    // context_->setInputShape(inputIndex, nvinfer1::Dims3{1, 3, input_height_, input_width_});
-
-    // nvinfer1::Dims input_dims = context_->getBindingDimensions(inputIndex);
-    // nvinfer1::Dims output_dims = context_->getBindingDimensions(outputIndex);
-
-    // input_size_ = 1;
-    // for (int i = 0; i < input_dims.nbDims; ++i) {
-    //     input_size_ *= input_dims.d[i];
-    // }
     
-    // output_size_ = 1;
-    // for (int i = 0; i < output_dims.nbDims; ++i) {
-    //     output_size_ *= output_dims.d[i];
-    // }
+    RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
     
     // Allocate GPU memory
     cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
@@ -226,6 +224,10 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     // Allocate CPU memory
     cpu_input_buffer_ = new float[input_size_];
     cpu_output_buffer_ = new float[output_size_];
+    
+    // Store tensor names for inference
+    input_tensor_name_ = input_name;
+    output_tensor_name_ = output_name;
     
     RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully");
     return true;
@@ -243,14 +245,20 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
     // Copy input data to GPU
     cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
     
-    // Run inference
-    void* bindings[] = {gpu_input_buffer_, gpu_output_buffer_};
-    bool status = context_->executeV2(bindings);
+    // Set tensor addresses for TensorRT 10
+    context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_);
+    context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_);
+    
+    // Run inference using new TensorRT 10 API
+    bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
     
     if (!status) {
         RCLCPP_ERROR(this->get_logger(), "Inference execution failed");
         return false;
     }
+    
+    // Synchronize to ensure completion
+    cudaStreamSynchronize(0);
     
     // Copy output data to CPU
     cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
