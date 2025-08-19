@@ -103,6 +103,9 @@ ament_target_dependencies(pedestrian_fusion_node_minimal
 
 target_link_libraries(pedestrian_fusion_node_minimal
   ${OpenCV_LIBRARIES}
+  ${CUDA_LIBRARIES}
+  ${TENSORRT_LIBRARY}
+  cudart
 )
 
 install(TARGETS pedestrian_fusion_node pedestrian_fusion_node_minimal
