@@ -258,9 +258,28 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
         RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
         
-        // Get tensor dimensions
+        // Get tensor dimensions and log them in detail
         nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
         nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
+        
+        RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
+        for (int i = 0; i < input_dims.nbDims; ++i) {
+            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %d", i, input_dims.d[i]);
+        }
+        
+        RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
+        for (int i = 0; i < output_dims.nbDims; ++i) {
+            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %d", i, output_dims.d[i]);
+        }
+        
+        // Verify expected input format [1, 3, 640, 640]
+        if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3) {
+            input_width_ = input_dims.d[3];
+            input_height_ = input_dims.d[2];
+            RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
+        } else {
+            RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
+        }
         
         // Calculate tensor sizes
         input_size_ = 1;
@@ -328,52 +347,68 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
         return true;
     }
     
-    RCLCPP_DEBUG(this->get_logger(), "Running inference on image %dx%d", image.cols, image.rows);
+    RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
     
     try {
-        // Step 8: Preprocess image
+        // Step 8a: Preprocess image
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
         preprocess_image(image, cpu_input_buffer_);
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
         
-        // Copy input data to GPU
+        // Step 8b: Copy input data to GPU
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
         cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
         if (cuda_status != cudaSuccess) {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
         
-        // Set tensor addresses for TensorRT 10
+        // Step 8c: Set tensor addresses for TensorRT 10
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
         if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_)) {
             RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
             return false;
         }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
         
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
         if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_)) {
             RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
             return false;
         }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
         
-        // Step 8: Run inference using TensorRT 10 API
+        // Step 8d: Run inference using TensorRT 10 API - THIS IS LIKELY WHERE IT CRASHES
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** ABOUT TO CALL enqueueV3 - CRITICAL POINT ***");
         bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: enqueueV3 returned: %s", status ? "SUCCESS" : "FAILURE");
         
         if (!status) {
             RCLCPP_ERROR(this->get_logger(), "Inference execution failed");
             return false;
         }
         
-        // Synchronize to ensure completion
+        // Step 8e: Synchronize to ensure completion
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
         cudaStreamSynchronize(0);
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
         
-        // Copy output data to CPU
+        // Step 8f: Copy output data to CPU
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
         cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
         if (cuda_status != cudaSuccess) {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
         
-        // Step 8: Post-process detections
+        // Step 8g: Post-process detections
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
         
-        RCLCPP_INFO(this->get_logger(), "Inference completed, found %zu person detections", detections.size());
+        RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
         
         return true;
         
