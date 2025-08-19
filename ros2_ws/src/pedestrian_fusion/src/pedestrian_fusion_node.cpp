@@ -51,28 +51,28 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
 
     // subscribe to camera images
-    camera_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
-        "/camera/detections", 10,
-        std::bind(&PedestrianFusionNode::camera_detections_callback, this, std::placeholders::_1));
+    // camera_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
+    //     "/camera/detections", 10,
+    //     std::bind(&PedestrianFusionNode::camera_detections_callback, this, std::placeholders::_1));
     
     // lidar detections
-    lidar_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
-        "/lidar/detections", 10,
-        std::bind(&PedestrianFusionNode::lidar_detections_callback, this, std::placeholders::_1));
+    // lidar_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
+    //     "/lidar/detections", 10,
+    //     std::bind(&PedestrianFusionNode::lidar_detections_callback, this, std::placeholders::_1));
             
     // pedestrian publisher
-    pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+    // pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
     
     // detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
 
     RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
-    RCLCPP_INFO(this->get_logger(), "  - /camera/detections (camera detections)");
-    RCLCPP_INFO(this->get_logger(), "  - /lidar/detections (lidar detections)");
+    // RCLCPP_INFO(this->get_logger(), "  - /camera/detections (camera detections)");
+    // RCLCPP_INFO(this->get_logger(), "  - /lidar/detections (lidar detections)");
     RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
-    RCLCPP_INFO(this->get_logger(), "  - /pedestrian_states (fused poses)");
+    // RCLCPP_INFO(this->get_logger(), "  - /pedestrian_states (fused poses)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -130,8 +130,10 @@ void PedestrianFusionNode::fuse_results()
     poses.header.frame_id = "base_link";
 
     // placeholder, merge camera, lidar, and people detections
-    poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
-    poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+    // poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
+    // poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+
+    poses.poses = camera_detections_;
 
     pedestrian_pub_->publish(poses);
 }
@@ -165,41 +167,47 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
 
 bool PedestrianFusionNode::load_engine(const std::string& engine_path)
 {
-    TrtLogger trt_logger;
+    try {
+        TrtLogger trt_logger;
 
-    // Read engine file
-    std::ifstream file(engine_path, std::ios::binary);
-    if (!file.good()) {
-        RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
-        return false;
-    }
-    
-    file.seekg(0, std::ios::end);
-    size_t size = file.tellg();
-    file.seekg(0, std::ios::beg);
-    
-    std::vector<char> engine_data(size);
-    file.read(engine_data.data(), size);
-    file.close();
-    
-    // Initialize TensorRT
-    runtime_ = nvinfer1::createInferRuntime(trt_logger);
-    if (!runtime_) {
-        RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
-        return false;
-    }
-    
-    engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
-    if (!engine_) {
-        RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
-        return false;
-    }
-    
-    context_ = engine_->createExecutionContext();
-    if (!context_) {
-        RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
-        return false;
-    }
+        // Read engine file
+        std::ifstream file(engine_path, std::ios::binary);
+        if (!file.good()) {
+            RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
+            return false;
+        }
+        
+        file.seekg(0, std::ios::end);
+        size_t size = file.tellg();
+        file.seekg(0, std::ios::beg);
+        
+        std::vector<char> engine_data(size);
+        file.read(engine_data.data(), size);
+        file.close();
+        
+        RCLCPP_INFO(this->get_logger(), "Read engine file of size %zu bytes", size);
+        
+        // Initialize TensorRT
+        RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        runtime_ = nvinfer1::createInferRuntime(trt_logger);
+        if (!runtime_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+            return false;
+        }
+        
+        RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
+        engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+        if (!engine_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
+            return false;
+        }
+        
+        RCLCPP_INFO(this->get_logger(), "Creating execution context...");
+        context_ = engine_->createExecutionContext();
+        if (!context_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
+            return false;
+        }
     
     // Get tensor names for TensorRT 10
     int num_io_tensors = engine_->getNbIOTensors();
@@ -210,15 +218,37 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         return false;
     }
     
+    // List all tensor names for debugging
+    for (int i = 0; i < num_io_tensors; ++i) {
+        const char* tensor_name = engine_->getIOTensorName(i);
+        nvinfer1::TensorIOMode io_mode = engine_->getTensorIOMode(tensor_name);
+        RCLCPP_INFO(this->get_logger(), "Tensor %d: %s (mode: %s)", 
+                    i, tensor_name, 
+                    (io_mode == nvinfer1::TensorIOMode::kINPUT) ? "INPUT" : "OUTPUT");
+    }
+    
     std::string input_name = engine_->getIOTensorName(0);  // Get input tensor name
     std::string output_name = engine_->getIOTensorName(1); // Get output tensor name
     
-    RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_name.c_str());
-    RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_name.c_str());
+    RCLCPP_INFO(this->get_logger(), "Using Input tensor: %s", input_name.c_str());
+    RCLCPP_INFO(this->get_logger(), "Using Output tensor: %s", output_name.c_str());
     
     // Set input shape for dynamic shapes (TensorRT 10)
+    RCLCPP_INFO(this->get_logger(), "Getting tensor shapes...");
     nvinfer1::Dims input_dims = engine_->getTensorShape(input_name.c_str());
+    RCLCPP_INFO(this->get_logger(), "Got input dimensions");
     nvinfer1::Dims output_dims = engine_->getTensorShape(output_name.c_str());
+    RCLCPP_INFO(this->get_logger(), "Got output dimensions");
+    
+    RCLCPP_INFO(this->get_logger(), "Input dims: %d dimensions", input_dims.nbDims);
+    for (int i = 0; i < input_dims.nbDims; ++i) {
+        RCLCPP_INFO(this->get_logger(), "  Dim %d: %d", i, input_dims.d[i]);
+    }
+    
+    RCLCPP_INFO(this->get_logger(), "Output dims: %d dimensions", output_dims.nbDims);
+    for (int i = 0; i < output_dims.nbDims; ++i) {
+        RCLCPP_INFO(this->get_logger(), "  Dim %d: %d", i, output_dims.d[i]);
+    }
     
     // Handle dynamic batch size if needed
     if (input_dims.d[0] == -1) {
@@ -271,6 +301,14 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     
     RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully");
     return true;
+    
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
+        return false;
+    } catch (...) {
+        RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
+        return false;
+    }
 }
 
 bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
