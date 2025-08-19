@@ -66,7 +66,6 @@ private:
         // subcribers
     rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
     rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
-    rclcpp::Subscription<people_msgs::msg::People>::SharedPtr people_detections_sub_;
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
 
     // publishers
@@ -76,7 +75,6 @@ private:
         // detection storage
     std::vector<geometry_msgs::msg::Pose> camera_detections_;
     std::vector<geometry_msgs::msg::Pose> lidar_detections_;
-    std::vector<geometry_msgs::msg::Pose> people_detections_;
 
     // TensorRT variables
     nvinfer1::IRuntime* runtime_;
