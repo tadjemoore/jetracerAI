@@ -101,40 +101,40 @@ void PedestrianFusionNode::camera_detections_callback(
         pose.position.z = 0.0; // Assuming ground level
         camera_detections_.push_back(pose);
     }
-    fuse_results();
+    //fuse_results();
 }
 
-void PedestrianFusionNode::lidar_detections_callback(
-    const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
-{
-    RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
-    // Convert PCL cloud to point pillars input format and run inference
-    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+// void PedestrianFusionNode::lidar_detections_callback(
+//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
+// {
+//     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
+//     // Convert PCL cloud to point pillars input format and run inference
+//     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
 
-    // replace with RPLiDAR A1
-    for (const auto& detection : detections_msg->detections) {
-        geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.position.x;
-        pose.position.y = detection.bbox.center.position.y;
-        pose.position.z = 0.0; // Assuming ground level
-        lidar_detections_.push_back(pose);
-    }
-    fuse_results();
-}
+//     // replace with RPLiDAR A1
+//     for (const auto& detection : detections_msg->detections) {
+//         geometry_msgs::msg::Pose pose;
+//         pose.position.x = detection.bbox.center.position.x;
+//         pose.position.y = detection.bbox.center.position.y;
+//         pose.position.z = 0.0; // Assuming ground level
+//         lidar_detections_.push_back(pose);
+//     }
+//     fuse_results();
+// }
 
-void PedestrianFusionNode::fuse_results()
-{
-    //TODO: add EKF
-    geometry_msgs::msg::PoseArray poses;
-    poses.header.stamp = this->now();
-    poses.header.frame_id = "base_link";
+// void PedestrianFusionNode::fuse_results()
+// {
+//     //TODO: add EKF
+//     geometry_msgs::msg::PoseArray poses;
+//     poses.header.stamp = this->now();
+//     poses.header.frame_id = "base_link";
 
-    // placeholder, merge camera, lidar, and people detections
-    poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
-    poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+//     // placeholder, merge camera, lidar, and people detections
+//     poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
+//     poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
 
-    pedestrian_pub_->publish(poses);
-}
+//     pedestrian_pub_->publish(poses);
+// }
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
 {
