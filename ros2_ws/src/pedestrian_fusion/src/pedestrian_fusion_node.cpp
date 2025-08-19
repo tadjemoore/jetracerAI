@@ -31,9 +31,15 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
     
     // Load TensorRT engine
     std::string engine_path = "/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
+    RCLCPP_INFO(this->get_logger(), "About to load TensorRT engine from: %s", engine_path.c_str());
+    
+    // Re-enable TensorRT loading with detailed error checking
     if (!load_engine(engine_path)) {
         RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine from %s", engine_path.c_str());
-        return;
+        RCLCPP_WARN(this->get_logger(), "Continuing without TensorRT - inference will be disabled");
+        // Don't return, continue without TensorRT for now
+    } else {
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully, continuing initialization...");
     }
     
     // camera intrinsics (example, replace with calibration)
@@ -314,8 +320,9 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
 bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
 {
     if (!context_) {
-        RCLCPP_ERROR(this->get_logger(), "TensorRT context is null");
-        return false;
+        RCLCPP_WARN(this->get_logger(), "TensorRT context is null - inference disabled for debugging");
+        detections.clear();
+        return true; // Return true but with empty detections for testing
     }
     
     RCLCPP_DEBUG(this->get_logger(), "Running inference on image %dx%d", image.cols, image.rows);
@@ -513,8 +520,23 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
-    auto node = std::make_shared<PedestrianFusionNode>();
-    rclcpp::spin(node);
+    
+    try {
+        RCLCPP_INFO(rclcpp::get_logger("main"), "Creating PedestrianFusionNode...");
+        auto node = std::make_shared<PedestrianFusionNode>();
+        RCLCPP_INFO(rclcpp::get_logger("main"), "Node created successfully, starting spin...");
+        rclcpp::spin(node);
+        RCLCPP_INFO(rclcpp::get_logger("main"), "Spin completed, shutting down...");
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(rclcpp::get_logger("main"), "Exception in main: %s", e.what());
+        rclcpp::shutdown();
+        return 1;
+    } catch (...) {
+        RCLCPP_ERROR(rclcpp::get_logger("main"), "Unknown exception in main");
+        rclcpp::shutdown();
+        return 1;
+    }
+    
     rclcpp::shutdown();
     return 0;
 }
