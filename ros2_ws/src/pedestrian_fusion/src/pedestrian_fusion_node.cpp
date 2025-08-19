@@ -64,7 +64,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
     
     // detections publisher
-    detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", 10);
+    detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
