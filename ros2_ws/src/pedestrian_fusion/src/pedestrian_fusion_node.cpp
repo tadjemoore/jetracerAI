@@ -188,13 +188,14 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     }
     
     // Get input/output dimensions
-    auto input_dims = engine_->getBindingDimensions(0);
-    if (input_dims.d[2]==-1 || input_dims.d[3]==-1){
-        context_->setBindingShape(0, nvinfer1::Dims4{1, 3, input_height_, input_width_});
-        input_dims = context_->getBindingDimensions(0);
-    }
-    auto output_dims = engine_->getBindingDimensions(1);
-    
+    int inputIndex = engine_->getBindingIndex("input_0");
+    int outputIndex = engine_->getBindingIndex("output_0");
+
+    context_->setInputShape(inputIndex, nvinfer1::Dims3{1, 3, input_height_, input_width_});
+
+    nvinfer1::Dims input_dims = context_->getBindingDimensions(inputIndex);
+    nvinfer1::Dims output_dims = context_->getBindingDimensions(outputIndex);
+
     input_size_ = 1;
     for (int i = 0; i < input_dims.nbDims; ++i) {
         input_size_ *= input_dims.d[i];
