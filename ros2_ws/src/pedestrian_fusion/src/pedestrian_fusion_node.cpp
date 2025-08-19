@@ -4,7 +4,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node with working TensorRT...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 7: Memory allocation)...");
     
     // Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
@@ -274,7 +274,40 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         }
         
         RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed - memory allocation pending");
+        
+        // Step 7: Allocate GPU and CPU memory
+        RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
+        cudaError_t cuda_status;
+        
+        cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
+        
+        cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
+            cudaFree(gpu_input_buffer_);
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
+        
+        // Allocate CPU memory
+        RCLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
+        try {
+            cpu_input_buffer_ = new float[input_size_];
+            cpu_output_buffer_ = new float[output_size_];
+            RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
+        } catch (const std::bad_alloc& e) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
+            cudaFree(gpu_input_buffer_);
+            cudaFree(gpu_output_buffer_);
+            return false;
+        }
+        
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
         
         return true;
         
