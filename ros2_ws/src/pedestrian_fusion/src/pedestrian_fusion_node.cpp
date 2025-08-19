@@ -2,10 +2,40 @@
 
 //TODO: replace TODOs with actual implementations
 // and remove placeholder comment
+// add camera camera configuration file
+using namespace std::chrono_literals;
+class TrtLogger:public nvinfer1::ILogger {
+public:
+    void log(nvinfer1::ILogger::Severity severity, const char* msg) noexcept override {
+        if (severity <= Severity::kWARNING) {
+            RCLCPP_INFO(rclcpp::get_logger("TensorRT"), "[TRT] %s", msg);
+        }
+    }
+};
 
-PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
+PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node"),
+    runtime_(nullptr),
+    engine_(nullptr),
+    context_(nullptr),
+    gpu_input_buffer_(nullptr),
+    gpu_output_buffer_(nullptr),
+    cpu_input_buffer_(nullptr),
+    cpu_output_buffer_(nullptr),
+    input_width_(640),
+    input_height_(640),
+    num_classes_(80),
+    confidence_threshold_(0.5),
+    nms_threshold_(0.4)
 {
     RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node...");
+    
+    // Load TensorRT engine
+    std::string engine_path = "/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
+    if (!load_engine(engine_path)) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine from %s", engine_path.c_str());
+        return;
+    }
+    
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
     fy_ = 615.0;
@@ -15,7 +45,12 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     tf_buffer_=std::make_unique<tf2_ros::Buffer>(this->get_clock());
     tf_listener_=std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
-    // subscribe to camera images (from peoplenet)
+    // subscribe to camera images for inference
+    image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
+        "/camera/image_raw", 10,
+        std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
+
+    // subscribe to camera images
     camera_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
         "/camera/detections", 10,
         std::bind(&PedestrianFusionNode::camera_detections_callback, this, std::placeholders::_1));
@@ -24,10 +59,31 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     lidar_detections_sub_ = this->create_subscription<vision_msgs::msg::Detection2DArray>(
         "/lidar/detections", 10,
         std::bind(&PedestrianFusionNode::lidar_detections_callback, this, std::placeholders::_1));
+    
+    // leg_detector people detections
+    people_detections_sub_ = this->create_subscription<people_msgs::msg::People>(
+        "/people", 10,
+        std::bind(&PedestrianFusionNode::people_detections_callback, this, std::placeholders::_1));
             
     // pedestrian publisher
     pedestrian_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_states", 10);
+    
+    // detections publisher
+    detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", 10);
 
+    RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
+}
+
+PedestrianFusionNode::~PedestrianFusionNode()
+{
+    // Clean up TensorRT resources
+    if (cpu_input_buffer_) delete[] cpu_input_buffer_;
+    if (cpu_output_buffer_) delete[] cpu_output_buffer_;
+    if (gpu_input_buffer_) cudaFree(gpu_input_buffer_);
+    if (gpu_output_buffer_) cudaFree(gpu_output_buffer_);
+    if (context_) context_->destroy();
+    if (engine_) engine_->destroy();
+    if (runtime_) runtime_->destroy();
 }
 
 void PedestrianFusionNode::camera_detections_callback(
@@ -63,6 +119,18 @@ void PedestrianFusionNode::lidar_detections_callback(
     fuse_results();
 }
 
+void PedestrianFusionNode::people_detections_callback(const people_msgs::msg::People::ConstSharedPtr& msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received people detections with %zu people", msg->people.size());
+    people_detections_.clear();
+    for (const auto& person : msg->people) {
+        geometry_msgs::msg::Pose pose;
+        pose.position = person.position;
+        people_detections_.push_back(pose);
+    }
+    fuse_results();
+}
+
 void PedestrianFusionNode::fuse_results()
 {
     //TODO: add EKF
@@ -75,6 +143,240 @@ void PedestrianFusionNode::fuse_results()
     poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
 
     pedestrian_pub_->publish(poses);
+}
+
+void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
+{
+    try {
+        // Convert ROS image to OpenCV Mat
+        cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8);
+        cv::Mat image = cv_ptr->image;
+        
+        // Run inference
+        std::vector<vision_msgs::msg::Detection2D> detections;
+        if (do_inference(image, detections)) {
+            // Publish detections
+            vision_msgs::msg::Detection2DArray detection_array;
+            detection_array.header = msg->header;
+            detection_array.detections = detections;
+            detections_pub_->publish(detection_array);
+        }
+    } catch (cv_bridge::Exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
+    }
+}
+
+bool PedestrianFusionNode::load_engine(const std::string& engine_path)
+{
+    TrtLogger trt_logger;
+
+    // Read engine file
+    std::ifstream file(engine_path, std::ios::binary);
+    if (!file.good()) {
+        RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
+        return false;
+    }
+    
+    file.seekg(0, std::ios::end);
+    size_t size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    
+    std::vector<char> engine_data(size);
+    file.read(engine_data.data(), size);
+    file.close();
+    
+    // Initialize TensorRT
+    runtime_ = nvinfer1::createInferRuntime(trt_logger);
+    if (!runtime_) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+        return false;
+    }
+    
+    engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+    if (!engine_) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
+        return false;
+    }
+    
+    context_ = engine_->createExecutionContext();
+    if (!context_) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
+        return false;
+    }
+    
+    // Get input/output dimensions
+    auto input_dims = engine_->getBindingDimensions(0);
+    auto output_dims = engine_->getBindingDimensions(1);
+    
+    input_size_ = 1;
+    for (int i = 0; i < input_dims.nbDims; ++i) {
+        input_size_ *= input_dims.d[i];
+    }
+    
+    output_size_ = 1;
+    for (int i = 0; i < output_dims.nbDims; ++i) {
+        output_size_ *= output_dims.d[i];
+    }
+    
+    // Allocate GPU memory
+    cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+    cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+    
+    // Allocate CPU memory
+    cpu_input_buffer_ = new float[input_size_];
+    cpu_output_buffer_ = new float[output_size_];
+    
+    RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully");
+    return true;
+}
+
+bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
+{
+    if (!context_) {
+        return false;
+    }
+    
+    // Preprocess image
+    preprocess_image(image, cpu_input_buffer_);
+    
+    // Copy input data to GPU
+    cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
+    
+    // Run inference
+    void* bindings[] = {gpu_input_buffer_, gpu_output_buffer_};
+    bool status = context_->executeV2(bindings);
+    
+    if (!status) {
+        RCLCPP_ERROR(this->get_logger(), "Inference execution failed");
+        return false;
+    }
+    
+    // Copy output data to CPU
+    cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
+    
+    // Post-process detections
+    postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
+    
+    return true;
+}
+
+void PedestrianFusionNode::preprocess_image(const cv::Mat& image, float* input_data)
+{
+    // Resize image to input size, 640x640
+    cv::Mat resized_image;
+    cv::resize(image, resized_image, cv::Size(input_width_, input_height_));
+    
+    // Convert BGR to RGB and normalize
+    cv::Mat rgb_image;
+    cv::cvtColor(resized_image, rgb_image, cv::COLOR_BGR2RGB);
+    rgb_image.convertTo(rgb_image, CV_32F, 1.0 / 255.0);
+    
+    // HWC to CHW format
+    std::vector<cv::Mat> channels(3);
+    cv::split(rgb_image, channels);
+    
+    int channel_size = input_width_ * input_height_;
+    for (int c = 0; c < 3; ++c) {
+        std::memcpy(input_data + c * channel_size, channels[c].data, channel_size * sizeof(float));
+    }
+}
+
+void PedestrianFusionNode::postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height)
+{
+    detections.clear();
+    // YOLOv8 output format: [batch_size, num_detections, 84] where 84 = 4 (bbox) + 80 (classes)
+    int num_detections = output_size_ / (4 + num_classes_);
+
+    struct BBox {
+        float x, y, width, height;
+        float score;
+        int class_id;
+    };
+    std::vector<BBox> bboxes;
+
+    for (int i = 0; i < num_detections; ++i) {
+        float* detection = output_data + i * (4 + num_classes_);
+        
+        // Extract bounding box (cx, cy, w, h)
+        float cx = detection[0];
+        float cy = detection[1];
+        float w = detection[2];
+        float h = detection[3];
+        
+        // Get best class
+        float max_score = -1.0f;
+        int class_id = -1;
+        for (int c = 0; c < num_classes_; ++c) {
+            float score = detection[4 + c];
+            if (score > max_score) {
+                max_score = score;
+                class_id = c;
+            }
+        }
+
+        if (max_score >= confidence_threshold_) {
+            BBox box;
+            box.x = cx - w / 2.0f;
+            box.y = cy - h / 2.0f;
+            box.width = w;
+            box.height = h;
+            box.score = max_score;
+            box.class_id = class_id;
+            bboxes.push_back(box);
+        }
+    }
+    
+    // Apply Non-Maximum Suppression
+    std::sort(bboxes.begin(), bboxes.end(),
+              [](const BBox& a, const BBox& b) { return a.score > b.score; });
+    
+    //Intersection over Union (IoU) thresholding          
+    auto iou = [](const BBox& a, const BBox& b) {
+        float x1 = std::max(a.x, b.x);
+        float y1 = std::max(a.y, b.y);
+        float x2 = std::min(a.x + a.width, b.x + b.width);
+        float y2 = std::min(a.y + a.height, b.y + b.height);
+        
+        float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
+        float union_area = a.width * a.height + b.width * b.height - intersection;
+        
+        return intersection / union_area;
+    };
+
+    std::vector<BBox> final_boxes;
+    for (auto& box : bboxes) {
+        bool keep = true;
+        for (const auto& final_box : final_boxes) {
+            if (iou(box, final_box) > nms_threshold_) {
+                keep = false;
+                break;
+            }
+        }
+        if (keep) {
+            final_boxes.push_back(box);
+        }
+    }
+
+    // Convert to ROS detections
+    for (const auto& box : final_boxes) {
+        vision_msgs::msg::Detection2D detection;
+        
+        // Set bounding box
+        detection.bbox.center.x = box.x + box.width / 2.0;
+        detection.bbox.center.y = box.y + box.height / 2.0;
+        detection.bbox.center.theta = 0.0;
+        detection.bbox.size_x = box.width;
+        detection.bbox.size_y = box.height;
+
+        // Set detection result
+        vision_msgs::msg::ObjectHypothesisWithPose hypothesis;
+        hypothesis.hypothesis.class_id = std::to_string(box.class_id);
+        hypothesis.hypothesis.score = box.score;
+
+        detection.results.push_back(hypothesis);
+        
+        detections.push_back(detection);
+    }
 }
 
 int main(int argc, char **argv)

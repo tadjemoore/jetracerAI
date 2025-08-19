@@ -20,6 +20,9 @@ find_package(pcl_conversions REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(laser_geometry REQUIRED)
+find_package(people_msgs REQUIRED)
+find_package(OpenCV REQUIRED)
+find_package(CUDA REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -28,8 +31,11 @@ find_package(laser_geometry REQUIRED)
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
+  ${OpenCV_INCLUDE_DIRS}
+  ${CUDA_INCLUDE_DIRS}
   /usr/local/include
   /usr/local/cuda/include
+  /usr/include/x86_64-linux-gnu
 )
 
 link_directories(
@@ -53,12 +59,17 @@ ament_target_dependencies(pedestrian_fusion_node
   tf2_ros
   tf2_geometry_msgs
   laser_geometry
+  people_msgs
+  OpenCV
 )
 
 target_link_libraries(pedestrian_fusion_node
+  ${OpenCV_LIBRARIES}
+  ${CUDA_LIBRARIES}
   jetson-inference
   jetson-utils
   nvinfer
+  nvonnxparser
   cudart
 )
 
