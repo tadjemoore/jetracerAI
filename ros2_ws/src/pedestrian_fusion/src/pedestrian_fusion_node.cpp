@@ -379,7 +379,37 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
         
-        // Step 8d: Run inference using TensorRT 10 API - THIS IS LIKELY WHERE IT CRASHES
+        // Step 8d: Check for dynamic shapes and set them if needed
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
+        nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
+        bool has_dynamic_shapes = false;
+        for (int i = 0; i < input_dims.nbDims; ++i) {
+            if (input_dims.d[i] == -1) {
+                has_dynamic_shapes = true;
+                RCLCPP_WARN(this->get_logger(), "Dynamic shape detected at dimension %d", i);
+            }
+        }
+        
+        if (has_dynamic_shapes) {
+            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
+            // Set static shape [1, 3, 640, 640] for dynamic batch size
+            nvinfer1::Dims static_dims;
+            static_dims.nbDims = 4;
+            static_dims.d[0] = 1;  // batch size
+            static_dims.d[1] = 3;  // channels
+            static_dims.d[2] = 640; // height
+            static_dims.d[3] = 640; // width
+            
+            if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims)) {
+                RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
+                return false;
+            }
+            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
+        } else {
+            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
+        }
+        
+        // Step 8e: Run inference using TensorRT 10 API - THIS IS WHERE IT CRASHES
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** ABOUT TO CALL enqueueV3 - CRITICAL POINT ***");
         bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: enqueueV3 returned: %s", status ? "SUCCESS" : "FAILURE");
@@ -389,12 +419,12 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
             return false;
         }
         
-        // Step 8e: Synchronize to ensure completion
+        // Step 8f: Synchronize to ensure completion
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
         cudaStreamSynchronize(0);
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
         
-        // Step 8f: Copy output data to CPU
+        // Step 8g: Copy output data to CPU
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
         cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
         if (cuda_status != cudaSuccess) {
@@ -403,7 +433,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
         
-        // Step 8g: Post-process detections
+        // Step 8h: Post-process detections
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
