@@ -33,28 +33,24 @@
 #include <vector>
 #include <eigen3/Eigen/Dense>
 
-// TensorRT includes (temporarily disabled)
-// #include <NvInfer.h>
-// #include <NvOnnxParser.h>
-// #include <cuda_runtime_api.h>
+// TensorRT includes (Step 1: Basic includes only)
+#include <NvInfer.h>
+#include <cuda_runtime_api.h>
 #include <fstream>
 #include <iostream>
 
 // #include "pedestrian_fusion/coco_classes.hpp"
 
-// Temporarily comment out PCL includes
-// #include <pcl_conversions/pcl_conversions.h>
-// #include <pcl/point_cloud.h>
-// #include <pcl/point_types.h>
-
-// #include <laser_geometry/laser_geometry.hpp>
-#include <cv_bridge/cv_bridge.h>
-#include <opencv2/opencv.hpp>
-#include <memory>
-#include <vector>
-#include <eigen3/Eigen/Dense>
-
-// #include "pedestrian_fusion/coco_classes.hpp"
+// Step 1: Add minimal TensorRT logger
+class TrtLogger : public nvinfer1::ILogger {
+public:
+    void log(Severity severity, const char* msg) noexcept override {
+        // For testing, just ignore warnings/info to reduce noise
+        if (severity <= Severity::kWARNING) {
+            std::cout << "[TensorRT] " << msg << std::endl;
+        }
+    }
+};
 
 class PedestrianFusionNode : public rclcpp::Node{
 public:
@@ -92,12 +88,13 @@ private:
     // std::vector<geometry_msgs::msg::Pose> camera_detections_;
     // std::vector<geometry_msgs::msg::Pose> lidar_detections_;
 
-    // TensorRT variables (disabled for minimal testing)
-    /*
+    // Step 1: Add minimal TensorRT variables for testing
     nvinfer1::IRuntime* runtime_;
     nvinfer1::ICudaEngine* engine_;
     nvinfer1::IExecutionContext* context_;
     
+    // TensorRT variables (rest disabled for step-by-step testing)
+    /*
     std::string input_tensor_name_;
     std::string output_tensor_name_;
     

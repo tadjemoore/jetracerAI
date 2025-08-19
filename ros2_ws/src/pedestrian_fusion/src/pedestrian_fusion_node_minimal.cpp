@@ -4,10 +4,13 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing minimal pedestrian fusion node...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 1: Basic TensorRT test)...");
     
-    // Skip all TensorRT initialization for now
-    RCLCPP_INFO(this->get_logger(), "Running in minimal mode - no TensorRT");
+    // Step 1: Initialize TensorRT pointers to nullptr for safety
+    runtime_ = nullptr;
+    engine_ = nullptr;
+    context_ = nullptr;
+    RCLCPP_INFO(this->get_logger(), "TensorRT pointers initialized to nullptr");
     
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
@@ -36,7 +39,26 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
 PedestrianFusionNode::~PedestrianFusionNode()
 {
-    RCLCPP_INFO(this->get_logger(), "Minimal node shutting down");
+    RCLCPP_INFO(this->get_logger(), "Node shutting down - Step 1 cleanup");
+    
+    // Step 1: Basic TensorRT cleanup (check for nullptr first)
+    if (context_) {
+        delete context_;
+        context_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT context");
+    }
+    
+    if (engine_) {
+        delete engine_;
+        engine_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT engine");
+    }
+    
+    if (runtime_) {
+        delete runtime_;
+        runtime_ = nullptr;
+        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT runtime");
+    }
 }
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
