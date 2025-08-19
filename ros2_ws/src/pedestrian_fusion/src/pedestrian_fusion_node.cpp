@@ -4,7 +4,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 7: Memory allocation)...");
+    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
     
     // Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
@@ -322,29 +322,208 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
 
 bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
 {
-    RCLCPP_INFO(this->get_logger(), "Running inference on image %dx%d (placeholder for now)", image.cols, image.rows);
+    if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_) {
+        RCLCPP_WARN(this->get_logger(), "TensorRT not properly initialized - skipping inference");
+        detections.clear();
+        return true;
+    }
     
-    // For now, just return empty detections - we'll add actual inference in the next step
-    detections.clear();
+    RCLCPP_DEBUG(this->get_logger(), "Running inference on image %dx%d", image.cols, image.rows);
     
-    RCLCPP_INFO(this->get_logger(), "Inference completed, found %zu detections", detections.size());
-    
-    return true;
+    try {
+        // Step 8: Preprocess image
+        preprocess_image(image, cpu_input_buffer_);
+        
+        // Copy input data to GPU
+        cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
+            return false;
+        }
+        
+        // Set tensor addresses for TensorRT 10
+        if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_)) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
+            return false;
+        }
+        
+        if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_)) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
+            return false;
+        }
+        
+        // Step 8: Run inference using TensorRT 10 API
+        bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
+        
+        if (!status) {
+            RCLCPP_ERROR(this->get_logger(), "Inference execution failed");
+            return false;
+        }
+        
+        // Synchronize to ensure completion
+        cudaStreamSynchronize(0);
+        
+        // Copy output data to CPU
+        cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
+            return false;
+        }
+        
+        // Step 8: Post-process detections
+        postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
+        
+        RCLCPP_INFO(this->get_logger(), "Inference completed, found %zu person detections", detections.size());
+        
+        return true;
+        
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
+        return false;
+    } catch (...) {
+        RCLCPP_ERROR(this->get_logger(), "Unknown exception during inference");
+        return false;
+    }
 }
 
-// Placeholder preprocessing method
+// Image preprocessing for YOLOv8
 void PedestrianFusionNode::preprocess_image(const cv::Mat& image, float* input_data)
 {
-    RCLCPP_DEBUG(this->get_logger(), "Preprocessing image %dx%d (placeholder)", image.cols, image.rows);
-    // Implementation will be added in next step
+    // Resize image to input size (640x640 for YOLOv8)
+    cv::Mat resized_image;
+    cv::resize(image, resized_image, cv::Size(input_width_, input_height_));
+    
+    // Convert BGR to RGB and normalize
+    cv::Mat rgb_image;
+    cv::cvtColor(resized_image, rgb_image, cv::COLOR_BGR2RGB);
+    rgb_image.convertTo(rgb_image, CV_32F, 1.0 / 255.0);
+    
+    // HWC to CHW format (Height-Width-Channels to Channels-Height-Width)
+    std::vector<cv::Mat> channels(3);
+    cv::split(rgb_image, channels);
+    
+    int channel_size = input_width_ * input_height_;
+    for (int c = 0; c < 3; ++c) {
+        std::memcpy(input_data + c * channel_size, channels[c].data, channel_size * sizeof(float));
+    }
 }
 
-// Placeholder postprocessing method  
+// YOLOv8 postprocessing with person filtering
 void PedestrianFusionNode::postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height)
 {
-    RCLCPP_DEBUG(this->get_logger(), "Postprocessing detections for %dx%d image (placeholder)", img_width, img_height);
     detections.clear();
-    // Implementation will be added in next step
+    
+    // YOLOv8 output format: [1, 84, 8400] where 84 = 4 (bbox) + 80 (classes)
+    int num_classes = 80;
+    int num_detections = 8400;  // Standard YOLOv8 detection count
+    
+    if (output_size_ != num_detections * (4 + num_classes)) {
+        RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d", 
+                    output_size_, num_detections * (4 + num_classes));
+        num_detections = output_size_ / (4 + num_classes);
+    }
+
+    RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
+
+    struct BBox {
+        float x, y, width, height;
+        float score;
+        int class_id;
+    };
+    std::vector<BBox> bboxes;
+
+    int person_count = 0;
+    int total_above_threshold = 0;
+
+    for (int i = 0; i < num_detections; ++i) {
+        // YOLOv8 output is in format [1, 84, 8400]
+        // Extract bounding box (cx, cy, w, h) - first 4 rows
+        float cx = output_data[0 * num_detections + i];  // x center
+        float cy = output_data[1 * num_detections + i];  // y center  
+        float w = output_data[2 * num_detections + i];   // width
+        float h = output_data[3 * num_detections + i];   // height
+        
+        // Get best class from rows 4-83 (80 classes)
+        float max_score = -1.0f;
+        int class_id = -1;
+        for (int c = 0; c < 80; ++c) {
+            float score = output_data[(4 + c) * num_detections + i];
+            if (score > max_score) {
+                max_score = score;
+                class_id = c;
+            }
+        }
+
+        // Only process person detections (class_id == 0 in COCO)
+        if (max_score >= confidence_threshold_) {
+            total_above_threshold++;
+            if (class_id == 0) {
+                person_count++;
+                BBox box;
+                // Convert from normalized coordinates to pixel coordinates
+                box.x = (cx - w / 2.0f) * img_width / input_width_;
+                box.y = (cy - h / 2.0f) * img_height / input_height_;
+                box.width = w * img_width / input_width_;
+                box.height = h * img_height / input_height_;
+                box.score = max_score;
+                box.class_id = class_id;
+                bboxes.push_back(box);
+            }
+        }
+    }
+    
+    // Apply Non-Maximum Suppression
+    std::sort(bboxes.begin(), bboxes.end(),
+              [](const BBox& a, const BBox& b) { return a.score > b.score; });
+    
+    // Intersection over Union (IoU) thresholding          
+    auto iou = [](const BBox& a, const BBox& b) {
+        float x1 = std::max(a.x, b.x);
+        float y1 = std::max(a.y, b.y);
+        float x2 = std::min(a.x + a.width, b.x + b.width);
+        float y2 = std::min(a.y + a.height, b.y + b.height);
+        
+        float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
+        float union_area = a.width * a.height + b.width * b.height - intersection;
+        
+        return intersection / union_area;
+    };
+
+    std::vector<BBox> final_boxes;
+    for (auto& box : bboxes) {
+        bool keep = true;
+        for (const auto& final_box : final_boxes) {
+            if (iou(box, final_box) > nms_threshold_) {
+                keep = false;
+                break;
+            }
+        }
+        if (keep) final_boxes.push_back(box);
+    }
+
+    // Convert to ROS detections
+    for (const auto& box : final_boxes) {
+        vision_msgs::msg::Detection2D detection;
+        
+        // Set bounding box
+        detection.bbox.center.position.x = box.x + box.width / 2.0;
+        detection.bbox.center.position.y = box.y + box.height / 2.0;
+        detection.bbox.center.theta = 0.0;
+        detection.bbox.size_x = box.width;
+        detection.bbox.size_y = box.height;
+
+        // Set detection result
+        vision_msgs::msg::ObjectHypothesisWithPose hypothesis;
+        hypothesis.hypothesis.class_id = std::to_string(box.class_id);
+        hypothesis.hypothesis.score = box.score;
+
+        detection.results.push_back(hypothesis);
+        
+        detections.push_back(detection);
+    }
+    
+    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections", 
+                total_above_threshold, person_count, detections.size());
 }
 
 int main(int argc, char **argv)
