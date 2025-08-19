@@ -350,7 +350,7 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         // Only process person detections (class_id == 0 in COCO)
         if (max_score >= confidence_threshold_) {
             total_above_threshold++;
-            if (class_id == PERSON_CLASS_ID) {
+            if (class_id == 0) { // COCO class ID for person
                 person_count++;
                 BBox box;
                 box.x = cx - w / 2.0f;
