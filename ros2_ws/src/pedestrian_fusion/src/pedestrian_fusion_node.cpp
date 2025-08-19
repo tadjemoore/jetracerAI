@@ -99,6 +99,8 @@ void PedestrianFusionNode::camera_detections_callback(
     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
+    // Temporarily disable fusion functionality
+    /*
     camera_detections_.clear();
     for (const auto& detection : detections_msg->detections) {
         geometry_msgs::msg::Pose pose;
@@ -108,13 +110,15 @@ void PedestrianFusionNode::camera_detections_callback(
         camera_detections_.push_back(pose);
     }
     fuse_results();
+    */
 }
 
 void PedestrianFusionNode::lidar_detections_callback(
     const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
-    // Convert PCL cloud to point pillars input format and run inference
+    // Completely disable lidar functionality for debugging
+    /*
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
 
     // replace with RPLiDAR A1
@@ -126,10 +130,14 @@ void PedestrianFusionNode::lidar_detections_callback(
         lidar_detections_.push_back(pose);
     }
     fuse_results();
+    */
 }
 
 void PedestrianFusionNode::fuse_results()
 {
+    RCLCPP_INFO(this->get_logger(), "fuse_results called - disabled for debugging");
+    // Completely disable fusion for debugging
+    /*
     //TODO: add EKF
     geometry_msgs::msg::PoseArray poses;
     poses.header.stamp = this->now();
@@ -142,6 +150,7 @@ void PedestrianFusionNode::fuse_results()
     poses.poses = camera_detections_;
 
     pedestrian_pub_->publish(poses);
+    */
 }
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)

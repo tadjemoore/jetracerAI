@@ -7,10 +7,11 @@
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
 
-#include <jetson-inference/detectNet.h>
-#include <jetson-utils/cudaMappedMemory.h>
-#include <jetson-utils/cudaRGB.h>
-#include <jetson-utils/loadImage.h>
+// Temporarily comment out problematic includes
+// #include <jetson-inference/detectNet.h>
+// #include <jetson-utils/cudaMappedMemory.h>
+// #include <jetson-utils/cudaRGB.h>
+// #include <jetson-utils/loadImage.h>
 
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>
@@ -20,11 +21,12 @@
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
-#include <pcl_conversions/pcl_conversions.h>
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
+// Temporarily comment out PCL includes
+// #include <pcl_conversions/pcl_conversions.h>
+// #include <pcl/point_cloud.h>
+// #include <pcl/point_types.h>
 
-#include <laser_geometry/laser_geometry.hpp>
+// #include <laser_geometry/laser_geometry.hpp>
 #include <cv_bridge/cv_bridge.h>
 #include <opencv2/opencv.hpp>
 #include <memory>
