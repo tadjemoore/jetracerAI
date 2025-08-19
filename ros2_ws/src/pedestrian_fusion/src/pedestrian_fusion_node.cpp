@@ -188,23 +188,36 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
     }
     
     // Get input/output dimensions
-    int inputIndex = engine_->getBindingIndex("input_0");
-    int outputIndex = engine_->getBindingIndex("output_0");
-
-    context_->setInputShape(inputIndex, nvinfer1::Dims3{1, 3, input_height_, input_width_});
-
-    nvinfer1::Dims input_dims = context_->getBindingDimensions(inputIndex);
-    nvinfer1::Dims output_dims = context_->getBindingDimensions(outputIndex);
+    int inputIndex=0;
+    int outputIndex=1;
+    nvinfer1::Dims input_dims = engine_->getBindingDimensions(inputIndex);
+    nvinfer1::Dims output_dims = engine_->getBindingDimensions(outputIndex);
 
     input_size_ = 1;
     for (int i = 0; i < input_dims.nbDims; ++i) {
         input_size_ *= input_dims.d[i];
     }
-    
     output_size_ = 1;
     for (int i = 0; i < output_dims.nbDims; ++i) {
         output_size_ *= output_dims.d[i];
     }
+    // int inputIndex = engine_->getBindingIndex("input_0");
+    // int outputIndex = engine_->getBindingIndex("output_0");
+
+    // context_->setInputShape(inputIndex, nvinfer1::Dims3{1, 3, input_height_, input_width_});
+
+    // nvinfer1::Dims input_dims = context_->getBindingDimensions(inputIndex);
+    // nvinfer1::Dims output_dims = context_->getBindingDimensions(outputIndex);
+
+    // input_size_ = 1;
+    // for (int i = 0; i < input_dims.nbDims; ++i) {
+    //     input_size_ *= input_dims.d[i];
+    // }
+    
+    // output_size_ = 1;
+    // for (int i = 0; i < output_dims.nbDims; ++i) {
+    //     output_size_ *= output_dims.d[i];
+    // }
     
     // Allocate GPU memory
     cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
@@ -350,9 +363,9 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         vision_msgs::msg::Detection2D detection;
         
         // Set bounding box
-        detection.bbox.center.x = box.x + box.width / 2.0;
-        detection.bbox.center.y = box.y + box.height / 2.0;
-        detection.bbox.center.theta = 0.0;
+        detection.bbox.position.center.x = box.x + box.width / 2.0;
+        detection.bbox.position.center.y = box.y + box.height / 2.0;
+        detection.bbox.position.center.theta = 0.0;
         detection.bbox.size_x = box.width;
         detection.bbox.size_y = box.height;
 
