@@ -264,12 +264,12 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         
         RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
         for (int i = 0; i < input_dims.nbDims; ++i) {
-            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %d", i, input_dims.d[i]);
+            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
         }
         
         RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
         for (int i = 0; i < output_dims.nbDims; ++i) {
-            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %d", i, output_dims.d[i]);
+            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
         }
         
         // Verify expected input format [1, 3, 640, 640]
@@ -412,7 +412,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
         // Step 8e: Create CUDA stream and run inference
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
         cudaStream_t stream;
-        cudaError_t cuda_status = cudaStreamCreate(&stream);
+        cuda_status = cudaStreamCreate(&stream);
         if (cuda_status != cudaSuccess) {
             RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
             return false;
