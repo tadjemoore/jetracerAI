@@ -38,11 +38,20 @@ def generate_launch_description():
         output="screen"
     )
 
-    tf2_node = Node(
+    tf2_laser_node = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
         name="laser_broadcaster",
-        arguments=["0","0","0.15","0","0","0","base_link","laser"],
+        arguments=["0","0","0.2","0","0","0","base_link","laser"],
+        output="screen"
+    )
+
+    # Camera transform - assuming camera is mounted facing forward, slightly above base_link
+    tf2_camera_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher",
+        name="camera_broadcaster",
+        arguments=["0.0","0","0.15","0","0","0","base_link","camera_link"],
         output="screen"
     )
 
@@ -67,6 +76,7 @@ def generate_launch_description():
         pedestrian_fusion_node,
         usb_camera_node,
         rplidar_node,
-        tf2_node,
+        tf2_laser_node,
+        tf2_camera_node,
         # Now using both camera and LiDAR for sensor fusion
     ])

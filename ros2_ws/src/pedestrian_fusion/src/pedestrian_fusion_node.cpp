@@ -992,14 +992,21 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
         
+        RCLCPP_INFO(this->get_logger(), "Detection at pixel coordinates: (%.1f, %.1f)", pixel_x, pixel_y);
+        
         // Convert pixel coordinates to normalized coordinates
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
         
+        RCLCPP_INFO(this->get_logger(), "Normalized coordinates: (%.3f, %.3f)", norm_x, norm_y);
+        
         // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
         camera_point.point.x = estimated_distance;  // Forward distance
-        camera_point.point.y = -norm_x * estimated_distance;  // Lateral offset
-        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset
+        camera_point.point.y = norm_x * estimated_distance;  // Lateral offset (try positive instead of negative)
+        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset (negative for up direction)
+        
+        RCLCPP_INFO(this->get_logger(), "Camera frame point: (%.3f, %.3f, %.3f)", 
+                   camera_point.point.x, camera_point.point.y, camera_point.point.z);
         
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
@@ -1007,9 +1014,8 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         
         point = base_link_point.point;
         
-        RCLCPP_DEBUG(this->get_logger(), "Transformed camera point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
-                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
-                    point.x, point.y, point.z);
+        RCLCPP_INFO(this->get_logger(), "Final base_link point: (%.3f, %.3f, %.3f)",
+                   point.x, point.y, point.z);
                     
     } catch (tf2::TransformException &ex) {
         RCLCPP_WARN(this->get_logger(), "Could not transform camera to base_link: %s", ex.what());
