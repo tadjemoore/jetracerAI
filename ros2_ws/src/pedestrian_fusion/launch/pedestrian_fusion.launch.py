@@ -46,12 +46,12 @@ def generate_launch_description():
         output="screen"
     )
 
-    # Camera transform - assuming camera is mounted facing forward, slightly above base_link
+    # Camera transform - add 180 degree rotation to match laser coordinate system
     tf2_camera_node = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
         name="camera_broadcaster",
-        arguments=["0.0","0","0.1","0","0","0","base_link","camera_link"],
+        arguments=["0.0","0","0.1","3.14","0","0","base_link","camera_link"],
         output="screen"
     )
 
