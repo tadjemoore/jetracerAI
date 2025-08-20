@@ -1105,9 +1105,54 @@ double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Poi
 // Update pedestrian tracks with current detections
 void PedestrianFusionNode::update_pedestrian_tracks()
 {
-    // For now, just publish current fused detections as tracks
+    auto current_time = this->now();
+    
+    // Update trajectory history and calculate velocities for each fused detection
+    for (auto& detection : fused_detections_) {
+        // Add current position to trajectory history
+        detection.trajectory.push_back(detection.pose);
+        detection.timestamp = current_time;
+        
+        // Limit trajectory history to last 10 positions (for memory efficiency)
+        if (detection.trajectory.size() > 10) {
+            detection.trajectory.erase(detection.trajectory.begin());
+        }
+        
+        // Calculate velocity if we have at least 2 positions
+        if (detection.trajectory.size() >= 2) {
+            auto& current_pos = detection.trajectory.back();
+            auto& previous_pos = detection.trajectory[detection.trajectory.size() - 2];
+            
+            // Assume 100ms between trajectory points (adjust based on your update rate)
+            double dt = 0.1; // seconds
+            
+            detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
+            detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
+            detection.velocity.z = (current_pos.position.z - previous_pos.position.z) / dt;
+            
+            // Apply simple smoothing filter to reduce noise
+            static const double alpha = 0.3; // Smoothing factor
+            if (detection.trajectory.size() >= 3) {
+                auto& prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
+                double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
+                double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
+                double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
+                
+                detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
+                detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
+                detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
+            }
+        } else {
+            // Initialize velocity to zero for new tracks
+            detection.velocity.x = 0.0;
+            detection.velocity.y = 0.0;
+            detection.velocity.z = 0.0;
+        }
+    }
+    
+    // Publish current fused detections as tracks
     geometry_msgs::msg::PoseArray tracks_msg;
-    tracks_msg.header.stamp = this->now();
+    tracks_msg.header.stamp = current_time;
     tracks_msg.header.frame_id = "base_link";
     
     for (const auto& detection : fused_detections_) {
@@ -1121,20 +1166,31 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 // Predict pedestrian trajectories
 void PedestrianFusionNode::predict_trajectories()
 {
-    // Simple trajectory prediction - assume constant velocity
+    // Use calculated velocities for trajectory prediction
     geometry_msgs::msg::PoseArray trajectories_msg;
     trajectories_msg.header.stamp = this->now();
     trajectories_msg.header.frame_id = "base_link";
     
     for (const auto& detection : fused_detections_) {
-        // For now, just predict position 1 second ahead assuming 1 m/s forward motion
-        geometry_msgs::msg::Pose future_pose = detection.pose;
-        future_pose.position.x += 1.0; // 1 meter forward prediction
-        trajectories_msg.poses.push_back(future_pose);
+        // Predict multiple future positions (0.5s, 1.0s, 1.5s ahead)
+        std::vector<double> prediction_times = {0.5, 1.0, 1.5};
+        
+        for (double t : prediction_times) {
+            geometry_msgs::msg::Pose future_pose = detection.pose;
+            
+            // Apply constant velocity model
+            future_pose.position.x += detection.velocity.x * t;
+            future_pose.position.y += detection.velocity.y * t;
+            future_pose.position.z += detection.velocity.z * t;
+            
+            // Add some uncertainty bounds (not visualized, but available for planning)
+            trajectories_msg.poses.push_back(future_pose);
+        }
     }
     
     predicted_trajectories_pub_->publish(trajectories_msg);
-    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions", trajectories_msg.poses.size());
+    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks", 
+                trajectories_msg.poses.size(), fused_detections_.size());
 }
 
 // Draw bounding boxes and scores on image
@@ -1179,6 +1235,112 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
         cv::putText(image, label, 
                    cv::Point(x1, y1 - 5),
                    cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
+    }
+    
+    // Draw trajectory arrows for fused detections
+    draw_trajectory_arrows(image);
+}
+
+// Project 3D world point to 2D image coordinates
+cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point& world_point)
+{
+    // Transform from base_link to camera_link frame
+    try {
+        geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
+            "camera_link", "base_link", tf2::TimePointZero);
+        
+        // Apply transform
+        geometry_msgs::msg::Point camera_point;
+        camera_point.x = world_point.x * transform.transform.rotation.w * transform.transform.rotation.w + 
+                        world_point.x * transform.transform.rotation.z * transform.transform.rotation.z -
+                        world_point.y * 2 * transform.transform.rotation.w * transform.transform.rotation.z +
+                        transform.transform.translation.x;
+        camera_point.y = world_point.y * transform.transform.rotation.w * transform.transform.rotation.w + 
+                        world_point.y * transform.transform.rotation.z * transform.transform.rotation.z +
+                        world_point.x * 2 * transform.transform.rotation.w * transform.transform.rotation.z +
+                        transform.transform.translation.y;
+        camera_point.z = world_point.z + transform.transform.translation.z;
+        
+        // Apply camera intrinsics to project to image coordinates
+        if (camera_point.z > 0.1) { // Avoid division by zero and behind camera
+            float u = static_cast<float>((fx_ * camera_point.x / camera_point.z) + cx_);
+            float v = static_cast<float>((fy_ * camera_point.y / camera_point.z) + cy_);
+            return cv::Point2f(u, v);
+        }
+    } catch (tf2::TransformException& ex) {
+        RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
+    }
+    
+    return cv::Point2f(-1, -1); // Invalid point
+}
+
+// Draw trajectory arrows showing predicted movement direction and speed
+void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
+{
+    for (const auto& detection : fused_detections_) {
+        // Project current position to image coordinates
+        cv::Point2f current_pos = project_to_image(detection.pose.position);
+        
+        // Skip if projection failed or point is outside image
+        if (current_pos.x < 0 || current_pos.y < 0 || 
+            current_pos.x >= image.cols || current_pos.y >= image.rows) {
+            continue;
+        }
+        
+        // Calculate speed (magnitude of velocity vector)
+        double speed = sqrt(detection.velocity.x * detection.velocity.x + 
+                           detection.velocity.y * detection.velocity.y + 
+                           detection.velocity.z * detection.velocity.z);
+        
+        // Skip if speed is too low (stationary)
+        if (speed < 0.1) { // 0.1 m/s threshold
+            continue;
+        }
+        
+        // Calculate future position based on velocity (1 second prediction)
+        geometry_msgs::msg::Point future_pos;
+        future_pos.x = detection.pose.position.x + detection.velocity.x;
+        future_pos.y = detection.pose.position.y + detection.velocity.y;
+        future_pos.z = detection.pose.position.z + detection.velocity.z;
+        
+        // Project future position to image coordinates
+        cv::Point2f future_image_pos = project_to_image(future_pos);
+        
+        // Skip if future projection failed
+        if (future_image_pos.x < 0 || future_image_pos.y < 0) {
+            continue;
+        }
+        
+        // Calculate arrow length based on speed (scale: 1 m/s = 50 pixels)
+        double arrow_scale = 50.0;
+        cv::Point2f direction = future_image_pos - current_pos;
+        double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+        
+        // Normalize and scale arrow length based on speed
+        if (length > 0) {
+            direction.x = (direction.x / length) * speed * arrow_scale;
+            direction.y = (direction.y / length) * speed * arrow_scale;
+            
+            cv::Point2f arrow_end = current_pos + direction;
+            
+            // Clamp arrow end to image bounds
+            arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+            arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+            
+            // Draw arrow line (blue color for trajectory)
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+            
+            // Draw speed text near the arrow
+            std::string speed_text = std::to_string(speed).substr(0, 4) + " m/s";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+            
+            // Ensure text position is within image bounds
+            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+            
+            cv::putText(image, speed_text, text_pos,
+                       cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+        }
     }
 }
 
