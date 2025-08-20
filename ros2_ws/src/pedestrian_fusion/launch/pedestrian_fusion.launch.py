@@ -33,11 +33,16 @@ def generate_launch_description():
             'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
             'frame_id': 'laser',
             'inverted': False,
-            'angle_compensate': True,
-            'scan_mode': 'Standard',
-            'serial_baudrate': 115200,
-            'range_threshold': 0.4
+            'angle_compensate': True
         }],
+        output="screen"
+    )
+
+    tf2_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher",
+        name="laser_broadcaster",
+        arguments=["0","0","0.15","0","0","0","base_link","laser"],
         output="screen"
     )
 
@@ -61,6 +66,7 @@ def generate_launch_description():
     return LaunchDescription([
         pedestrian_fusion_node,
         usb_camera_node,
-        rplidar_node
+        rplidar_node,
+        tf2_node,
         # Now using both camera and LiDAR for sensor fusion
     ])

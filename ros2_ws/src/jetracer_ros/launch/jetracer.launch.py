@@ -79,21 +79,21 @@ def generate_launch_description():
             }],
             output="screen",
         ),
-        Node(
-            package="laser_geometry",
-            executable="laser_scan_to_pointcloud",
-            name="laser_scan_to_pointcloud",
-            parameters=[{
-                'target_frame': 'laser_frame',
-                'timeout': 0.1,
-                'max_range': 12.0
-            }],
-            remappings=[
-                ('scan', '/scan'),
-                ('cloud', '/points'),
-            ],
-            output="screen"
-        ),
+        # Node(
+        #     package="laser_geometry",
+        #     executable="laser_scan_to_pointcloud",
+        #     name="laser_scan_to_pointcloud",
+        #     parameters=[{
+        #         'target_frame': 'laser_frame',
+        #         'timeout': 0.1,
+        #         'max_range': 12.0
+        #     }],
+        #     remappings=[
+        #         ('scan', '/scan'),
+        #         ('cloud', '/points'),
+        #     ],
+        #     output="screen"
+        # ),
         Node(
             package="pedestrian_fusion",
             executable="pedestrian_fusion_node",

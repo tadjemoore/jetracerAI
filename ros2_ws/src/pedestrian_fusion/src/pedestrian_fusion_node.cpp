@@ -938,9 +938,10 @@ void PedestrianFusionNode::associate_detections()
         fused.timestamp = this->now();
         fused.track_id = next_track_id_++;
         
-        // Estimate 3D position from camera detection (assuming 1.5m distance for now)
+        // Estimate 3D position from camera detection with improved distance estimation
         fused.pose = geometry_msgs::msg::Pose();
-        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, 1.5);
+        double estimated_distance = estimate_distance_from_bbox(cam_detection);
+        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
         fused.pose.position = cam_point;
         
         // Try to associate with LiDAR detections
@@ -948,7 +949,9 @@ void PedestrianFusionNode::associate_detections()
         int best_lidar_idx = -1;
         
         for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
-            double dist = calculate_distance_2d(cam_point, current_lidar_detections_[i]);
+            // Transform LiDAR point to base_link for proper comparison
+            geometry_msgs::msg::Point transformed_lidar_point = transform_lidar_to_base_link(current_lidar_detections_[i]);
+            double dist = calculate_distance_2d(cam_point, transformed_lidar_point);
             if (dist < min_distance) {
                 min_distance = dist;
                 best_lidar_idx = i;
@@ -957,9 +960,11 @@ void PedestrianFusionNode::associate_detections()
         
         if (best_lidar_idx >= 0) {
             fused.has_lidar_detection = true;
-            // Use LiDAR position as more accurate
-            fused.pose.position = current_lidar_detections_[best_lidar_idx];
+            // Use transformed LiDAR position as more accurate
+            fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
+            
+            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection with LiDAR at distance %.2f m", min_distance);
         }
         
         fused_detections_.push_back(fused);
@@ -968,26 +973,122 @@ void PedestrianFusionNode::associate_detections()
     RCLCPP_INFO(this->get_logger(), "Created %zu fused detections", fused_detections_.size());
 }
 
-// Transform camera detection to base_link coordinates
+// Transform camera detection to base_link coordinates using TF2
 geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance)
 {
     geometry_msgs::msg::Point point;
-
-    // Simple camera projection (forward facing camera)
-    // This should be replaced with proper camera calibration and tf2 transforms
-    double pixel_x = detection.bbox.center.position.x;
-    double pixel_y = detection.bbox.center.position.y;
     
-    // Convert pixel coordinates to normalized coordinates
-    double norm_x = (pixel_x - cx_) / fx_;
-    double norm_y = (pixel_y - cy_) / fy_;
-    
-    // Project to 3D using estimated distance
-    point.x = estimated_distance;  // Forward distance
-    point.y = -norm_x * estimated_distance;  // Lateral offset (negative for camera coordinate convention)
-    point.z = 0.0;  // Assume ground level
+    try {
+        // Get transform from camera frame to base_link
+        geometry_msgs::msg::TransformStamped transform_stamped;
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
+        
+        // Create a point in camera frame
+        geometry_msgs::msg::PointStamped camera_point;
+        camera_point.header.frame_id = "camera_link";
+        camera_point.header.stamp = this->now();
+        
+        // Convert pixel coordinates to camera coordinates
+        double pixel_x = detection.bbox.center.position.x;
+        double pixel_y = detection.bbox.center.position.y;
+        
+        // Convert pixel coordinates to normalized coordinates
+        double norm_x = (pixel_x - cx_) / fx_;
+        double norm_y = (pixel_y - cy_) / fy_;
+        
+        // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
+        camera_point.point.x = estimated_distance;  // Forward distance
+        camera_point.point.y = -norm_x * estimated_distance;  // Lateral offset
+        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset
+        
+        // Transform to base_link frame
+        geometry_msgs::msg::PointStamped base_link_point;
+        tf2::doTransform(camera_point, base_link_point, transform_stamped);
+        
+        point = base_link_point.point;
+        
+        RCLCPP_DEBUG(this->get_logger(), "Transformed camera point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
+                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
+                    point.x, point.y, point.z);
+                    
+    } catch (tf2::TransformException &ex) {
+        RCLCPP_WARN(this->get_logger(), "Could not transform camera to base_link: %s", ex.what());
+        
+        // Fallback to simple projection if transform fails
+        double pixel_x = detection.bbox.center.position.x;
+        double pixel_y = detection.bbox.center.position.y;
+        
+        double norm_x = (pixel_x - cx_) / fx_;
+        double norm_y = (pixel_y - cy_) / fy_;
+        
+        point.x = estimated_distance;
+        point.y = -norm_x * estimated_distance;
+        point.z = 0.0;  // Assume ground level
+    }
     
     return point;
+}
+
+// Transform LiDAR point to base_link coordinates using TF2
+geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(const geometry_msgs::msg::Point& lidar_point)
+{
+    geometry_msgs::msg::Point point;
+    
+    try {
+        // Get transform from laser frame to base_link
+        geometry_msgs::msg::TransformStamped transform_stamped;
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser", tf2::TimePointZero);
+        
+        // Create a point in laser frame
+        geometry_msgs::msg::PointStamped laser_point;
+        laser_point.header.frame_id = "laser";
+        laser_point.header.stamp = this->now();
+        laser_point.point = lidar_point;
+        
+        // Transform to base_link frame
+        geometry_msgs::msg::PointStamped base_link_point;
+        tf2::doTransform(laser_point, base_link_point, transform_stamped);
+        
+        point = base_link_point.point;
+        
+        RCLCPP_DEBUG(this->get_logger(), "Transformed LiDAR point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
+                    lidar_point.x, lidar_point.y, lidar_point.z,
+                    point.x, point.y, point.z);
+                    
+    } catch (tf2::TransformException &ex) {
+        RCLCPP_WARN(this->get_logger(), "Could not transform LiDAR to base_link: %s", ex.what());
+        
+        // Fallback - assume LiDAR is already in base_link frame
+        point = lidar_point;
+    }
+    
+    return point;
+}
+
+// Estimate distance from camera based on bounding box size
+double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg::Detection2D& detection)
+{
+    // Assume average person height is 1.7m and use bounding box height to estimate distance
+    const double avg_person_height = 1.7; // meters
+    const double min_distance = 0.5;      // minimum reasonable distance
+    const double max_distance = 10.0;     // maximum reasonable distance
+    
+    double bbox_height_pixels = detection.bbox.size_y;
+    
+    if (bbox_height_pixels <= 0) {
+        return 2.0; // fallback distance
+    }
+    
+    // Simple pinhole camera model: distance = (focal_length * real_height) / pixel_height
+    double estimated_distance = (fy_ * avg_person_height) / bbox_height_pixels;
+    
+    // Clamp to reasonable range
+    estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
+    
+    RCLCPP_DEBUG(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels", 
+                estimated_distance, bbox_height_pixels);
+    
+    return estimated_distance;
 }
 
 // Calculate 2D distance between two points

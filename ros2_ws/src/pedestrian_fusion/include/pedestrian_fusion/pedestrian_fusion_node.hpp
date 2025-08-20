@@ -20,6 +20,8 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <tf2/exceptions.h>
+#include <tf2/time.h>
 
 // LiDAR processing includes
 #include <pcl/point_cloud.h>
@@ -77,6 +79,8 @@ private:
     void associate_detections();
     double calculate_distance_2d(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2);
     geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance);
+    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point& lidar_point);
+    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D& detection);
     
     // Trajectory prediction methods
     void update_pedestrian_tracks();
