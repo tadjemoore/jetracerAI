@@ -68,6 +68,7 @@ private:
     bool do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections);
     void preprocess_image(const cv::Mat& image, float* input_data);
     void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
+    void draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections);
 
     // camera intrinsics
     double fx_, fy_, cx_, cy_;
@@ -83,6 +84,7 @@ private:
     // publishers (minimal for testing)
     // rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
 
     // detection storage (disabled)
     // std::vector<geometry_msgs::msg::Pose> camera_detections_;

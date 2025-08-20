@@ -50,11 +50,15 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
+    
+    // annotated image publisher for visualization
+    annotated_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("/annotated_image", rclcpp::QoS(10));
 
     RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
     RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
+    RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -184,7 +188,18 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             detection_array.detections = detections;
             detections_pub_->publish(detection_array);
             
-            RCLCPP_INFO(this->get_logger(), "Published %zu detections", detections.size());
+            // Create annotated image for visualization
+            cv::Mat annotated_image = image.clone();
+            draw_detections(annotated_image, detections);
+            
+            // Convert back to ROS message and publish
+            cv_bridge::CvImage annotated_cv_image;
+            annotated_cv_image.header = msg->header;
+            annotated_cv_image.encoding = sensor_msgs::image_encodings::BGR8;
+            annotated_cv_image.image = annotated_image;
+            annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
+            
+            RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
         } else {
             RCLCPP_WARN(this->get_logger(), "Inference failed");
         }
@@ -623,6 +638,51 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
     
     RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections", 
                 total_above_threshold, person_count, detections.size());
+}
+
+// Draw bounding boxes and scores on image
+void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
+{
+    for (const auto& detection : detections) {
+        // Extract bounding box coordinates
+        int x1 = static_cast<int>(detection.bbox.center.position.x - detection.bbox.size_x / 2.0);
+        int y1 = static_cast<int>(detection.bbox.center.position.y - detection.bbox.size_y / 2.0);
+        int x2 = static_cast<int>(detection.bbox.center.position.x + detection.bbox.size_x / 2.0);
+        int y2 = static_cast<int>(detection.bbox.center.position.y + detection.bbox.size_y / 2.0);
+        
+        // Clamp coordinates to image bounds
+        x1 = std::max(0, std::min(x1, image.cols - 1));
+        y1 = std::max(0, std::min(y1, image.rows - 1));
+        x2 = std::max(0, std::min(x2, image.cols - 1));
+        y2 = std::max(0, std::min(y2, image.rows - 1));
+        
+        // Draw bounding box rectangle (green color)
+        cv::rectangle(image, cv::Point(x1, y1), cv::Point(x2, y2), cv::Scalar(0, 255, 0), 2);
+        
+        // Get confidence score
+        float confidence = 0.0f;
+        if (!detection.results.empty()) {
+            confidence = detection.results[0].hypothesis.score;
+        }
+        
+        // Create label text
+        std::string label = "Person: " + std::to_string(static_cast<int>(confidence * 100)) + "%";
+        
+        // Calculate text size for background rectangle
+        int baseline = 0;
+        cv::Size text_size = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.6, 2, &baseline);
+        
+        // Draw filled rectangle as background for text
+        cv::rectangle(image, 
+                     cv::Point(x1, y1 - text_size.height - 10),
+                     cv::Point(x1 + text_size.width, y1),
+                     cv::Scalar(0, 255, 0), -1);
+        
+        // Draw text label (white color)
+        cv::putText(image, label, 
+                   cv::Point(x1, y1 - 5),
+                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
+    }
 }
 
 int main(int argc, char **argv)
