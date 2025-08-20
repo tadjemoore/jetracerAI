@@ -3,16 +3,13 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    # Include the pedestrian fusion node
+    # Include the pedestrian fusion node - now doing vision-only detection internally
     pedestrian_fusion_node = Node(
         package='pedestrian_fusion',
         executable='pedestrian_fusion_node',
         name='pedestrian_fusion_node',
-        output='screen',
-        remappings=[
-            ("/camera/detections", "/peoplenet/detections"),
-            ("/lidar/detections", "/rplidar/detections")
-        ]
+        output='screen'
+        # No topic remappings needed - processing camera input directly
     )
 
     usb_camera_node = Node(
@@ -27,16 +24,7 @@ def generate_launch_description():
             output="screen"
         )
 
-    rplidar_node = Node(
-        package="rplidar_ros",
-        executable="rplidar_node",
-        name="rplidar",
-        parameters=[{
-            'serial_port': '/dev/ttyACM1',
-                'frame_id': 'laser'
-            }],
-            output="screen"
-        )
+    # Removed rplidar_node - no longer needed for vision-only detection
 
     # peoplenet_node = Node(
     #     package='ros_deep_learning',
@@ -57,7 +45,6 @@ def generate_launch_description():
 
     return LaunchDescription([
         pedestrian_fusion_node,
-        usb_camera_node,
-        rplidar_node,
-        #peoplenet_node
+        usb_camera_node
+        # Removed rplidar_node and peoplenet_node - doing detection internally
     ])
