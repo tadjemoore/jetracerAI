@@ -56,8 +56,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
     fy_ = 615.0;
-    cx_ = 320.0;
-    cy_ = 240.0;
+    cx_ = 320.0;  // Half of 640 (image width)
+    cy_ = 240.0;  // Half of 480 (image height)
 
     tf_buffer_=std::make_unique<tf2_ros::Buffer>(this->get_clock());
     tf_listener_=std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
@@ -992,29 +992,9 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
         
-        RCLCPP_INFO(this->get_logger(), "Detection at pixel coordinates: (%.1f, %.1f)", pixel_x, pixel_y);
-        
-        // Convert pixel coordinates to normalized coordinates
-        double norm_x = (pixel_x - cx_) / fx_;
-        double norm_y = (pixel_y - cy_) / fy_;
-        
-        RCLCPP_INFO(this->get_logger(), "Normalized coordinates: (%.3f, %.3f)", norm_x, norm_y);
-        
-        // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
-        camera_point.point.x = estimated_distance;  // Forward distance
-        camera_point.point.y = norm_x * estimated_distance;  // Lateral offset (try positive instead of negative)
-        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset (negative for up direction)
-        
-        RCLCPP_INFO(this->get_logger(), "Camera frame point: (%.3f, %.3f, %.3f)", 
-                   camera_point.point.x, camera_point.point.y, camera_point.point.z);
-        
-        // Transform to base_link frame
-        geometry_msgs::msg::PointStamped base_link_point;
-        tf2::doTransform(camera_point, base_link_point, transform_stamped);
-        
-        point = base_link_point.point;
-        
-        RCLCPP_INFO(this->get_logger(), "Final base_link point: (%.3f, %.3f, %.3f)",
+        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)", 
+                   pixel_x, pixel_y, norm_x, norm_y,
+                   camera_point.point.x, camera_point.point.y, camera_point.point.z,
                    point.x, point.y, point.z);
                     
     } catch (tf2::TransformException &ex) {
@@ -1081,6 +1061,8 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
     
     double bbox_height_pixels = detection.bbox.size_y;
     
+    RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
+    
     if (bbox_height_pixels <= 0) {
         return 2.0; // fallback distance
     }
@@ -1091,7 +1073,7 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
     // Clamp to reasonable range
     estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
     
-    RCLCPP_DEBUG(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels", 
+    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels", 
                 estimated_distance, bbox_height_pixels);
     
     return estimated_distance;
