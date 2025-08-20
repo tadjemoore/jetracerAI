@@ -32,7 +32,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
     
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
+    dbscan_eps_ = 0.2;           // 20cm maximum distance between points in a cluster
     dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
     
     // Trajectory tracking
@@ -40,8 +40,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     track_timeout_ = 2.0;         // 2 seconds before track is lost
     
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
-    dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
+    //dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
+    //dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
     
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
     
