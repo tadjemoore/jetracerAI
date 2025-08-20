@@ -409,20 +409,54 @@ bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision
             RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
         }
         
-        // Step 8e: Run inference using TensorRT 10 API - THIS IS WHERE IT CRASHES
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** ABOUT TO CALL enqueueV3 - CRITICAL POINT ***");
-        bool status = context_->enqueueV3(0); // Use default CUDA stream (0)
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: enqueueV3 returned: %s", status ? "SUCCESS" : "FAILURE");
+        // Step 8e: Create CUDA stream and run inference
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
+        cudaStream_t stream;
+        cudaError_t cuda_status = cudaStreamCreate(&stream);
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
+        
+        // Validate context state before inference
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
+        if (!context_->allInputDimensionsSpecified()) {
+            RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
+            cudaStreamDestroy(stream);
+            return false;
+        }
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
+        
+        // Try legacy executeV2 method for better compatibility with TensorRT 10.3
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
+        
+        // Prepare bindings array for executeV2
+        void* bindings[2];
+        bindings[0] = gpu_input_buffer_;   // input tensor
+        bindings[1] = gpu_output_buffer_;  // output tensor
+        
+        bool status = context_->executeV2(bindings);
+        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
         
         if (!status) {
-            RCLCPP_ERROR(this->get_logger(), "Inference execution failed");
+            RCLCPP_ERROR(this->get_logger(), "Legacy executeV2 inference execution failed");
+            cudaStreamDestroy(stream);
             return false;
         }
         
         // Step 8f: Synchronize to ensure completion
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
-        cudaStreamSynchronize(0);
+        cuda_status = cudaStreamSynchronize(stream);
+        if (cuda_status != cudaSuccess) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to synchronize CUDA stream: %s", cudaGetErrorString(cuda_status));
+            cudaStreamDestroy(stream);
+            return false;
+        }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
+        
+        // Clean up stream
+        cudaStreamDestroy(stream);
         
         // Step 8g: Copy output data to CPU
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
