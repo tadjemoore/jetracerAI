@@ -992,6 +992,21 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
         
+        // Convert pixel coordinates to normalized coordinates
+        double norm_x = (pixel_x - cx_) / fx_;
+        double norm_y = (pixel_y - cy_) / fy_;
+        
+        // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
+        camera_point.point.x = estimated_distance;  // Forward distance
+        camera_point.point.y = -norm_x * estimated_distance;  // Lateral offset (negative because right in image = negative Y in base_link)
+        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset (negative for up direction)
+        
+        // Transform to base_link frame
+        geometry_msgs::msg::PointStamped base_link_point;
+        tf2::doTransform(camera_point, base_link_point, transform_stamped);
+        
+        point = base_link_point.point;
+        
         RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)", 
                    pixel_x, pixel_y, norm_x, norm_y,
                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
