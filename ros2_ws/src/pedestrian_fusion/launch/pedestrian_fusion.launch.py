@@ -24,7 +24,19 @@ def generate_launch_description():
             output="screen"
         )
 
-    # Removed rplidar_node - no longer needed for vision-only detection
+    # RPLiDAR A1 node for pedestrian leg detection
+    rplidar_node = Node(
+        package="rplidar_ros",
+        executable="rplidar_node",
+        name="rplidar",
+        parameters=[{
+            'serial_port': '/dev/ttyUSB0',  # Adjust based on your connection
+            'frame_id': 'laser',
+            'inverted': False,
+            'angle_compensate': True
+        }],
+        output="screen"
+    )
 
     # peoplenet_node = Node(
     #     package='ros_deep_learning',
@@ -45,6 +57,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         pedestrian_fusion_node,
-        usb_camera_node
-        # Removed rplidar_node and peoplenet_node - doing detection internally
+        usb_camera_node,
+        rplidar_node
+        # Now using both camera and LiDAR for sensor fusion
     ])

@@ -21,12 +21,15 @@
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
-// Temporarily comment out PCL includes
-// #include <pcl_conversions/pcl_conversions.h>
-// #include <pcl/point_cloud.h>
-// #include <pcl/point_types.h>
+// LiDAR processing includes
+#include <pcl_conversions/pcl_conversions.h>
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <pcl/segmentation/extract_clusters.h>
+#include <pcl/filters/extract_indices.h>
+#include <pcl/kdtree/kdtree.h>
 
-// #include <laser_geometry/laser_geometry.hpp>
+#include <laser_geometry/laser_geometry.hpp>
 #include <cv_bridge/cv_bridge.h>
 #include <opencv2/opencv.hpp>
 #include <memory>
@@ -60,8 +63,26 @@ public:
 private:
     void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
     void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
+    void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg);
     void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg);
     void fuse_results();
+    
+    // LiDAR processing methods with DBSCAN
+    std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan);
+    std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point>& points);
+    std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point>& points, double eps, int min_points);
+    std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point>& points, int point_idx, double eps);
+    bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point>& cluster);
+    geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point>& cluster);
+    
+    // Sensor fusion methods
+    void associate_detections();
+    double calculate_distance_2d(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2);
+    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance);
+    
+    // Trajectory prediction methods
+    void update_pedestrian_tracks();
+    void predict_trajectories();
     
     // TensorRT methods (Step 6: Add essential methods)
     bool load_engine(const std::string& engine_path);
@@ -76,19 +97,45 @@ private:
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-        // subcribers (minimal for testing)
-    // rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr camera_detections_sub_;
-    // rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr lidar_detections_sub_;
+    // subcribers
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
+    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
 
-    // publishers (minimal for testing)
-    // rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_pub_;
+    // publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_tracks_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr predicted_trajectories_pub_;
 
-    // detection storage (disabled)
-    // std::vector<geometry_msgs::msg::Pose> camera_detections_;
-    // std::vector<geometry_msgs::msg::Pose> lidar_detections_;
+    // detection storage
+    std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
+    std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
+    
+    // Fused detection structure
+    struct FusedDetection {
+        geometry_msgs::msg::Pose pose;           // 3D position in base_link frame
+        float confidence;                        // Combined confidence score
+        rclcpp::Time timestamp;                  // Detection timestamp
+        bool has_camera_detection;               // Whether associated with camera
+        bool has_lidar_detection;                // Whether associated with LiDAR
+        int track_id;                           // Unique tracking ID
+        std::vector<geometry_msgs::msg::Pose> trajectory; // Historical positions
+        geometry_msgs::msg::Vector3 velocity;   // Estimated velocity
+    };
+    std::vector<FusedDetection> fused_detections_;
+    
+    // LiDAR processing parameters
+    double leg_diameter_min_;  // Minimum leg cluster diameter (meters)
+    double leg_diameter_max_;  // Maximum leg cluster diameter (meters)
+    double leg_separation_max_; // Maximum distance between legs (meters)
+    double association_threshold_; // Max distance for camera-LiDAR association
+    
+    // Trajectory tracking
+    int next_track_id_;
+    double track_timeout_;     // Time before track is considered lost
+    
+    // Laser geometry projector
+    laser_geometry::LaserProjection projector_;
 
     // Step 6: Add essential TensorRT variables for inference
     nvinfer1::IRuntime* runtime_;
@@ -112,4 +159,8 @@ private:
     // Keep inference thresholds simple for now
     float confidence_threshold_;
     float nms_threshold_;
+    
+    // DBSCAN parameters for LiDAR clustering
+    double dbscan_eps_;           // Maximum distance between points in a cluster
+    int dbscan_min_points_;       // Minimum points required to form a cluster
 };

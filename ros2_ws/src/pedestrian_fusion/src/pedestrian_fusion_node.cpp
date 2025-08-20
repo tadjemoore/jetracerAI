@@ -1,4 +1,5 @@
 #include "pedestrian_fusion/pedestrian_fusion_node.hpp"
+#include <chrono>
 
 using namespace std::chrono_literals;
 
@@ -24,6 +25,20 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     confidence_threshold_ = 0.5f;
     nms_threshold_ = 0.4f;
     
+    // LiDAR processing parameters
+    leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
+    leg_diameter_max_ = 0.25;     // 25cm maximum leg diameter  
+    leg_separation_max_ = 0.8;    // 80cm max distance between legs
+    association_threshold_ = 1.0; // 1m threshold for sensor fusion
+    
+    // DBSCAN parameters for LiDAR clustering
+    dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
+    dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
+    
+    // Trajectory tracking
+    next_track_id_ = 1;
+    track_timeout_ = 2.0;         // 2 seconds before track is lost
+    
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
     
     // Load TensorRT engine using our working method
@@ -47,18 +62,30 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
         "/image_raw", 10,
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
+    
+    // subscribe to LiDAR scans for leg detection
+    lidar_scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
+        "/scan", 10,
+        std::bind(&PedestrianFusionNode::lidar_scan_callback, this, std::placeholders::_1));
 
     // detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
     
     // annotated image publisher for visualization
     annotated_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("/annotated_image", rclcpp::QoS(10));
+    
+    // pedestrian tracking publishers
+    pedestrian_tracks_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_tracks", rclcpp::QoS(10));
+    predicted_trajectories_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/predicted_trajectories", rclcpp::QoS(10));
 
     RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
+    RCLCPP_INFO(this->get_logger(), "  - /scan (LiDAR scans)");
     RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
     RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
     RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
+    RCLCPP_INFO(this->get_logger(), "  - /pedestrian_tracks (fused tracks)");
+    RCLCPP_INFO(this->get_logger(), "  - /predicted_trajectories (trajectory prediction)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -179,9 +206,12 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
         cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8);
         cv::Mat image = cv_ptr->image;
         
-        // Run inference (placeholder for now)
+        // Run inference
         std::vector<vision_msgs::msg::Detection2D> detections;
         if (do_inference(image, detections)) {
+            // Store current camera detections for fusion
+            current_camera_detections_ = detections;
+            
             // Publish detections
             vision_msgs::msg::Detection2DArray detection_array;
             detection_array.header = msg->header;
@@ -198,6 +228,11 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             annotated_cv_image.encoding = sensor_msgs::image_encodings::BGR8;
             annotated_cv_image.image = annotated_image;
             annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
+            
+            // Trigger sensor fusion if we have both camera and LiDAR data
+            associate_detections();
+            update_pedestrian_tracks();
+            predict_trajectories();
             
             RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
         } else {
@@ -638,6 +673,360 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
     
     RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections", 
                 total_above_threshold, person_count, detections.size());
+}
+
+// LiDAR scan processing for leg detection using DBSCAN
+void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
+{
+    RCLCPP_DEBUG(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
+    
+    try {
+        auto start_time = std::chrono::high_resolution_clock::now();
+        
+        // Detect legs from the laser scan using DBSCAN
+        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
+        current_lidar_detections_ = leg_detections;
+        
+        auto end_time = std::chrono::high_resolution_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
+        
+        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms", 
+                   leg_detections.size(), duration.count());
+        
+        // Trigger sensor fusion if we have both camera and LiDAR data
+        associate_detections();
+        update_pedestrian_tracks();
+        predict_trajectories();
+        
+    } catch (const std::exception& e) {
+        RCLCPP_ERROR(this->get_logger(), "Exception in LiDAR callback: %s", e.what());
+    }
+}
+
+// Detect leg-like patterns from laser scan data
+std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan)
+{
+    std::vector<geometry_msgs::msg::Point> leg_positions;
+    std::vector<geometry_msgs::msg::Point> valid_points;
+    
+    // Convert laser scan to Cartesian points
+    for (size_t i = 0; i < scan->ranges.size(); ++i) {
+        float range = scan->ranges[i];
+        
+        // Filter out invalid readings
+        if (range >= scan->range_min && range <= scan->range_max && std::isfinite(range)) {
+            float angle = scan->angle_min + i * scan->angle_increment;
+            
+            geometry_msgs::msg::Point point;
+            point.x = range * cos(angle);
+            point.y = range * sin(angle);
+            point.z = 0.0; // 2D LiDAR
+            
+            // Only consider points within reasonable pedestrian detection range
+            if (range <= 10.0 && range >= 0.1) { // 10m max range, 10cm min range
+                valid_points.push_back(point);
+            }
+        }
+    }
+    
+    if (valid_points.empty()) {
+        return leg_positions;
+    }
+    
+    // Cluster nearby points using DBSCAN
+    std::vector<geometry_msgs::msg::Point> clustered_points = dbscan_cluster_points(valid_points);
+    
+    return clustered_points;
+}
+
+// DBSCAN clustering algorithm for leg detection
+std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point>& points)
+{
+    std::vector<geometry_msgs::msg::Point> leg_centroids;
+    
+    if (points.empty()) {
+        return leg_centroids;
+    }
+    
+    // Run DBSCAN clustering
+    std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
+    
+    RCLCPP_DEBUG(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
+    
+    // Process each cluster
+    for (const auto& cluster_indices : clusters) {
+        if (cluster_indices.empty()) continue;
+        
+        // Build cluster points
+        std::vector<geometry_msgs::msg::Point> cluster_points;
+        for (int idx : cluster_indices) {
+            cluster_points.push_back(points[idx]);
+        }
+        
+        // Check if cluster could represent a leg
+        if (is_leg_cluster(cluster_points)) {
+            geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
+            leg_centroids.push_back(centroid);
+            RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points", 
+                        centroid.x, centroid.y, cluster_points.size());
+        }
+    }
+    
+    return leg_centroids;
+}
+
+// DBSCAN algorithm implementation
+std::vector<std::vector<int>> PedestrianFusionNode::dbscan(const std::vector<geometry_msgs::msg::Point>& points, double eps, int min_points)
+{
+    std::vector<std::vector<int>> clusters;
+    std::vector<bool> visited(points.size(), false);
+    std::vector<bool> clustered(points.size(), false);
+    
+    for (size_t i = 0; i < points.size(); ++i) {
+        if (visited[i]) continue;
+        
+        visited[i] = true;
+        
+        // Find neighbors within eps distance
+        std::vector<int> neighbors = region_query(points, i, eps);
+        
+        // If not enough neighbors, mark as noise
+        if (static_cast<int>(neighbors.size()) < min_points) {
+            continue; // Point is noise
+        }
+        
+        // Create new cluster
+        std::vector<int> cluster;
+        cluster.push_back(i);
+        clustered[i] = true;
+        
+        // Expand cluster
+        for (size_t j = 0; j < neighbors.size(); ++j) {
+            int neighbor_idx = neighbors[j];
+            
+            if (!visited[neighbor_idx]) {
+                visited[neighbor_idx] = true;
+                
+                // Find neighbors of this neighbor
+                std::vector<int> neighbor_neighbors = region_query(points, neighbor_idx, eps);
+                
+                // If enough neighbors, merge with current neighbors
+                if (static_cast<int>(neighbor_neighbors.size()) >= min_points) {
+                    neighbors.insert(neighbors.end(), neighbor_neighbors.begin(), neighbor_neighbors.end());
+                }
+            }
+            
+            // If not yet clustered, add to current cluster
+            if (!clustered[neighbor_idx]) {
+                cluster.push_back(neighbor_idx);
+                clustered[neighbor_idx] = true;
+            }
+        }
+        
+        if (!cluster.empty()) {
+            clusters.push_back(cluster);
+        }
+    }
+    
+    return clusters;
+}
+
+// Find all points within eps distance of a given point
+std::vector<int> PedestrianFusionNode::region_query(const std::vector<geometry_msgs::msg::Point>& points, int point_idx, double eps)
+{
+    std::vector<int> neighbors;
+    
+    for (size_t i = 0; i < points.size(); ++i) {
+        if (i == static_cast<size_t>(point_idx)) continue;
+        
+        double dist = calculate_distance_2d(points[point_idx], points[i]);
+        if (dist <= eps) {
+            neighbors.push_back(i);
+        }
+    }
+    
+    return neighbors;
+}
+
+// Check if a cluster of points could represent a leg
+bool PedestrianFusionNode::is_leg_cluster(const std::vector<geometry_msgs::msg::Point>& cluster)
+{
+    if (cluster.size() < 2) return false; // Need at least 2 points
+    
+    // Calculate cluster statistics
+    double max_dist = 0.0;
+    double min_x = std::numeric_limits<double>::max();
+    double max_x = std::numeric_limits<double>::lowest();
+    double min_y = std::numeric_limits<double>::max();
+    double max_y = std::numeric_limits<double>::lowest();
+    
+    // Find bounding box and maximum internal distance
+    for (size_t i = 0; i < cluster.size(); ++i) {
+        min_x = std::min(min_x, cluster[i].x);
+        max_x = std::max(max_x, cluster[i].x);
+        min_y = std::min(min_y, cluster[i].y);
+        max_y = std::max(max_y, cluster[i].y);
+        
+        for (size_t j = i + 1; j < cluster.size(); ++j) {
+            double dist = calculate_distance_2d(cluster[i], cluster[j]);
+            max_dist = std::max(max_dist, dist);
+        }
+    }
+    
+    // Check cluster size constraints
+    double width = max_x - min_x;
+    double height = max_y - min_y;
+    double cluster_diameter = std::max(width, height);
+    
+    // Leg should be roughly circular and within size limits
+    bool size_valid = (cluster_diameter >= leg_diameter_min_ && cluster_diameter <= leg_diameter_max_);
+    
+    // Check aspect ratio - legs should be roughly circular, not elongated
+    double aspect_ratio = (height > 0) ? width / height : 1.0;
+    bool aspect_valid = (aspect_ratio > 0.3 && aspect_ratio < 3.0); // Allow some elongation
+    
+    // Check point density - leg should have reasonable point density
+    double cluster_area = width * height;
+    double point_density = (cluster_area > 0) ? cluster.size() / cluster_area : 0.0;
+    bool density_valid = (point_density > 5.0); // At least 5 points per square meter
+    
+    // Check distance from robot - legs should be within reasonable range
+    geometry_msgs::msg::Point centroid = cluster_centroid(cluster);
+    double distance_from_origin = sqrt(centroid.x * centroid.x + centroid.y * centroid.y);
+    bool distance_valid = (distance_from_origin > 0.3 && distance_from_origin < 8.0); // 30cm to 8m
+    
+    return size_valid && aspect_valid && density_valid && distance_valid;
+}
+
+// Calculate centroid of a cluster
+geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vector<geometry_msgs::msg::Point>& cluster)
+{
+    geometry_msgs::msg::Point centroid;
+    centroid.x = centroid.y = centroid.z = 0.0;
+    
+    for (const auto& point : cluster) {
+        centroid.x += point.x;
+        centroid.y += point.y;
+        centroid.z += point.z;
+    }
+    
+    if (!cluster.empty()) {
+        centroid.x /= cluster.size();
+        centroid.y /= cluster.size();
+        centroid.z /= cluster.size();
+    }
+    
+    return centroid;
+}
+
+// Associate camera and LiDAR detections
+void PedestrianFusionNode::associate_detections()
+{
+    // Clear old associations
+    fused_detections_.clear();
+    
+    // Create fused detections from camera data
+    for (const auto& cam_detection : current_camera_detections_) {
+        FusedDetection fused;
+        fused.has_camera_detection = true;
+        fused.has_lidar_detection = false;
+        fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+        fused.timestamp = this->now();
+        fused.track_id = next_track_id_++;
+        
+        // Estimate 3D position from camera detection (assuming 1.5m distance for now)
+        fused.pose = geometry_msgs::msg::Pose();
+        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, 1.5);
+        fused.pose.position = cam_point;
+        
+        // Try to associate with LiDAR detections
+        double min_distance = association_threshold_;
+        int best_lidar_idx = -1;
+        
+        for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
+            double dist = calculate_distance_2d(cam_point, current_lidar_detections_[i]);
+            if (dist < min_distance) {
+                min_distance = dist;
+                best_lidar_idx = i;
+            }
+        }
+        
+        if (best_lidar_idx >= 0) {
+            fused.has_lidar_detection = true;
+            // Use LiDAR position as more accurate
+            fused.pose.position = current_lidar_detections_[best_lidar_idx];
+            fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
+        }
+        
+        fused_detections_.push_back(fused);
+    }
+    
+    RCLCPP_INFO(this->get_logger(), "Created %zu fused detections", fused_detections_.size());
+}
+
+// Transform camera detection to base_link coordinates
+geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance)
+{
+    geometry_msgs::msg::Point point;
+
+    // Simple camera projection (forward facing camera)
+    // This should be replaced with proper camera calibration and tf2 transforms
+    double pixel_x = detection.bbox.center.position.x;
+    double pixel_y = detection.bbox.center.position.y;
+    
+    // Convert pixel coordinates to normalized coordinates
+    double norm_x = (pixel_x - cx_) / fx_;
+    double norm_y = (pixel_y - cy_) / fy_;
+    
+    // Project to 3D using estimated distance
+    point.x = estimated_distance;  // Forward distance
+    point.y = -norm_x * estimated_distance;  // Lateral offset (negative for camera coordinate convention)
+    point.z = 0.0;  // Assume ground level
+    
+    return point;
+}
+
+// Calculate 2D distance between two points
+double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2)
+{
+    double dx = p1.x - p2.x;
+    double dy = p1.y - p2.y;
+    return sqrt(dx * dx + dy * dy);
+}
+
+// Update pedestrian tracks with current detections
+void PedestrianFusionNode::update_pedestrian_tracks()
+{
+    // For now, just publish current fused detections as tracks
+    geometry_msgs::msg::PoseArray tracks_msg;
+    tracks_msg.header.stamp = this->now();
+    tracks_msg.header.frame_id = "base_link";
+    
+    for (const auto& detection : fused_detections_) {
+        tracks_msg.poses.push_back(detection.pose);
+    }
+    
+    pedestrian_tracks_pub_->publish(tracks_msg);
+    RCLCPP_INFO(this->get_logger(), "Published %zu pedestrian tracks", tracks_msg.poses.size());
+}
+
+// Predict pedestrian trajectories
+void PedestrianFusionNode::predict_trajectories()
+{
+    // Simple trajectory prediction - assume constant velocity
+    geometry_msgs::msg::PoseArray trajectories_msg;
+    trajectories_msg.header.stamp = this->now();
+    trajectories_msg.header.frame_id = "base_link";
+    
+    for (const auto& detection : fused_detections_) {
+        // For now, just predict position 1 second ahead assuming 1 m/s forward motion
+        geometry_msgs::msg::Pose future_pose = detection.pose;
+        future_pose.position.x += 1.0; // 1 meter forward prediction
+        trajectories_msg.poses.push_back(future_pose);
+    }
+    
+    predicted_trajectories_pub_->publish(trajectories_msg);
+    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions", trajectories_msg.poses.size());
 }
 
 // Draw bounding boxes and scores on image
