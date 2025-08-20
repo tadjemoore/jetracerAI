@@ -22,14 +22,12 @@
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 // LiDAR processing includes
-//#include <pcl_conversions/pcl_conversions.h>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl/segmentation/extract_clusters.h>
 #include <pcl/filters/extract_indices.h>
 #include <pcl/kdtree/kdtree.h>
 
-#include <laser_geometry/laser_geometry.hpp>
 #include <cv_bridge/cv_bridge.h>
 #include <opencv2/opencv.hpp>
 #include <memory>
@@ -133,9 +131,6 @@ private:
     // Trajectory tracking
     int next_track_id_;
     double track_timeout_;     // Time before track is considered lost
-    
-    // Laser geometry projector
-    laser_geometry::LaserProjection projector_;
 
     // Step 6: Add essential TensorRT variables for inference
     nvinfer1::IRuntime* runtime_;
