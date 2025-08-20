@@ -30,10 +30,13 @@ def generate_launch_description():
         executable="rplidar_node",
         name="rplidar",
         parameters=[{
-            'serial_port': '/dev/ttyUSB0',  # Adjust based on your connection
+            'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
             'frame_id': 'laser',
             'inverted': False,
-            'angle_compensate': True
+            'angle_compensate': True,
+            'scan_mode': 'Standard',
+            'serial_baudrate': 115200,
+            'range_threshold': 0.4
         }],
         output="screen"
     )
