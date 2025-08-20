@@ -1235,10 +1235,11 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
         cv::putText(image, label, 
                    cv::Point(x1, y1 - 5),
                    cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
+                   
+        // Draw trajectory arrows for fused detections
+        draw_trajectory_arrows(image);
     }
     
-    // Draw trajectory arrows for fused detections
-    draw_trajectory_arrows(image);
 }
 
 // Project 3D world point to 2D image coordinates
