@@ -1192,7 +1192,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
             detection.velocity.z = vel_z;
             
             // Apply simple smoothing filter to reduce noise
-            static const double alpha = 0.3; // Smoothing factor
+            static const double alpha = 0.5; // Smoothing factor
             if (detection.trajectory.size() >= 3) {
                 auto& prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
@@ -1353,7 +1353,7 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 // Draw trajectory arrows showing predicted movement direction and speed from actual tracking
 void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing velocity-based trajectory arrows for %zu camera detections", detections.size());
+    RCLCPP_INFO(this->get_logger(), "Drawing predicted trajectory arrows for %zu camera detections", detections.size());
     
     for (const auto& detection : detections) {
         // Get bounding box center
@@ -1385,104 +1385,129 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
             }
         }
         
-        cv::Point2f direction;
-        float arrow_length = 50.0f; // Default arrow length
-        float speed_magnitude = 0.0f;
-        
-        if (matched_track != nullptr && matched_track->trajectory.size() >= 2) {
-            // Use actual tracked velocity to determine arrow direction
-            geometry_msgs::msg::Vector3 velocity_3d = matched_track->velocity;
-            speed_magnitude = sqrt(velocity_3d.x * velocity_3d.x + velocity_3d.y * velocity_3d.y);
-            
-            RCLCPP_INFO(this->get_logger(), "Track %d velocity: (%.3f, %.3f, %.3f), speed: %.3f m/s", 
-                       matched_track->track_id, velocity_3d.x, velocity_3d.y, velocity_3d.z, speed_magnitude);
-            
-            if (speed_magnitude > 0.1) { // Only draw arrow if pedestrian is moving (> 10cm/s)
-                // Create future position based on velocity
-                geometry_msgs::msg::Point future_pos;
-                future_pos.x = matched_track->pose.position.x + velocity_3d.x * 1.0; // 1 second prediction
-                future_pos.y = matched_track->pose.position.y + velocity_3d.y * 1.0;
-                future_pos.z = matched_track->pose.position.z + velocity_3d.z * 1.0;
-                
-                // Project both current and future positions to image coordinates
-                cv::Point2f current_pixel = project_to_image(matched_track->pose.position);
-                cv::Point2f future_pixel = project_to_image(future_pos);
-                
-                // Use projected positions if valid
-                if (current_pixel.x >= 0 && current_pixel.y >= 0 && 
-                    future_pixel.x >= 0 && future_pixel.y >= 0) {
-                    direction.x = future_pixel.x - current_pixel.x;
-                    direction.y = future_pixel.y - current_pixel.y;
-                    
-                    // Normalize direction
-                    float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
-                    if (dir_magnitude > 0) {
-                        direction.x /= dir_magnitude;
-                        direction.y /= dir_magnitude;
-                    }
-                    
-                    // Scale arrow length based on actual speed (higher speed = longer arrow)
-                    arrow_length = std::min(150.0f, std::max(30.0f, speed_magnitude * 50.0f));
-                    
-                    RCLCPP_INFO(this->get_logger(), "Track %d: current_pixel(%.1f,%.1f) -> future_pixel(%.1f,%.1f), direction(%.3f,%.3f)", 
-                               matched_track->track_id, current_pixel.x, current_pixel.y, future_pixel.x, future_pixel.y, direction.x, direction.y);
-                } else {
-                    // Fallback: use 2D velocity components directly
-                    direction.x = velocity_3d.x;
-                    direction.y = -velocity_3d.y; // Flip Y for image coordinates
-                    
-                    // Normalize direction
-                    float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
-                    if (dir_magnitude > 0) {
-                        direction.x /= dir_magnitude;
-                        direction.y /= dir_magnitude;
-                    }
-                    
-                    arrow_length = std::min(150.0f, std::max(30.0f, speed_magnitude * 50.0f));
-                    
-                    RCLCPP_INFO(this->get_logger(), "Track %d: Using 2D velocity fallback, direction(%.3f,%.3f)", 
-                               matched_track->track_id, direction.x, direction.y);
-                }
-            } else {
-                // Pedestrian is stationary - no arrow
-                RCLCPP_INFO(this->get_logger(), "Track %d: Stationary (speed %.3f m/s) - skipping arrow", 
-                           matched_track->track_id, speed_magnitude);
-                continue;
-            }
-        } else {
-            // No track found or insufficient trajectory data - skip arrow
+        // Only proceed if we have a matched track with sufficient trajectory data
+        if (matched_track == nullptr || matched_track->trajectory.size() < 2) {
             RCLCPP_INFO(this->get_logger(), "No matching track found for detection at (%.1f, %.1f) or insufficient trajectory data", 
                        bbox_center.x, bbox_center.y);
             continue;
         }
         
-        // Calculate arrow end point
-        cv::Point2f arrow_end = bbox_center + (direction * arrow_length);
+        // Get actual tracked velocity
+        geometry_msgs::msg::Vector3 velocity_3d = matched_track->velocity;
+        float speed_magnitude = sqrt(velocity_3d.x * velocity_3d.x + velocity_3d.y * velocity_3d.y);
+        
+        RCLCPP_INFO(this->get_logger(), "Track %d velocity: (%.3f, %.3f, %.3f), speed: %.3f m/s", 
+                   matched_track->track_id, velocity_3d.x, velocity_3d.y, velocity_3d.z, speed_magnitude);
+        
+        // Only draw arrow if pedestrian is moving significantly (> 0.1 m/s)
+        if (speed_magnitude < 0.1) {
+            RCLCPP_INFO(this->get_logger(), "Track %d: Stationary (speed %.3f m/s) - skipping arrow", 
+                       matched_track->track_id, speed_magnitude);
+            continue;
+        }
+        
+        // Create predicted trajectory - use multiple time steps to show path
+        std::vector<geometry_msgs::msg::Point> predicted_positions;
+        std::vector<float> prediction_times = {0.5f, 1.0f, 1.5f}; // 0.5s, 1s, 1.5s ahead
+        
+        for (float t : prediction_times) {
+            geometry_msgs::msg::Point future_pos;
+            future_pos.x = matched_track->pose.position.x + velocity_3d.x * t;
+            future_pos.y = matched_track->pose.position.y + velocity_3d.y * t;
+            future_pos.z = matched_track->pose.position.z + velocity_3d.z * t;
+            predicted_positions.push_back(future_pos);
+        }
+        
+        // Project current position and predicted positions to image coordinates
+        cv::Point2f current_pixel = project_to_image(matched_track->pose.position);
+        std::vector<cv::Point2f> predicted_pixels;
+        
+        for (const auto& pred_pos : predicted_positions) {
+            cv::Point2f pred_pixel = project_to_image(pred_pos);
+            if (pred_pixel.x >= 0 && pred_pixel.y >= 0 && 
+                pred_pixel.x < image.cols && pred_pixel.y < image.rows) {
+                predicted_pixels.push_back(pred_pixel);
+            }
+        }
+        
+        // If we have valid projections, use them; otherwise fall back to 2D velocity
+        cv::Point2f arrow_end = bbox_center;
+        
+        if (!predicted_pixels.empty() && current_pixel.x >= 0 && current_pixel.y >= 0) {
+            // Use the farthest valid predicted position for the arrow end
+            cv::Point2f target_pixel = predicted_pixels.back();
+            
+            // Calculate direction from current bbox center to predicted position
+            cv::Point2f direction = target_pixel - bbox_center;
+            float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
+            
+            if (dir_magnitude > 5.0f) { // Only if movement is significant in pixels
+                // Scale arrow length based on speed
+                float arrow_length = std::min(150.0f, std::max(40.0f, speed_magnitude * 60.0f));
+                
+                // Normalize and scale direction
+                direction.x = (direction.x / dir_magnitude) * arrow_length;
+                direction.y = (direction.y / dir_magnitude) * arrow_length;
+                
+                arrow_end = bbox_center + direction;
+                
+                // Draw trajectory path as small circles
+                for (size_t i = 0; i < predicted_pixels.size(); ++i) {
+                    cv::Point2f pred_pixel = predicted_pixels[i];
+                    int radius = 3 + i * 2; // Increasing size for further predictions
+                    cv::circle(image, pred_pixel, radius, cv::Scalar(0, 255, 255), -1); // Yellow circles
+                }
+                
+                RCLCPP_INFO(this->get_logger(), "Track %d: Drew trajectory path with %zu prediction points", 
+                           matched_track->track_id, predicted_pixels.size());
+            } else {
+                // Movement too small in image space
+                continue;
+            }
+        } else {
+            // Fallback: use 2D velocity components directly in image space
+            cv::Point2f direction;
+            direction.x = velocity_3d.x * 50.0f;  // Scale for visibility
+            direction.y = -velocity_3d.y * 50.0f; // Flip Y for image coordinates (down is positive)
+            
+            float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
+            if (dir_magnitude < 10.0f) {
+                continue; // Too small to visualize
+            }
+            
+            // Scale arrow length based on speed
+            float arrow_length = std::min(150.0f, std::max(40.0f, speed_magnitude * 60.0f));
+            direction.x = (direction.x / dir_magnitude) * arrow_length;
+            direction.y = (direction.y / dir_magnitude) * arrow_length;
+            
+            arrow_end = bbox_center + direction;
+            
+            RCLCPP_INFO(this->get_logger(), "Track %d: Using 2D velocity fallback, direction(%.3f,%.3f)", 
+                       matched_track->track_id, direction.x, direction.y);
+        }
         
         // Clamp arrow end to image bounds
         arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
         arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
         
-        // Draw arrow (blue color)
-        cv::arrowedLine(image, bbox_center, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+        // Draw main trajectory arrow (blue color)
+        cv::arrowedLine(image, bbox_center, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.4);
         
-        // Draw speed text with actual velocity
-        std::string speed_text = std::to_string(speed_magnitude).substr(0, 4) + " m/s";
-        if (matched_track != nullptr) {
-            speed_text = "T" + std::to_string(matched_track->track_id) + ": " + speed_text;
-        }
+        // Draw speed and track ID text
+        std::string speed_text = "T" + std::to_string(matched_track->track_id) + ": " + 
+                                std::to_string(speed_magnitude).substr(0, 4) + " m/s";
         
         cv::Point text_pos(static_cast<int>(bbox_center.x + 10), static_cast<int>(bbox_center.y - 10));
         
         // Ensure text position is within image bounds
-        text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 100));
+        text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 120));
         text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
         
         cv::putText(image, speed_text, text_pos,
                    cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
         
-        RCLCPP_INFO(this->get_logger(), "Drew velocity-based arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f, speed: %.3f m/s", 
-                   bbox_center.x, bbox_center.y, arrow_end.x, arrow_end.y, arrow_length, speed_magnitude);
+        RCLCPP_INFO(this->get_logger(), "Drew predicted trajectory arrow for Track %d from (%.1f, %.1f) to (%.1f, %.1f), speed: %.3f m/s", 
+                   matched_track->track_id, bbox_center.x, bbox_center.y, arrow_end.x, arrow_end.y, speed_magnitude);
     }
 }
 
