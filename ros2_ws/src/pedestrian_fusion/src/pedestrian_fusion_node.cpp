@@ -6,63 +6,66 @@ using namespace std::chrono_literals;
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
     RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
-    
+
     // Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
     engine_ = nullptr;
     context_ = nullptr;
-    
+
     gpu_input_buffer_ = nullptr;
     gpu_output_buffer_ = nullptr;
     cpu_input_buffer_ = nullptr;
     cpu_output_buffer_ = nullptr;
-    
+
     input_size_ = 0;
     output_size_ = 0;
-    input_width_ = 640;  // YOLOv8 standard input size
+    input_width_ = 640; // YOLOv8 standard input size
     input_height_ = 640;
-    
+
     confidence_threshold_ = 0.5f;
     nms_threshold_ = 0.4f;
-    
+
     // LiDAR processing parameters
     leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
-    leg_diameter_max_ = 0.25;     // 25cm maximum leg diameter  
+    leg_diameter_max_ = 0.25;     // 25cm maximum leg diameter
     leg_separation_max_ = 0.8;    // 80cm max distance between legs
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
-    
+
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.20;           // 20cm maximum distance between points in a cluster
-    dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
+    dbscan_eps_ = 0.20;     // 25cm maximum distance between points in a cluster
+    dbscan_min_points_ = 3; // Minimum 5 points required to form a cluster
 
     // Trajectory tracking
     next_track_id_ = 1;
-    track_timeout_ = 2.0;         // 2.0 seconds before track is lost
+    track_timeout_ = 2.5; // 2.5 seconds before track is lost
 
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
-    
+
     // Load TensorRT engine using our working method
     std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
-    if (load_engine(engine_path)) {
+    if (load_engine(engine_path))
+    {
         RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
-    } else {
+    }
+    else
+    {
         RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
     }
-    
+
     // camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
     fy_ = 615.0;
-    cx_ = 320.0;  // Half of 640 (image width)
-    cy_ = 240.0;  // Half of 480 (image height)
+    cx_ = 320.0; // Half of 640 (image width)
+    cy_ = 240.0; // Half of 480 (image height)
 
-    tf_buffer_=std::make_unique<tf2_ros::Buffer>(this->get_clock());
-    tf_listener_=std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+    tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
     // subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
         "/image_raw", 10,
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
-    
+
     // subscribe to LiDAR scans for leg detection
     lidar_scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
@@ -70,10 +73,10 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
-    
+
     // annotated image publisher for visualization
     annotated_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("/annotated_image", rclcpp::QoS(10));
-    
+
     // pedestrian tracking publishers
     pedestrian_tracks_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_tracks", rclcpp::QoS(10));
     predicted_trajectories_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/predicted_trajectories", rclcpp::QoS(10));
@@ -93,46 +96,53 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 PedestrianFusionNode::~PedestrianFusionNode()
 {
     RCLCPP_INFO(this->get_logger(), "Node shutting down - cleaning up TensorRT resources");
-    
+
     // Clean up memory buffers (if allocated)
-    if (cpu_input_buffer_) {
+    if (cpu_input_buffer_)
+    {
         delete[] cpu_input_buffer_;
         cpu_input_buffer_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up CPU input buffer");
     }
-    
-    if (cpu_output_buffer_) {
+
+    if (cpu_output_buffer_)
+    {
         delete[] cpu_output_buffer_;
         cpu_output_buffer_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up CPU output buffer");
     }
-    
-    if (gpu_input_buffer_) {
+
+    if (gpu_input_buffer_)
+    {
         cudaFree(gpu_input_buffer_);
         gpu_input_buffer_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up GPU input buffer");
     }
-    
-    if (gpu_output_buffer_) {
+
+    if (gpu_output_buffer_)
+    {
         cudaFree(gpu_output_buffer_);
         gpu_output_buffer_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up GPU output buffer");
     }
-    
+
     // Clean up TensorRT objects
-    if (context_) {
+    if (context_)
+    {
         delete context_;
         context_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT context");
     }
-    
-    if (engine_) {
+
+    if (engine_)
+    {
         delete engine_;
         engine_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT engine");
     }
-    
-    if (runtime_) {
+
+    if (runtime_)
+    {
         delete runtime_;
         runtime_ = nullptr;
         RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT runtime");
@@ -140,7 +150,7 @@ PedestrianFusionNode::~PedestrianFusionNode()
 }
 
 void PedestrianFusionNode::camera_detections_callback(
-    const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
+    const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
     // Temporarily disable fusion functionality
@@ -158,7 +168,7 @@ void PedestrianFusionNode::camera_detections_callback(
 }
 
 void PedestrianFusionNode::lidar_detections_callback(
-    const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg)
+    const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
     // Completely disable lidar functionality for debugging
@@ -197,63 +207,73 @@ void PedestrianFusionNode::fuse_results()
     */
 }
 
-void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
+void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
     RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
-    
-    try {
+
+    try
+    {
         // Convert ROS image to OpenCV Mat
         cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8);
         cv::Mat image = cv_ptr->image;
-        
+
         // Run inference
         std::vector<vision_msgs::msg::Detection2D> detections;
-        if (do_inference(image, detections)) {
+        if (do_inference(image, detections))
+        {
             // Store current camera detections for fusion
             current_camera_detections_ = detections;
-            
+
             // Publish detections
             vision_msgs::msg::Detection2DArray detection_array;
             detection_array.header = msg->header;
             detection_array.detections = detections;
             detections_pub_->publish(detection_array);
-            
-            // Trigger sensor fusion if we have both camera and LiDAR data
-            associate_detections();
-            update_pedestrian_tracks();
-            predict_trajectories();
-            
-            // Create annotated image for visualization (after tracking is updated)
+
+            // Create annotated image for visualization
             cv::Mat annotated_image = image.clone();
             draw_detections(annotated_image, detections);
-            
+
             // Convert back to ROS message and publish
             cv_bridge::CvImage annotated_cv_image;
             annotated_cv_image.header = msg->header;
             annotated_cv_image.encoding = sensor_msgs::image_encodings::BGR8;
             annotated_cv_image.image = annotated_image;
             annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
-            
+
+            // Trigger sensor fusion if we have both camera and LiDAR data
+            associate_detections();
+            update_pedestrian_tracks();
+            predict_trajectories();
+
             RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
-        } else {
+        }
+        else
+        {
             RCLCPP_WARN(this->get_logger(), "Inference failed");
         }
-    } catch (cv_bridge::Exception& e) {
+    }
+    catch (cv_bridge::Exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "Exception in image callback: %s", e.what());
     }
 }
 
-bool PedestrianFusionNode::load_engine(const std::string& engine_path)
+bool PedestrianFusionNode::load_engine(const std::string &engine_path)
 {
-    try {
+    try
+    {
         TrtLogger trt_logger;
 
         // Create TensorRT runtime
         RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
         runtime_ = nvinfer1::createInferRuntime(trt_logger);
-        if (!runtime_) {
+        if (!runtime_)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
             return false;
         }
@@ -262,319 +282,360 @@ bool PedestrianFusionNode::load_engine(const std::string& engine_path)
         // Read engine file
         RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
         std::ifstream file(engine_path, std::ios::binary);
-        if (!file.good()) {
+        if (!file.good())
+        {
             RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
             return false;
         }
-        
+
         file.seekg(0, std::ios::end);
         size_t size = file.tellg();
         file.seekg(0, std::ios::beg);
-        
+
         std::vector<char> engine_data(size);
         file.read(engine_data.data(), size);
         file.close();
         RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
-        
+
         // Deserialize engine
         RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
         engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
-        if (!engine_) {
+        if (!engine_)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
-        
+
         // Create execution context
         RCLCPP_INFO(this->get_logger(), "Creating execution context...");
         context_ = engine_->createExecutionContext();
-        if (!context_) {
+        if (!context_)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
-        
+
         // Get tensor information (but don't allocate memory yet)
         int num_io_tensors = engine_->getNbIOTensors();
         RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
-        
-        if (num_io_tensors < 2) {
+
+        if (num_io_tensors < 2)
+        {
             RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
             return false;
         }
-        
+
         input_tensor_name_ = engine_->getIOTensorName(0);
         output_tensor_name_ = engine_->getIOTensorName(1);
         RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
         RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
-        
+
         // Get tensor dimensions and log them in detail
         nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
         nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
-        
+
         RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
-        for (int i = 0; i < input_dims.nbDims; ++i) {
+        for (int i = 0; i < input_dims.nbDims; ++i)
+        {
             RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
         }
-        
+
         RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
-        for (int i = 0; i < output_dims.nbDims; ++i) {
+        for (int i = 0; i < output_dims.nbDims; ++i)
+        {
             RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
         }
-        
+
         // Verify expected input format [1, 3, 640, 640]
-        if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3) {
+        if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3)
+        {
             input_width_ = input_dims.d[3];
             input_height_ = input_dims.d[2];
             RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
-        } else {
+        }
+        else
+        {
             RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
         }
-        
+
         // Calculate tensor sizes
         input_size_ = 1;
-        for (int i = 0; i < input_dims.nbDims; ++i) {
+        for (int i = 0; i < input_dims.nbDims; ++i)
+        {
             input_size_ *= input_dims.d[i];
         }
-        
+
         output_size_ = 1;
-        for (int i = 0; i < output_dims.nbDims; ++i) {
+        for (int i = 0; i < output_dims.nbDims; ++i)
+        {
             output_size_ *= output_dims.d[i];
         }
-        
+
         RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
-        
+
         // Step 7: Allocate GPU and CPU memory
         RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
         cudaError_t cuda_status;
-        
+
         cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
-        
+
         cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
             cudaFree(gpu_input_buffer_);
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
-        
+
         // Allocate CPU memory
         RCLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
-        try {
+        try
+        {
             cpu_input_buffer_ = new float[input_size_];
             cpu_output_buffer_ = new float[output_size_];
             RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
-        } catch (const std::bad_alloc& e) {
+        }
+        catch (const std::bad_alloc &e)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
             cudaFree(gpu_input_buffer_);
             cudaFree(gpu_output_buffer_);
             return false;
         }
-        
+
         RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
-        
+
         return true;
-        
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
         return false;
-    } catch (...) {
+    }
+    catch (...)
+    {
         RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
         return false;
     }
 }
 
-bool PedestrianFusionNode::do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections)
+bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections)
 {
-    if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_) {
+    if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_)
+    {
         RCLCPP_WARN(this->get_logger(), "TensorRT not properly initialized - skipping inference");
         detections.clear();
         return true;
     }
-    
+
     RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
-    
-    try {
+
+    try
+    {
         // Step 8a: Preprocess image
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
         preprocess_image(image, cpu_input_buffer_);
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
-        
+
         // Step 8b: Copy input data to GPU
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
         cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
-        
+
         // Step 8c: Set tensor addresses for TensorRT 10
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
-        if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_)) {
+        if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_))
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
-        
+
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
-        if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_)) {
+        if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_))
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
-        
+
         // Step 8d: Check for dynamic shapes and set them if needed
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
         nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
         bool has_dynamic_shapes = false;
-        for (int i = 0; i < input_dims.nbDims; ++i) {
-            if (input_dims.d[i] == -1) {
+        for (int i = 0; i < input_dims.nbDims; ++i)
+        {
+            if (input_dims.d[i] == -1)
+            {
                 has_dynamic_shapes = true;
                 RCLCPP_WARN(this->get_logger(), "Dynamic shape detected at dimension %d", i);
             }
         }
-        
-        if (has_dynamic_shapes) {
+
+        if (has_dynamic_shapes)
+        {
             RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
             // Set static shape [1, 3, 640, 640] for dynamic batch size
             nvinfer1::Dims static_dims;
             static_dims.nbDims = 4;
-            static_dims.d[0] = 1;  // batch size
-            static_dims.d[1] = 3;  // channels
+            static_dims.d[0] = 1;   // batch size
+            static_dims.d[1] = 3;   // channels
             static_dims.d[2] = 640; // height
             static_dims.d[3] = 640; // width
-            
-            if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims)) {
+
+            if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims))
+            {
                 RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
                 return false;
             }
             RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
-        } else {
+        }
+        else
+        {
             RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
         }
-        
+
         // Step 8e: Create CUDA stream and run inference
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
         cudaStream_t stream;
         cuda_status = cudaStreamCreate(&stream);
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
-        
+
         // Validate context state before inference
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
-        if (!context_->allInputDimensionsSpecified()) {
+        if (!context_->allInputDimensionsSpecified())
+        {
             RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
             cudaStreamDestroy(stream);
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
-        
+
         // Try legacy executeV2 method for better compatibility with TensorRT 10.3
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
-        
+
         // Prepare bindings array for executeV2
-        void* bindings[2];
-        bindings[0] = gpu_input_buffer_;   // input tensor
-        bindings[1] = gpu_output_buffer_;  // output tensor
-        
+        void *bindings[2];
+        bindings[0] = gpu_input_buffer_;  // input tensor
+        bindings[1] = gpu_output_buffer_; // output tensor
+
         bool status = context_->executeV2(bindings);
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
-        
-        if (!status) {
+
+        if (!status)
+        {
             RCLCPP_ERROR(this->get_logger(), "Legacy executeV2 inference execution failed");
             cudaStreamDestroy(stream);
             return false;
         }
-        
+
         // Step 8f: Synchronize to ensure completion
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
         cuda_status = cudaStreamSynchronize(stream);
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to synchronize CUDA stream: %s", cudaGetErrorString(cuda_status));
             cudaStreamDestroy(stream);
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
-        
+
         // Clean up stream
         cudaStreamDestroy(stream);
-        
+
         // Step 8g: Copy output data to CPU
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
         cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
-        if (cuda_status != cudaSuccess) {
+        if (cuda_status != cudaSuccess)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
-        
+
         // Step 8h: Post-process detections
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
         RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
-        
+
         RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
-        
+
         return true;
-        
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
         return false;
-    } catch (...) {
+    }
+    catch (...)
+    {
         RCLCPP_ERROR(this->get_logger(), "Unknown exception during inference");
         return false;
     }
 }
 
 // Image preprocessing for YOLOv8
-void PedestrianFusionNode::preprocess_image(const cv::Mat& image, float* input_data)
+void PedestrianFusionNode::preprocess_image(const cv::Mat &image, float *input_data)
 {
     // Resize image to input size (640x640 for YOLOv8)
     cv::Mat resized_image;
     cv::resize(image, resized_image, cv::Size(input_width_, input_height_));
-    
+
     // Convert BGR to RGB and normalize
     cv::Mat rgb_image;
     cv::cvtColor(resized_image, rgb_image, cv::COLOR_BGR2RGB);
     rgb_image.convertTo(rgb_image, CV_32F, 1.0 / 255.0);
-    
+
     // HWC to CHW format (Height-Width-Channels to Channels-Height-Width)
     std::vector<cv::Mat> channels(3);
     cv::split(rgb_image, channels);
-    
+
     int channel_size = input_width_ * input_height_;
-    for (int c = 0; c < 3; ++c) {
+    for (int c = 0; c < 3; ++c)
+    {
         std::memcpy(input_data + c * channel_size, channels[c].data, channel_size * sizeof(float));
     }
 }
 
 // YOLOv8 postprocessing with person filtering
-void PedestrianFusionNode::postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height)
+void PedestrianFusionNode::postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height)
 {
     detections.clear();
-    
+
     // YOLOv8 output format: [1, 84, 8400] where 84 = 4 (bbox) + 80 (classes)
     int num_classes = 80;
-    int num_detections = 8400;  // Standard YOLOv8 detection count
-    
-    if (output_size_ != num_detections * (4 + num_classes)) {
-        RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d", 
+    int num_detections = 8400; // Standard YOLOv8 detection count
+
+    if (output_size_ != num_detections * (4 + num_classes))
+    {
+        RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d",
                     output_size_, num_detections * (4 + num_classes));
         num_detections = output_size_ / (4 + num_classes);
     }
 
     RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
 
-    struct BBox {
+    struct BBox
+    {
         float x, y, width, height;
         float score;
         int class_id;
@@ -584,29 +645,34 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
     int person_count = 0;
     int total_above_threshold = 0;
 
-    for (int i = 0; i < num_detections; ++i) {
+    for (int i = 0; i < num_detections; ++i)
+    {
         // YOLOv8 output is in format [1, 84, 8400]
         // Extract bounding box (cx, cy, w, h) - first 4 rows
-        float cx = output_data[0 * num_detections + i];  // x center
-        float cy = output_data[1 * num_detections + i];  // y center  
-        float w = output_data[2 * num_detections + i];   // width
-        float h = output_data[3 * num_detections + i];   // height
-        
+        float cx = output_data[0 * num_detections + i]; // x center
+        float cy = output_data[1 * num_detections + i]; // y center
+        float w = output_data[2 * num_detections + i];  // width
+        float h = output_data[3 * num_detections + i];  // height
+
         // Get best class from rows 4-83 (80 classes)
         float max_score = -1.0f;
         int class_id = -1;
-        for (int c = 0; c < 80; ++c) {
+        for (int c = 0; c < 80; ++c)
+        {
             float score = output_data[(4 + c) * num_detections + i];
-            if (score > max_score) {
+            if (score > max_score)
+            {
                 max_score = score;
                 class_id = c;
             }
         }
 
         // Only process person detections (class_id == 0 in COCO)
-        if (max_score >= confidence_threshold_) {
+        if (max_score >= confidence_threshold_)
+        {
             total_above_threshold++;
-            if (class_id == 0) {
+            if (class_id == 0)
+            {
                 person_count++;
                 BBox box;
                 // Convert from normalized coordinates to pixel coordinates
@@ -620,40 +686,47 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
             }
         }
     }
-    
+
     // Apply Non-Maximum Suppression
     std::sort(bboxes.begin(), bboxes.end(),
-              [](const BBox& a, const BBox& b) { return a.score > b.score; });
-    
-    // Intersection over Union (IoU) thresholding          
-    auto iou = [](const BBox& a, const BBox& b) {
+              [](const BBox &a, const BBox &b)
+              { return a.score > b.score; });
+
+    // Intersection over Union (IoU) thresholding
+    auto iou = [](const BBox &a, const BBox &b)
+    {
         float x1 = std::max(a.x, b.x);
         float y1 = std::max(a.y, b.y);
         float x2 = std::min(a.x + a.width, b.x + b.width);
         float y2 = std::min(a.y + a.height, b.y + b.height);
-        
+
         float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
         float union_area = a.width * a.height + b.width * b.height - intersection;
-        
+
         return intersection / union_area;
     };
 
     std::vector<BBox> final_boxes;
-    for (auto& box : bboxes) {
+    for (auto &box : bboxes)
+    {
         bool keep = true;
-        for (const auto& final_box : final_boxes) {
-            if (iou(box, final_box) > nms_threshold_) {
+        for (const auto &final_box : final_boxes)
+        {
+            if (iou(box, final_box) > nms_threshold_)
+            {
                 keep = false;
                 break;
             }
         }
-        if (keep) final_boxes.push_back(box);
+        if (keep)
+            final_boxes.push_back(box);
     }
 
     // Convert to ROS detections
-    for (const auto& box : final_boxes) {
+    for (const auto &box : final_boxes)
+    {
         vision_msgs::msg::Detection2D detection;
-        
+
         // Set bounding box
         detection.bbox.center.position.x = box.x + box.width / 2.0;
         detection.bbox.center.position.y = box.y + box.height / 2.0;
@@ -667,255 +740,282 @@ void PedestrianFusionNode::postprocess_detections(float* output_data, std::vecto
         hypothesis.hypothesis.score = box.score;
 
         detection.results.push_back(hypothesis);
-        
+
         detections.push_back(detection);
     }
-    
-    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections", 
+
+    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections",
                 total_above_threshold, person_count, detections.size());
 }
 
 // LiDAR scan processing for leg detection using DBSCAN
-void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg)
+void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
     RCLCPP_DEBUG(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
-    
-    try {
+
+    try
+    {
         auto start_time = std::chrono::high_resolution_clock::now();
-        
+
         // Detect legs from the laser scan using DBSCAN
         std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
         current_lidar_detections_ = leg_detections;
-        
+
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-        
-        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms", 
-                   leg_detections.size(), duration.count());
-        
+
+        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+                    leg_detections.size(), duration.count());
+
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
         update_pedestrian_tracks();
         predict_trajectories();
-        
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "Exception in LiDAR callback: %s", e.what());
     }
 }
 
 // Detect leg-like patterns from laser scan data
-std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan)
+std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan)
 {
     std::vector<geometry_msgs::msg::Point> leg_positions;
     std::vector<geometry_msgs::msg::Point> valid_points;
-    
+
     // Convert laser scan to Cartesian points
-    for (size_t i = 0; i < scan->ranges.size(); ++i) {
+    for (size_t i = 0; i < scan->ranges.size(); ++i)
+    {
         float range = scan->ranges[i];
-        
+
         // Filter out invalid readings
-        if (range >= scan->range_min && range <= scan->range_max && std::isfinite(range)) {
+        if (range >= scan->range_min && range <= scan->range_max && std::isfinite(range))
+        {
             float angle = scan->angle_min + i * scan->angle_increment;
-            
+
             geometry_msgs::msg::Point point;
             point.x = range * cos(angle);
             point.y = range * sin(angle);
             point.z = 0.0; // 2D LiDAR
-            
+
             // Only consider points within reasonable pedestrian detection range
-            if (range <= 10.0 && range >= 0.1) { // 10m max range, 10cm min range
+            if (range <= 10.0 && range >= 0.1)
+            { // 10m max range, 10cm min range
                 valid_points.push_back(point);
             }
         }
     }
-    
-    if (valid_points.empty()) {
+
+    if (valid_points.empty())
+    {
         return leg_positions;
     }
-    
+
     // Cluster nearby points using DBSCAN
     std::vector<geometry_msgs::msg::Point> clustered_points = dbscan_cluster_points(valid_points);
-    
+
     return clustered_points;
 }
 
 // DBSCAN clustering algorithm for leg detection
-std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point>& points)
+std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points)
 {
     std::vector<geometry_msgs::msg::Point> leg_centroids;
-    
-    if (points.empty()) {
+
+    if (points.empty())
+    {
         return leg_centroids;
     }
-    
+
     // Run DBSCAN clustering
     std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
-    
+
     RCLCPP_DEBUG(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
-    
+
     // Process each cluster
-    for (const auto& cluster_indices : clusters) {
-        if (cluster_indices.empty()) continue;
-        
+    for (const auto &cluster_indices : clusters)
+    {
+        if (cluster_indices.empty())
+            continue;
+
         // Build cluster points
         std::vector<geometry_msgs::msg::Point> cluster_points;
-        for (int idx : cluster_indices) {
+        for (int idx : cluster_indices)
+        {
             cluster_points.push_back(points[idx]);
         }
-        
+
         // Check if cluster could represent a leg
-        if (is_leg_cluster(cluster_points)) {
+        if (is_leg_cluster(cluster_points))
+        {
             geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
             leg_centroids.push_back(centroid);
-            RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points", 
-                        centroid.x, centroid.y, cluster_points.size());
+            RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
+                         centroid.x, centroid.y, cluster_points.size());
         }
     }
-    
+
     return leg_centroids;
 }
 
 // DBSCAN algorithm implementation
-std::vector<std::vector<int>> PedestrianFusionNode::dbscan(const std::vector<geometry_msgs::msg::Point>& points, double eps, int min_points)
+std::vector<std::vector<int>> PedestrianFusionNode::dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points)
 {
     std::vector<std::vector<int>> clusters;
     std::vector<bool> visited(points.size(), false);
     std::vector<bool> clustered(points.size(), false);
-    
-    for (size_t i = 0; i < points.size(); ++i) {
-        if (visited[i]) continue;
-        
+
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        if (visited[i])
+            continue;
+
         visited[i] = true;
-        
+
         // Find neighbors within eps distance
         std::vector<int> neighbors = region_query(points, i, eps);
-        
+
         // If not enough neighbors, mark as noise
-        if (static_cast<int>(neighbors.size()) < min_points) {
+        if (static_cast<int>(neighbors.size()) < min_points)
+        {
             continue; // Point is noise
         }
-        
+
         // Create new cluster
         std::vector<int> cluster;
         cluster.push_back(i);
         clustered[i] = true;
-        
+
         // Expand cluster
-        for (size_t j = 0; j < neighbors.size(); ++j) {
+        for (size_t j = 0; j < neighbors.size(); ++j)
+        {
             int neighbor_idx = neighbors[j];
-            
-            if (!visited[neighbor_idx]) {
+
+            if (!visited[neighbor_idx])
+            {
                 visited[neighbor_idx] = true;
-                
+
                 // Find neighbors of this neighbor
                 std::vector<int> neighbor_neighbors = region_query(points, neighbor_idx, eps);
-                
+
                 // If enough neighbors, merge with current neighbors
-                if (static_cast<int>(neighbor_neighbors.size()) >= min_points) {
+                if (static_cast<int>(neighbor_neighbors.size()) >= min_points)
+                {
                     neighbors.insert(neighbors.end(), neighbor_neighbors.begin(), neighbor_neighbors.end());
                 }
             }
-            
+
             // If not yet clustered, add to current cluster
-            if (!clustered[neighbor_idx]) {
+            if (!clustered[neighbor_idx])
+            {
                 cluster.push_back(neighbor_idx);
                 clustered[neighbor_idx] = true;
             }
         }
-        
-        if (!cluster.empty()) {
+
+        if (!cluster.empty())
+        {
             clusters.push_back(cluster);
         }
     }
-    
+
     return clusters;
 }
 
 // Find all points within eps distance of a given point
-std::vector<int> PedestrianFusionNode::region_query(const std::vector<geometry_msgs::msg::Point>& points, int point_idx, double eps)
+std::vector<int> PedestrianFusionNode::region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps)
 {
     std::vector<int> neighbors;
-    
-    for (size_t i = 0; i < points.size(); ++i) {
-        if (i == static_cast<size_t>(point_idx)) continue;
-        
+
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        if (i == static_cast<size_t>(point_idx))
+            continue;
+
         double dist = calculate_distance_2d(points[point_idx], points[i]);
-        if (dist <= eps) {
+        if (dist <= eps)
+        {
             neighbors.push_back(i);
         }
     }
-    
+
     return neighbors;
 }
 
 // Check if a cluster of points could represent a leg
-bool PedestrianFusionNode::is_leg_cluster(const std::vector<geometry_msgs::msg::Point>& cluster)
+bool PedestrianFusionNode::is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster)
 {
-    if (cluster.size() < 2) return false; // Need at least 2 points
-    
+    if (cluster.size() < 2)
+        return false; // Need at least 2 points
+
     // Calculate cluster statistics
     double max_dist = 0.0;
     double min_x = std::numeric_limits<double>::max();
     double max_x = std::numeric_limits<double>::lowest();
     double min_y = std::numeric_limits<double>::max();
     double max_y = std::numeric_limits<double>::lowest();
-    
+
     // Find bounding box and maximum internal distance
-    for (size_t i = 0; i < cluster.size(); ++i) {
+    for (size_t i = 0; i < cluster.size(); ++i)
+    {
         min_x = std::min(min_x, cluster[i].x);
         max_x = std::max(max_x, cluster[i].x);
         min_y = std::min(min_y, cluster[i].y);
         max_y = std::max(max_y, cluster[i].y);
-        
-        for (size_t j = i + 1; j < cluster.size(); ++j) {
+
+        for (size_t j = i + 1; j < cluster.size(); ++j)
+        {
             double dist = calculate_distance_2d(cluster[i], cluster[j]);
             max_dist = std::max(max_dist, dist);
         }
     }
-    
+
     // Check cluster size constraints
     double width = max_x - min_x;
     double height = max_y - min_y;
     double cluster_diameter = std::max(width, height);
-    
+
     // Leg should be roughly circular and within size limits
     bool size_valid = (cluster_diameter >= leg_diameter_min_ && cluster_diameter <= leg_diameter_max_);
-    
+
     // Check aspect ratio - legs should be roughly circular, not elongated
     double aspect_ratio = (height > 0) ? width / height : 1.0;
     bool aspect_valid = (aspect_ratio > 0.3 && aspect_ratio < 3.0); // Allow some elongation
-    
+
     // Check point density - leg should have reasonable point density
     double cluster_area = width * height;
     double point_density = (cluster_area > 0) ? cluster.size() / cluster_area : 0.0;
     bool density_valid = (point_density > 5.0); // At least 5 points per square meter
-    
+
     // Check distance from robot - legs should be within reasonable range
     geometry_msgs::msg::Point centroid = cluster_centroid(cluster);
     double distance_from_origin = sqrt(centroid.x * centroid.x + centroid.y * centroid.y);
     bool distance_valid = (distance_from_origin > 0.3 && distance_from_origin < 8.0); // 30cm to 8m
-    
+
     return size_valid && aspect_valid && density_valid && distance_valid;
 }
 
 // Calculate centroid of a cluster
-geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vector<geometry_msgs::msg::Point>& cluster)
+geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster)
 {
     geometry_msgs::msg::Point centroid;
     centroid.x = centroid.y = centroid.z = 0.0;
-    
-    for (const auto& point : cluster) {
+
+    for (const auto &point : cluster)
+    {
         centroid.x += point.x;
         centroid.y += point.y;
         centroid.z += point.z;
     }
-    
-    if (!cluster.empty()) {
+
+    if (!cluster.empty())
+    {
         centroid.x /= cluster.size();
         centroid.y /= cluster.size();
         centroid.z /= cluster.size();
     }
-    
+
     return centroid;
 }
 
@@ -924,35 +1024,41 @@ void PedestrianFusionNode::associate_detections()
 {
     auto current_time = this->now();
     std::vector<FusedDetection> new_fused_detections;
-    
+
     // Create detections from camera data
-    for (const auto& cam_detection : current_camera_detections_) {
+    for (const auto &cam_detection : current_camera_detections_)
+    {
         // Estimate 3D position from camera detection
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
-        
+
         // Try to associate with existing tracks first
-        FusedDetection* matched_track = nullptr;
+        FusedDetection *matched_track = nullptr;
         double min_track_distance = 1.5; // 1.5m threshold for track association
-        
-        for (auto& existing_track : fused_detections_) {
+
+        for (auto &existing_track : fused_detections_)
+        {
             double dist = calculate_distance_2d(cam_point, existing_track.pose.position);
-            if (dist < min_track_distance) {
+            if (dist < min_track_distance)
+            {
                 min_track_distance = dist;
                 matched_track = &existing_track;
             }
         }
-        
+
         FusedDetection fused;
-        if (matched_track != nullptr) {
+        if (matched_track != nullptr)
+        {
             // Update existing track
             fused = *matched_track;
             fused.pose.position = cam_point; // Update position
             fused.timestamp = current_time;
             fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
-            RCLCPP_DEBUG(this->get_logger(), "Updated existing track %d at distance %.2f m", 
-                        fused.track_id, min_track_distance);
-        } else {
+            RCLCPP_DEBUG(this->get_logger(), "Updated existing track %d at distance %.2f m",
+                         fused.track_id, min_track_distance);
+        }
+        else
+        {
             // Create new track
             fused.has_camera_detection = true;
             fused.has_lidar_detection = false;
@@ -961,52 +1067,59 @@ void PedestrianFusionNode::associate_detections()
             fused.track_id = next_track_id_++;
             fused.pose = geometry_msgs::msg::Pose();
             fused.pose.position = cam_point;
-            
+
             // Initialize velocity to zero for new tracks
             fused.velocity.x = 0.0;
             fused.velocity.y = 0.0;
             fused.velocity.z = 0.0;
-            
+
             RCLCPP_INFO(this->get_logger(), "Created new track %d", fused.track_id);
         }
-        
+
         // Try to associate with LiDAR detections
         double min_lidar_distance = association_threshold_;
         int best_lidar_idx = -1;
-        
-        for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
+
+        for (size_t i = 0; i < current_lidar_detections_.size(); ++i)
+        {
             geometry_msgs::msg::Point transformed_lidar_point = transform_lidar_to_base_link(current_lidar_detections_[i]);
             double dist = calculate_distance_2d(cam_point, transformed_lidar_point);
-            if (dist < min_lidar_distance) {
+            if (dist < min_lidar_distance)
+            {
                 min_lidar_distance = dist;
                 best_lidar_idx = i;
             }
         }
-        
-        if (best_lidar_idx >= 0) {
+
+        if (best_lidar_idx >= 0)
+        {
             fused.has_lidar_detection = true;
             // Use transformed LiDAR position as more accurate
             fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f);
-            RCLCPP_DEBUG(this->get_logger(), "Associated track %d with LiDAR at distance %.2f m", 
-                        fused.track_id, min_lidar_distance);
+            RCLCPP_DEBUG(this->get_logger(), "Associated track %d with LiDAR at distance %.2f m",
+                         fused.track_id, min_lidar_distance);
         }
-        
+
         new_fused_detections.push_back(fused);
     }
-    
+
     // Remove tracks that haven't been updated (lost tracks)
     auto track_timeout_duration = rclcpp::Duration::from_seconds(track_timeout_);
-    for (const auto& old_track : fused_detections_) {
+    for (const auto &old_track : fused_detections_)
+    {
         bool found_match = false;
-        for (const auto& new_track : new_fused_detections) {
-            if (new_track.track_id == old_track.track_id) {
+        for (const auto &new_track : new_fused_detections)
+        {
+            if (new_track.track_id == old_track.track_id)
+            {
                 found_match = true;
                 break;
             }
         }
-        
-        if (!found_match && (current_time - old_track.timestamp) < track_timeout_duration) {
+
+        if (!found_match && (current_time - old_track.timestamp) < track_timeout_duration)
+        {
             // Keep track but mark as lost
             FusedDetection lost_track = old_track;
             lost_track.timestamp = current_time;
@@ -1014,136 +1127,141 @@ void PedestrianFusionNode::associate_detections()
             RCLCPP_DEBUG(this->get_logger(), "Keeping lost track %d", lost_track.track_id);
         }
     }
-    
+
     fused_detections_ = new_fused_detections;
     RCLCPP_INFO(this->get_logger(), "Updated %zu tracks", fused_detections_.size());
 }
 
 // Transform camera detection to base_link coordinates using TF2
-geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance)
+geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance)
 {
     geometry_msgs::msg::Point point;
-    
-    try {
+
+    try
+    {
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
         transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
-        
+
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
         camera_point.header.frame_id = "camera_link";
         camera_point.header.stamp = this->now();
-        
+
         // Convert pixel coordinates to camera coordinates
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
-        
+
         // Convert pixel coordinates to normalized coordinates
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
-        
-        // Project to 3D using estimated distance
-        // Camera coordinate system: X=right, Y=down, Z=forward (into scene)
-        camera_point.point.x = norm_x * estimated_distance;   // Right in image = positive X in camera frame
-        camera_point.point.y = norm_y * estimated_distance;   // Down in image = positive Y in camera frame  
-        camera_point.point.z = estimated_distance;            // Forward = positive Z (into scene)
-        
+
+        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+        // Fix coordinate system: camera looks forward along +X axis
+        camera_point.point.x = estimated_distance;           // Forward = positive X (into scene)
+        camera_point.point.y = -norm_x * estimated_distance; // Right in image = negative Y in camera frame
+        camera_point.point.z = -norm_y * estimated_distance; // Down in image = negative Z in camera frame
+
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         tf2::doTransform(camera_point, base_link_point, transform_stamped);
-        
+
         point = base_link_point.point;
-        
-        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)", 
-                   pixel_x, pixel_y, norm_x, norm_y,
-                   camera_point.point.x, camera_point.point.y, camera_point.point.z,
-                   point.x, point.y, point.z);
-                    
-    } catch (tf2::TransformException &ex) {
+
+        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
+                    pixel_x, pixel_y, norm_x, norm_y,
+                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
+                    point.x, point.y, point.z);
+    }
+    catch (tf2::TransformException &ex)
+    {
         RCLCPP_WARN(this->get_logger(), "Could not transform camera to base_link: %s", ex.what());
-        
+
         // Fallback to simple projection if transform fails
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
-        
+
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
-        
-        // Use X=right, Y=down, Z=forward convention for fallback
-        point.x = norm_x * estimated_distance;   // Right
-        point.y = norm_y * estimated_distance;   // Down  
-        point.z = estimated_distance;            // Forward
+
+        // Use X=forward, Y=left/right, Z=up/down convention
+        point.x = estimated_distance;           // Forward
+        point.y = -norm_x * estimated_distance; // Left/right (negative because right in image = negative Y)
+        point.z = -norm_y * estimated_distance; // Up/down (negative because down in image = negative Z)
     }
-    
+
     return point;
 }
 
 // Transform LiDAR point to base_link coordinates using TF2
-geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(const geometry_msgs::msg::Point& lidar_point)
+geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point)
 {
     geometry_msgs::msg::Point point;
-    
-    try {
+
+    try
+    {
         // Get transform from laser frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
         transform_stamped = tf_buffer_->lookupTransform("base_link", "laser", tf2::TimePointZero);
-        
+
         // Create a point in laser frame
         geometry_msgs::msg::PointStamped laser_point;
         laser_point.header.frame_id = "laser";
         laser_point.header.stamp = this->now();
         laser_point.point = lidar_point;
-        
+
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         tf2::doTransform(laser_point, base_link_point, transform_stamped);
-        
+
         point = base_link_point.point;
-        
+
         RCLCPP_DEBUG(this->get_logger(), "Transformed LiDAR point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
-                    lidar_point.x, lidar_point.y, lidar_point.z,
-                    point.x, point.y, point.z);
-                    
-    } catch (tf2::TransformException &ex) {
+                     lidar_point.x, lidar_point.y, lidar_point.z,
+                     point.x, point.y, point.z);
+    }
+    catch (tf2::TransformException &ex)
+    {
         RCLCPP_WARN(this->get_logger(), "Could not transform LiDAR to base_link: %s", ex.what());
-        
+
         // Fallback - assume LiDAR is already in base_link frame
         point = lidar_point;
     }
-    
+
     return point;
 }
 
 // Estimate distance from camera based on bounding box size
-double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg::Detection2D& detection)
+double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection)
 {
     // Assume average person height is 1.7m and use bounding box height to estimate distance
     const double avg_person_height = 1.7; // meters
     const double min_distance = 0.5;      // minimum reasonable distance
     const double max_distance = 10.0;     // maximum reasonable distance
-    
+
     double bbox_height_pixels = detection.bbox.size_y;
-    
+
     RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
-    
-    if (bbox_height_pixels <= 0) {
+
+    if (bbox_height_pixels <= 0)
+    {
         return 2.0; // fallback distance
     }
-    
+
     // Simple pinhole camera model: distance = (focal_length * real_height) / pixel_height
     double estimated_distance = (fy_ * avg_person_height) / bbox_height_pixels;
-    
+
     // Clamp to reasonable range
     estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
-    
-    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels", 
+
+    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
                 estimated_distance, bbox_height_pixels);
-    
+
     return estimated_distance;
 }
 
 // Calculate 2D distance between two points
-double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2)
+double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2)
 {
     double dx = p1.x - p2.x;
     double dy = p1.y - p2.y;
@@ -1154,77 +1272,85 @@ double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Poi
 void PedestrianFusionNode::update_pedestrian_tracks()
 {
     auto current_time = this->now();
-    
+
     // Update trajectory history and calculate velocities for each fused detection
-    for (auto& detection : fused_detections_) {
+    for (auto &detection : fused_detections_)
+    {
         // Add current position to trajectory history
         detection.trajectory.push_back(detection.pose);
         detection.timestamp = current_time;
-        
+
         // Limit trajectory history to last 10 positions (for memory efficiency)
-        if (detection.trajectory.size() > 10) {
+        if (detection.trajectory.size() > 10)
+        {
             detection.trajectory.erase(detection.trajectory.begin());
         }
-        
+
         // Calculate velocity if we have at least 2 positions
-        if (detection.trajectory.size() >= 2) {
-            auto& current_pos = detection.trajectory.back();
-            auto& previous_pos = detection.trajectory[detection.trajectory.size() - 2];
-            
+        if (detection.trajectory.size() >= 2)
+        {
+            auto &current_pos = detection.trajectory.back();
+            auto &previous_pos = detection.trajectory[detection.trajectory.size() - 2];
+
             // Use actual time difference instead of fixed dt
             auto time_diff = current_time - detection.timestamp;
             double dt = time_diff.seconds();
-            if (dt <= 0.0) dt = 0.1; // Fallback to 100ms if time diff is invalid
-            
+            if (dt <= 0.0)
+                dt = 0.1; // Fallback to 100ms if time diff is invalid
+
             double vel_x = (current_pos.position.x - previous_pos.position.x) / dt;
             double vel_y = (current_pos.position.y - previous_pos.position.y) / dt;
             double vel_z = (current_pos.position.z - previous_pos.position.z) / dt;
-            
-            RCLCPP_INFO(this->get_logger(), "Track %d velocity calc: pos_change(%.3f,%.3f,%.3f) dt=%.3f -> vel(%.3f,%.3f,%.3f)", 
-                       detection.track_id,
-                       current_pos.position.x - previous_pos.position.x,
-                       current_pos.position.y - previous_pos.position.y,
-                       current_pos.position.z - previous_pos.position.z,
-                       dt, vel_x, vel_y, vel_z);
-            
+
+            RCLCPP_INFO(this->get_logger(), "Track %d velocity calc: pos_change(%.3f,%.3f,%.3f) dt=%.3f -> vel(%.3f,%.3f,%.3f)",
+                        detection.track_id,
+                        current_pos.position.x - previous_pos.position.x,
+                        current_pos.position.y - previous_pos.position.y,
+                        current_pos.position.z - previous_pos.position.z,
+                        dt, vel_x, vel_y, vel_z);
+
             detection.velocity.x = vel_x;
             detection.velocity.y = vel_y;
             detection.velocity.z = vel_z;
-            
+
             // Apply simple smoothing filter to reduce noise
-            static const double alpha = 0.2; // Smoothing factor
-            if (detection.trajectory.size() >= 3) {
-                auto& prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
+            static const double alpha = 0.3; // Smoothing factor
+            if (detection.trajectory.size() >= 3)
+            {
+                auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
                 double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
                 double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
-                
+
                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
                 detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
-                
-                RCLCPP_INFO(this->get_logger(), "Track %d smoothed velocity: (%.3f,%.3f,%.3f)", 
-                           detection.track_id, detection.velocity.x, detection.velocity.y, detection.velocity.z);
+
+                RCLCPP_INFO(this->get_logger(), "Track %d smoothed velocity: (%.3f,%.3f,%.3f)",
+                            detection.track_id, detection.velocity.x, detection.velocity.y, detection.velocity.z);
             }
-        } else {
+        }
+        else
+        {
             // Initialize velocity to zero for new tracks
             detection.velocity.x = 0.0;
             detection.velocity.y = 0.0;
             detection.velocity.z = 0.0;
-            RCLCPP_INFO(this->get_logger(), "Track %d: Not enough trajectory points (%zu), velocity set to zero", 
-                       detection.track_id, detection.trajectory.size());
+            RCLCPP_INFO(this->get_logger(), "Track %d: Not enough trajectory points (%zu), velocity set to zero",
+                        detection.track_id, detection.trajectory.size());
         }
     }
-    
+
     // Publish current fused detections as tracks
     geometry_msgs::msg::PoseArray tracks_msg;
     tracks_msg.header.stamp = current_time;
     tracks_msg.header.frame_id = "base_link";
-    
-    for (const auto& detection : fused_detections_) {
+
+    for (const auto &detection : fused_detections_)
+    {
         tracks_msg.poses.push_back(detection.pose);
     }
-    
+
     pedestrian_tracks_pub_->publish(tracks_msg);
     RCLCPP_INFO(this->get_logger(), "Published %zu pedestrian tracks", tracks_msg.poses.size());
 }
@@ -1236,288 +1362,338 @@ void PedestrianFusionNode::predict_trajectories()
     geometry_msgs::msg::PoseArray trajectories_msg;
     trajectories_msg.header.stamp = this->now();
     trajectories_msg.header.frame_id = "base_link";
-    
-    for (const auto& detection : fused_detections_) {
+
+    for (const auto &detection : fused_detections_)
+    {
         // Predict multiple future positions (0.5s, 1.0s, 1.5s ahead)
         std::vector<double> prediction_times = {0.5, 1.0, 1.5};
-        
-        for (double t : prediction_times) {
+
+        for (double t : prediction_times)
+        {
             geometry_msgs::msg::Pose future_pose = detection.pose;
-            
+
             // Apply constant velocity model
             future_pose.position.x += detection.velocity.x * t;
             future_pose.position.y += detection.velocity.y * t;
             future_pose.position.z += detection.velocity.z * t;
-            
+
             // Add some uncertainty bounds (not visualized, but available for planning)
             trajectories_msg.poses.push_back(future_pose);
         }
     }
-    
+
     predicted_trajectories_pub_->publish(trajectories_msg);
-    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks", 
+    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks",
                 trajectories_msg.poses.size(), fused_detections_.size());
 }
 
 // Draw bounding boxes and scores on image
-void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
+void PedestrianFusionNode::draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections)
 {
-    // Draw camera detection bounding boxes
-    for (const auto& detection : detections) {
+    for (const auto &detection : detections)
+    {
         // Extract bounding box coordinates
         int x1 = static_cast<int>(detection.bbox.center.position.x - detection.bbox.size_x / 2.0);
         int y1 = static_cast<int>(detection.bbox.center.position.y - detection.bbox.size_y / 2.0);
         int x2 = static_cast<int>(detection.bbox.center.position.x + detection.bbox.size_x / 2.0);
         int y2 = static_cast<int>(detection.bbox.center.position.y + detection.bbox.size_y / 2.0);
-        
+
         // Clamp coordinates to image bounds
         x1 = std::max(0, std::min(x1, image.cols - 1));
         y1 = std::max(0, std::min(y1, image.rows - 1));
         x2 = std::max(0, std::min(x2, image.cols - 1));
         y2 = std::max(0, std::min(y2, image.rows - 1));
-        
+
         // Draw bounding box rectangle (green color)
         cv::rectangle(image, cv::Point(x1, y1), cv::Point(x2, y2), cv::Scalar(0, 255, 0), 2);
-        
+
         // Get confidence score
         float confidence = 0.0f;
-        if (!detection.results.empty()) {
+        if (!detection.results.empty())
+        {
             confidence = detection.results[0].hypothesis.score;
         }
-        
+
         // Create label text
         std::string label = "Person: " + std::to_string(static_cast<int>(confidence * 100)) + "%";
-        
+
         // Calculate text size for background rectangle
         int baseline = 0;
-        cv::Size text_size = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.5, 2, &baseline);
-        
+        cv::Size text_size = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.6, 2, &baseline);
+
         // Draw filled rectangle as background for text
-        cv::rectangle(image, 
-                     cv::Point(x1, y1 - text_size.height - 10),
-                     cv::Point(x1 + text_size.width, y1),
-                     cv::Scalar(0, 255, 0), -1);
-        
+        cv::rectangle(image,
+                      cv::Point(x1, y1 - text_size.height - 10),
+                      cv::Point(x1 + text_size.width, y1),
+                      cv::Scalar(0, 255, 0), -1);
+
         // Draw text label (white color)
-        cv::putText(image, label, 
-                   cv::Point(x1, y1 - 5),
-                   cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 2);
+        cv::putText(image, label,
+                    cv::Point(x1, y1 - 5),
+                    cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
     }
-    
-    // Draw trajectory arrows on detected leg positions instead of bounding boxes
-    draw_leg_trajectory_arrows(image, detections);
+
+    // Draw trajectory arrows for fused detections (once, after all bounding boxes)
+    draw_trajectory_arrows(image);
 }
 
 // Project 3D world point to 2D image coordinates
-cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point& world_point)
+cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point &world_point)
 {
     // Transform from base_link to camera_link frame
-    try {
+    try
+    {
         geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
             "camera_link", "base_link", tf2::TimePointZero);
-        
+
         // Create a point in base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         base_link_point.header.frame_id = "base_link";
         base_link_point.header.stamp = this->now();
         base_link_point.point = world_point;
-        
+
         // Transform to camera_link frame using tf2
         geometry_msgs::msg::PointStamped camera_point;
         tf2::doTransform(base_link_point, camera_point, transform);
-        
-        RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)", 
-                   world_point.x, world_point.y, world_point.z,
-                   camera_point.point.x, camera_point.point.y, camera_point.point.z);
-        
+
+        RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
+                    world_point.x, world_point.y, world_point.z,
+                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
+
         // Apply camera intrinsics to project to image coordinates
-        // Camera frame: X=right, Y=down, Z=forward (into scene)
-        if (camera_point.point.z > 0.1) { // Avoid division by zero and behind camera (Z=forward)
-            float u = static_cast<float>((camera_point.point.x * fx_ / camera_point.point.z) + cx_);  // X=right maps to u
-            float v = static_cast<float>((camera_point.point.y * fy_ / camera_point.point.z) + cy_);  // Y=down maps to v
-            
-            RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)", 
-                       fx_, fy_, cx_, cy_, u, v);
-            
+        // Camera frame: X=forward, Y=left/right, Z=up/down
+        if (camera_point.point.x > 0.1)
+        {                                                                                             // Avoid division by zero and behind camera (X=forward)
+            float u = static_cast<float>((camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
+            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v (negative because image Y increases downward)
+
+            RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
+                        fx_, fy_, cx_, cy_, u, v);
+
             return cv::Point2f(u, v);
-        } else {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
         }
-    } catch (tf2::TransformException& ex) {
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+        }
+    }
+    catch (tf2::TransformException &ex)
+    {
         RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
     }
-    
+
     return cv::Point2f(-1, -1); // Invalid point
 }
 
-// Draw trajectory arrows on detected leg positions from LiDAR data
-void PedestrianFusionNode::draw_leg_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
+// Draw trajectory arrows showing predicted movement direction and speed
+void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows on %zu detected legs", current_lidar_detections_.size());
-    
-    // Draw arrows on each detected leg position
-    for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
-        const auto& leg_point = current_lidar_detections_[i];
-        
-        // Transform leg position to base_link coordinates
-        geometry_msgs::msg::Point base_link_leg = transform_lidar_to_base_link(leg_point);
-        
-        // Find the corresponding tracked pedestrian for this leg
-        FusedDetection* matched_track = nullptr;
-        double min_distance = std::numeric_limits<double>::max();
-        
-        // Find closest track in 3D space
-        for (auto& track : fused_detections_) {
-            double dist = calculate_distance_2d(base_link_leg, track.pose.position);
-            if (dist < min_distance && dist < 0.8) { // 0.8m threshold for leg-to-track association
-                min_distance = dist;
-                matched_track = &track;
-            }
-        }
-        
-        // Only proceed if we have a matched track with velocity data
-        if (matched_track == nullptr || matched_track->trajectory.size() < 2) {
-            RCLCPP_DEBUG(this->get_logger(), "No matching track found for leg %zu or insufficient trajectory data", i);
+    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+
+    for (const auto &detection : fused_detections_)
+    {
+        // Project current position to image coordinates
+        cv::Point2f current_pos = project_to_image(detection.pose.position);
+
+        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                    detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
+                    current_pos.x, current_pos.y);
+
+        // Skip if projection failed or point is outside image
+        if (current_pos.x < 0 || current_pos.y < 0 ||
+            current_pos.x >= image.cols || current_pos.y >= image.rows)
+        {
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
             continue;
         }
-        
-        // Get actual tracked velocity
-        geometry_msgs::msg::Vector3 velocity_3d = matched_track->velocity;
-        float speed_magnitude = sqrt(velocity_3d.x * velocity_3d.x + velocity_3d.y * velocity_3d.y);
-        
-        RCLCPP_INFO(this->get_logger(), "Leg %zu -> Track %d velocity: (%.3f, %.3f, %.3f), speed: %.3f m/s", 
-                   i, matched_track->track_id, velocity_3d.x, velocity_3d.y, velocity_3d.z, speed_magnitude);
-        
-        // Only draw arrow if pedestrian is moving significantly (> 0.1 m/s)
-        if (speed_magnitude < 0.1) {
-            RCLCPP_DEBUG(this->get_logger(), "Leg %zu -> Track %d: Stationary (speed %.3f m/s) - skipping arrow", 
-                        i, matched_track->track_id, speed_magnitude);
-            continue;
-        }
-        
-        // Project leg position to image coordinates
-        cv::Point2f leg_pixel = project_to_image(base_link_leg);
-        
-        // Skip if leg position is outside image bounds
-        if (leg_pixel.x < 0 || leg_pixel.y < 0 || 
-            leg_pixel.x >= image.cols || leg_pixel.y >= image.rows) {
-            RCLCPP_DEBUG(this->get_logger(), "Leg %zu projects outside image bounds at (%.1f, %.1f)", 
-                        i, leg_pixel.x, leg_pixel.y);
-            continue;
-        }
-        
-        // Calculate future position (1 second ahead)
-        geometry_msgs::msg::Point future_pos;
-        future_pos.x = base_link_leg.x + velocity_3d.x * 1.0;  // 1 second prediction
-        future_pos.y = base_link_leg.y + velocity_3d.y * 1.0;
-        future_pos.z = base_link_leg.z + velocity_3d.z * 1.0;
-        
-        // Project future position to image coordinates
-        cv::Point2f future_pixel = project_to_image(future_pos);
-        
-        cv::Point2f arrow_end;
-        
-        // Check if future position projects to valid image coordinates
-        if (future_pixel.x >= 0 && future_pixel.y >= 0 && 
-            future_pixel.x < image.cols && future_pixel.y < image.rows) {
-            
-            // Use projected future position for arrow direction
-            cv::Point2f direction = future_pixel - leg_pixel;
-            float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
-            
-            // Only draw if movement is visible in image space
-            if (dir_magnitude > 10.0f) {
-                // Scale arrow length based on speed (20-100 pixels)
-                float arrow_length = std::min(100.0f, std::max(20.0f, speed_magnitude * 50.0f));
-                direction.x = (direction.x / dir_magnitude) * arrow_length;
-                direction.y = (direction.y / dir_magnitude) * arrow_length;
-                
-                arrow_end = leg_pixel + direction;
-                
-                RCLCPP_INFO(this->get_logger(), "Leg %zu: Using projected future position, direction(%.3f,%.3f), length=%.1f", 
-                           i, direction.x, direction.y, arrow_length);
-            } else {
-                // Movement too small in image space, skip
+
+        // Calculate speed (magnitude of velocity vector)
+        double speed = sqrt(detection.velocity.x * detection.velocity.x +
+                            detection.velocity.y * detection.velocity.y +
+                            detection.velocity.z * detection.velocity.z);
+
+        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
+                    detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+
+        // Skip if speed is too low (stationary) - temporarily disabled for testing
+        if (speed < 0.01)
+        { // Very low threshold for testing
+            RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
+
+            // Create a default forward arrow for testing
+            geometry_msgs::msg::Point future_pos;
+            future_pos.x = detection.pose.position.x + 1.0; // 1 meter forward
+            future_pos.y = detection.pose.position.y;
+            future_pos.z = detection.pose.position.z;
+
+            // Project future position to image coordinates
+            cv::Point2f future_image_pos = project_to_image(future_pos);
+
+            RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                        future_pos.x, future_pos.y, future_pos.z,
+                        future_image_pos.x, future_image_pos.y);
+
+            // Skip if future projection failed
+            if (future_image_pos.x < 0 || future_image_pos.y < 0)
+            {
+                RCLCPP_WARN(this->get_logger(), "Skipping default arrow - future projection failed");
                 continue;
             }
-        } else {
-            // Future position projects outside image, use direct velocity mapping
-            // Map 3D velocity to 2D image space more carefully
-            cv::Point2f direction;
-            
-            // For typical camera setup: +X is forward, +Y is left, +Z is up
-            // In image: +u is right, +v is down
-            // So: velocity_x (forward) doesn't directly affect image position much at close range
-            //     velocity_y (left) maps to -u (negative u direction)
-            //     We can ignore velocity_z for 2D visualization
-            
-            direction.x = -velocity_3d.y * 60.0f;  // Left velocity = negative image x direction  
-            direction.y = velocity_3d.x * 30.0f;   // Forward velocity = positive image y (moving away = down in image)
-            
-            float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
-            if (dir_magnitude < 15.0f) {
-                continue; // Too small to visualize
+
+            // Draw simple default arrow
+            cv::Point2f direction = future_image_pos - current_pos;
+            double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+
+            if (length < 20)
+            {
+                // Ensure minimum visible length
+                direction.x = 50; // Default horizontal arrow
+                direction.y = 0;
             }
-            
-            // Scale arrow length based on speed
-            float arrow_length = std::min(80.0f, std::max(25.0f, speed_magnitude * 40.0f));
-            direction.x = (direction.x / dir_magnitude) * arrow_length;
-            direction.y = (direction.y / dir_magnitude) * arrow_length;
-            
-            arrow_end = leg_pixel + direction;
-            
-            RCLCPP_INFO(this->get_logger(), "Leg %zu: Using direct velocity mapping, direction(%.3f,%.3f)", 
-                       i, direction.x, direction.y);
+
+            cv::Point2f arrow_end = current_pos + direction;
+            arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+            arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+
+            // Draw arrow line (red color for default arrow)
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
+
+            // Draw text
+            std::string speed_text = "static";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+            cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
+
+            RCLCPP_INFO(this->get_logger(), "Drew default arrow for static detection");
+            continue;
         }
-        
+
+        // Calculate future position based on velocity (1 second prediction)
+        geometry_msgs::msg::Point future_pos;
+        future_pos.x = detection.pose.position.x + detection.velocity.x;
+        future_pos.y = detection.pose.position.y + detection.velocity.y;
+        future_pos.z = detection.pose.position.z + detection.velocity.z;
+
+        // Project future position to image coordinates
+        cv::Point2f future_image_pos = project_to_image(future_pos);
+
+        RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                    future_pos.x, future_pos.y, future_pos.z,
+                    future_image_pos.x, future_image_pos.y);
+
+        // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
+        // Use the velocity components to determine arrow direction in image space
+        cv::Point2f velocity_direction;
+
+        // For camera coordinates (X=forward, Y=left/right, Z=up/down):
+        // - If velocity.x > 0 (moving forward), arrow should point away from camera (down in image for typical mounting)
+        // - If velocity.y > 0 (moving left), arrow should point left in image
+        // - We need to flip Y because image Y increases downward
+
+        // Map 3D velocity to 2D image direction
+        // Since we're looking at a person from the front/side, we mainly care about X (forward/back) and Y (left/right)
+        velocity_direction.x = -detection.velocity.y * 100; // Left/right movement maps to horizontal in image (negative because right in base_link = left in image)
+        velocity_direction.y = detection.velocity.x * 100;  // Forward movement maps to vertical in image (positive because forward in base_link = down in image)
+
+        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
+                    velocity_direction.x, velocity_direction.y);
+
+        // Scale by speed for arrow length
+        double arrow_scale = 50.0; // pixels per m/s
+        velocity_direction.x *= speed * arrow_scale / 100.0;
+        velocity_direction.y *= speed * arrow_scale / 100.0;
+
+        // Calculate arrow end point
+        cv::Point2f arrow_end = current_pos + velocity_direction;
+
+        // If the direct velocity mapping fails, try using the projected future position
+        if (future_image_pos.x >= 0 && future_image_pos.y >= 0)
+        {
+            cv::Point2f proj_direction = future_image_pos - current_pos;
+            double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
+
+            RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
+                        proj_direction.x, proj_direction.y, proj_length);
+
+            // Use projected direction if it's reasonable
+            if (proj_length > 5.0 && proj_length < 200.0)
+            {
+                arrow_end = current_pos + proj_direction;
+                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+            }
+            else
+            {
+                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+            }
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "Future projection failed, using direct velocity mapping");
+        }
+
         // Clamp arrow end to image bounds
         arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
         arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
-        
-        // Draw leg position as a circle (red for detected legs)
-        cv::circle(image, leg_pixel, 8, cv::Scalar(0, 0, 255), -1);
-        
-        // Draw trajectory arrow (blue color)
-        cv::arrowedLine(image, leg_pixel, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.4);
-        
-        // Draw speed and track ID text
-        std::string speed_text = "L" + std::to_string(i) + ":T" + std::to_string(matched_track->track_id) + 
-                                " " + std::to_string(speed_magnitude).substr(0, 4) + "m/s";
-        
-        cv::Point text_pos(static_cast<int>(leg_pixel.x + 12), static_cast<int>(leg_pixel.y - 12));
-        
-        // Ensure text position is within image bounds
-        text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 150));
-        text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
-        
-        cv::putText(image, speed_text, text_pos,
-                   cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(255, 0, 0), 1);
-        
-        RCLCPP_INFO(this->get_logger(), "Drew leg arrow: Leg %zu -> Track %d from (%.1f, %.1f) to (%.1f, %.1f), speed: %.3f m/s", 
-                   i, matched_track->track_id, leg_pixel.x, leg_pixel.y, arrow_end.x, arrow_end.y, speed_magnitude);
+
+        // Calculate final arrow direction and length for display
+        cv::Point2f final_direction = arrow_end - current_pos;
+        double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
+
+        RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
+                    current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+
+        // Only draw if arrow has reasonable length
+        if (final_length > 5.0)
+        {
+            // Draw arrow line (blue color for trajectory)
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+
+            // Draw speed text near the arrow
+            std::string speed_text = std::to_string(speed).substr(0, 4) + " m/s";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+
+            // Ensure text position is within image bounds
+            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+
+            cv::putText(image, speed_text, text_pos,
+                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+
+            RCLCPP_INFO(this->get_logger(), "Successfully drew trajectory arrow!");
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
+        }
     }
 }
 
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
-    
-    try {
+
+    try
+    {
         RCLCPP_INFO(rclcpp::get_logger("main"), "Creating PedestrianFusionNode...");
         auto node = std::make_shared<PedestrianFusionNode>();
         RCLCPP_INFO(rclcpp::get_logger("main"), "Node created successfully, starting spin...");
         rclcpp::spin(node);
         RCLCPP_INFO(rclcpp::get_logger("main"), "Spin completed, shutting down...");
-    } catch (const std::exception& e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(rclcpp::get_logger("main"), "Exception in main: %s", e.what());
         rclcpp::shutdown();
         return 1;
-    } catch (...) {
+    }
+    catch (...)
+    {
         RCLCPP_ERROR(rclcpp::get_logger("main"), "Unknown exception in main");
         rclcpp::shutdown();
         return 1;
     }
-    
+
     rclcpp::shutdown();
     return 0;
 }
