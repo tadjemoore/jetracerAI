@@ -1277,9 +1277,6 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         } else {
             RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
         }
-        } else {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
-        }
     } catch (tf2::TransformException& ex) {
         RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
     }
