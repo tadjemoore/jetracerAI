@@ -1262,6 +1262,7 @@ void PedestrianFusionNode::predict_trajectories()
 // Draw bounding boxes and scores on image
 void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
 {
+    // Draw camera detection bounding boxes
     for (const auto& detection : detections) {
         // Extract bounding box coordinates
         int x1 = static_cast<int>(detection.bbox.center.position.x - detection.bbox.size_x / 2.0);
@@ -1289,7 +1290,7 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
         
         // Calculate text size for background rectangle
         int baseline = 0;
-        cv::Size text_size = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.6, 2, &baseline);
+        cv::Size text_size = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.5, 2, &baseline);
         
         // Draw filled rectangle as background for text
         cv::rectangle(image, 
@@ -1300,10 +1301,32 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
         // Draw text label (white color)
         cv::putText(image, label, 
                    cv::Point(x1, y1 - 5),
-                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
+                   cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 2);
     }
     
-    // Draw trajectory arrows for fused detections (once, after all bounding boxes)
+    // Draw fused detections with arrows
+    for (const auto& fused_detection : fused_detections_) {
+        // Project fused detection position to image coordinates
+        cv::Point2f fused_pos = project_to_image(fused_detection.pose.position);
+        
+        // Skip if projection failed or point is outside image
+        if (fused_pos.x < 0 || fused_pos.y < 0 || 
+            fused_pos.x >= image.cols || fused_pos.y >= image.rows) {
+            continue;
+        }
+        
+        // Draw circle for fused detection center (blue color)
+        cv::circle(image, cv::Point(static_cast<int>(fused_pos.x), static_cast<int>(fused_pos.y)), 
+                   8, cv::Scalar(255, 0, 0), -1);
+        
+        // Draw track ID near the circle
+        std::string track_label = "T" + std::to_string(fused_detection.track_id);
+        cv::putText(image, track_label, 
+                   cv::Point(static_cast<int>(fused_pos.x + 15), static_cast<int>(fused_pos.y - 15)),
+                   cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+    }
+    
+    // Draw trajectory arrows for fused detections (once, after all markings)
     draw_trajectory_arrows(image);
 }
 
