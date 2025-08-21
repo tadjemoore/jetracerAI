@@ -1304,30 +1304,8 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
                    cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 2);
     }
     
-    // Draw fused detections with arrows
-    for (const auto& fused_detection : fused_detections_) {
-        // Project fused detection position to image coordinates
-        cv::Point2f fused_pos = project_to_image(fused_detection.pose.position);
-        
-        // Skip if projection failed or point is outside image
-        if (fused_pos.x < 0 || fused_pos.y < 0 || 
-            fused_pos.x >= image.cols || fused_pos.y >= image.rows) {
-            continue;
-        }
-        
-        // Draw circle for fused detection center (blue color)
-        cv::circle(image, cv::Point(static_cast<int>(fused_pos.x), static_cast<int>(fused_pos.y)), 
-                   8, cv::Scalar(255, 0, 0), -1);
-        
-        // Draw track ID near the circle
-        std::string track_label = "T" + std::to_string(fused_detection.track_id);
-        cv::putText(image, track_label, 
-                   cv::Point(static_cast<int>(fused_pos.x + 15), static_cast<int>(fused_pos.y - 15)),
-                   cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
-    }
-    
-    // Draw trajectory arrows for fused detections (once, after all markings)
-    draw_trajectory_arrows(image);
+    // Draw trajectory arrows directly on the bounding boxes (no separate circles)
+    draw_trajectory_arrows(image, detections);
 }
 
 // Project 3D world point to 2D image coordinates
@@ -1373,22 +1351,47 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 }
 
 // Draw trajectory arrows showing predicted movement direction and speed
-void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
+void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
 {
     RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
     
     for (const auto& detection : fused_detections_) {
-        // Project current position to image coordinates
-        cv::Point2f current_pos = project_to_image(detection.pose.position);
+        // Find corresponding camera detection bounding box for this fused detection
+        cv::Point2f current_pos(-1, -1);
         
-        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)", 
-                   detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
-                   current_pos.x, current_pos.y);
+        // Find the closest camera detection to this fused detection
+        double min_distance = std::numeric_limits<double>::max();
+        const vision_msgs::msg::Detection2D* closest_camera_detection = nullptr;
         
-        // Skip if projection failed or point is outside image
+        for (const auto& cam_detection : detections) {
+            double estimated_distance = estimate_distance_from_bbox(cam_detection);
+            geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
+            double dist = calculate_distance_2d(cam_point, detection.pose.position);
+            
+            if (dist < min_distance && dist < association_threshold_) {
+                min_distance = dist;
+                closest_camera_detection = &cam_detection;
+            }
+        }
+        
+        // Use camera detection center if there's an association, otherwise project fused position
+        if (closest_camera_detection != nullptr) {
+            // Use the center of the bounding box
+            current_pos.x = static_cast<float>(closest_camera_detection->bbox.center.position.x);
+            current_pos.y = static_cast<float>(closest_camera_detection->bbox.center.position.y);
+            RCLCPP_INFO(this->get_logger(), "Using bounding box center for track %d: (%.1f, %.1f)", 
+                       detection.track_id, current_pos.x, current_pos.y);
+        } else {
+            // Fallback to projecting the fused detection position
+            current_pos = project_to_image(detection.pose.position);
+            RCLCPP_INFO(this->get_logger(), "Using projected position for track %d: (%.1f, %.1f)", 
+                       detection.track_id, current_pos.x, current_pos.y);
+        }
+        
+        // Skip if position is invalid or outside image
         if (current_pos.x < 0 || current_pos.y < 0 || 
             current_pos.x >= image.cols || current_pos.y >= image.rows) {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - position outside image bounds");
             continue;
         }
         
@@ -1397,12 +1400,13 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
                            detection.velocity.y * detection.velocity.y + 
                            detection.velocity.z * detection.velocity.z);
         
-        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s", 
-                   detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+        RCLCPP_INFO(this->get_logger(), "Track %d - Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s", 
+                   detection.track_id, detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
         
         // Skip if speed is too low (stationary)
         if (speed < 0.1) { // 0.1 m/s threshold
-            RCLCPP_INFO(this->get_logger(), "Skipping arrow - speed too low (%.3f m/s)", speed);
+            RCLCPP_INFO(this->get_logger(), "Skipping arrow for track %d - speed too low (%.3f m/s)", 
+                       detection.track_id, speed);
             continue;
         }
         
@@ -1415,8 +1419,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
         velocity_direction.x = -detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
         velocity_direction.y = detection.velocity.x * 100;   // Forward movement maps to vertical in image
         
-        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)", 
-                   velocity_direction.x, velocity_direction.y);
+        RCLCPP_INFO(this->get_logger(), "Track %d - Velocity direction in image: (%.1f, %.1f)", 
+                   detection.track_id, velocity_direction.x, velocity_direction.y);
         
         // Scale by speed for arrow length
         double arrow_scale = 50.0; // pixels per m/s
@@ -1434,8 +1438,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
         cv::Point2f final_direction = arrow_end - current_pos;
         double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
         
-        RCLCPP_INFO(this->get_logger(), "Drawing velocity arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f", 
-                   current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+        RCLCPP_INFO(this->get_logger(), "Track %d - Drawing velocity arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f", 
+                   detection.track_id, current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
         
         // Only draw if arrow has reasonable length
         if (final_length > 5.0) {
@@ -1453,9 +1457,16 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
             cv::putText(image, speed_text, text_pos,
                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
                        
-            RCLCPP_INFO(this->get_logger(), "Successfully drew velocity-based trajectory arrow!");
+            // Draw track ID at the arrow base
+            std::string track_label = "T" + std::to_string(detection.track_id);
+            cv::putText(image, track_label, 
+                       cv::Point(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y + 25)),
+                       cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+                       
+            RCLCPP_INFO(this->get_logger(), "Successfully drew velocity-based trajectory arrow for track %d!", detection.track_id);
         } else {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow for track %d - final length too short: %.1f", 
+                       detection.track_id, final_length);
         }
     }
 }
