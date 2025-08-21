@@ -998,7 +998,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         
         // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
         camera_point.point.x = estimated_distance;            // Forward = positive X
-        camera_point.point.y = -norm_x * estimated_distance;  // Left = positive Y (negative because right in image = negative Y)
+        camera_point.point.y = norm_x * estimated_distance;  // Left = positive Y (right in image = positive Y)
         camera_point.point.z = -norm_y * estimated_distance;  // Up = positive Z (negative because down in image = negative Z)
         
         // Transform to base_link frame
@@ -1024,7 +1024,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         
         // Use X=forward, Y=left/right, Z=up/down convention
         point.x = estimated_distance;            // Forward
-        point.y = -norm_x * estimated_distance;  // Left/right
+        point.y = norm_x * estimated_distance;  // Left/right
         point.z = -norm_y * estimated_distance;  // Up/down
     }
     
@@ -1267,8 +1267,8 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
         if (camera_point.point.x > 0.1) { // Avoid division by zero and behind camera (X=forward)
-            float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
-            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_);  // Z=up/down maps to v
+            float u = static_cast<float>((camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
+            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_);  // Z=up/down maps to v (negative because image Y increases downward)
             
             RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)", 
                        fx_, fy_, cx_, cy_, u, v);
@@ -1387,8 +1387,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
         
         // Map 3D velocity to 2D image direction
         // Since we're looking at a person from the front/side, we mainly care about X (forward/back) and Y (left/right)
-        velocity_direction.x = detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
-        velocity_direction.y = -detection.velocity.x * 100; // Forward movement maps to vertical in image (negative because Y increases down)
+        velocity_direction.x = -detection.velocity.y * 100;  // Left/right movement maps to horizontal in image (negative because right in base_link = left in image)
+        velocity_direction.y = detection.velocity.x * 100; // Forward movement maps to vertical in image (positive because forward in base_link = down in image)
         
         RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)", 
                    velocity_direction.x, velocity_direction.y);
