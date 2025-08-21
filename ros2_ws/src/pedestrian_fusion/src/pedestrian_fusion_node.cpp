@@ -1374,9 +1374,28 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
             continue;
         }
         
-        // Calculate direction from detection to image center (simulating movement towards center)
-        cv::Point2f direction = image_center - bbox_center;
-        float distance_from_center = sqrt(direction.x * direction.x + direction.y * direction.y);
+        // Calculate direction based on position relative to center, but maintain consistent movement direction
+        cv::Point2f direction;
+        float distance_from_center = sqrt((bbox_center.x - image_center.x) * (bbox_center.x - image_center.x) + 
+                                         (bbox_center.y - image_center.y) * (bbox_center.y - image_center.y));
+        
+        // Determine movement direction based on which side of center the detection is on
+        // Use consistent direction that doesn't flip when crossing center
+        if (bbox_center.x < image_center.x) {
+            // Left side of image - arrow points right (toward center and beyond)
+            direction.x = 1.0f;
+        } else {
+            // Right side of image - arrow points left (toward center and beyond)  
+            direction.x = -1.0f;
+        }
+        
+        if (bbox_center.y < image_center.y) {
+            // Top of image - arrow points down (toward center and beyond)
+            direction.y = 1.0f;
+        } else {
+            // Bottom of image - arrow points up (toward center and beyond)
+            direction.y = -1.0f;
+        }
         
         // Only draw arrow if detection is not too close to center
         if (distance_from_center < 50.0f) {
@@ -1384,9 +1403,12 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
             continue;
         }
         
-        // Normalize direction and scale for arrow length
-        direction.x /= distance_from_center;
-        direction.y /= distance_from_center;
+        // Normalize direction vector (it's already unit length, but ensure consistency)
+        float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
+        if (dir_magnitude > 0) {
+            direction.x /= dir_magnitude;
+            direction.y /= dir_magnitude;
+        }
         
         // Scale arrow length based on distance from center (further = faster movement)
         float arrow_length = std::min(100.0f, distance_from_center * 0.3f);
