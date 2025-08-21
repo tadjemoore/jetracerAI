@@ -1535,7 +1535,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             current_pos.x >= image.cols || current_pos.y >= image.rows)
         {
             RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
-            continue;
+            return;
         }
 
         // Calculate speed (magnitude of velocity vector)
@@ -1568,7 +1568,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             if (future_image_pos.x < 0 || future_image_pos.y < 0)
             {
                 RCLCPP_WARN(this->get_logger(), "Skipping default arrow - future projection failed");
-                continue;
+                return;
             }
 
             // Draw simple default arrow
@@ -1597,7 +1597,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
 
             RCLCPP_INFO(this->get_logger(), "Drew default arrow for static detection");
-            continue;
+            return;
         }
 
         // Calculate future position based on velocity (1 second prediction)
