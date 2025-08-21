@@ -32,7 +32,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
     
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.05;           // 5cm maximum distance between points in a cluster
+    dbscan_eps_ = 0.25;           // 25cm maximum distance between points in a cluster
     dbscan_min_points_ = 5;       // Minimum 5 points required to form a cluster
 
     // Trajectory tracking
@@ -1376,34 +1376,63 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
                    future_pos.x, future_pos.y, future_pos.z,
                    future_image_pos.x, future_image_pos.y);
         
-        // Skip if future projection failed
-        if (future_image_pos.x < 0 || future_image_pos.y < 0) {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - future projection failed");
-            continue;
+        // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
+        // Use the velocity components to determine arrow direction in image space
+        cv::Point2f velocity_direction;
+        
+        // For camera coordinates (X=forward, Y=left/right, Z=up/down):
+        // - If velocity.x > 0 (moving forward), arrow should point away from camera (down in image for typical mounting)
+        // - If velocity.y > 0 (moving left), arrow should point left in image  
+        // - We need to flip Y because image Y increases downward
+        
+        // Map 3D velocity to 2D image direction
+        // Since we're looking at a person from the front/side, we mainly care about X (forward/back) and Y (left/right)
+        velocity_direction.x = detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
+        velocity_direction.y = -detection.velocity.x * 100; // Forward movement maps to vertical in image (negative because Y increases down)
+        
+        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)", 
+                   velocity_direction.x, velocity_direction.y);
+        
+        // Scale by speed for arrow length
+        double arrow_scale = 50.0; // pixels per m/s
+        velocity_direction.x *= speed * arrow_scale / 100.0;
+        velocity_direction.y *= speed * arrow_scale / 100.0;
+        
+        // Calculate arrow end point
+        cv::Point2f arrow_end = current_pos + velocity_direction;
+        
+        // If the direct velocity mapping fails, try using the projected future position
+        if (future_image_pos.x >= 0 && future_image_pos.y >= 0) {
+            cv::Point2f proj_direction = future_image_pos - current_pos;
+            double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
+            
+            RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f", 
+                       proj_direction.x, proj_direction.y, proj_length);
+            
+            // Use projected direction if it's reasonable
+            if (proj_length > 5.0 && proj_length < 200.0) {
+                arrow_end = current_pos + proj_direction;
+                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+            } else {
+                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+            }
+        } else {
+            RCLCPP_INFO(this->get_logger(), "Future projection failed, using direct velocity mapping");
         }
         
-        // Calculate arrow length based on speed (scale: 1 m/s = 50 pixels)
-        double arrow_scale = 50.0;
-        cv::Point2f direction = future_image_pos - current_pos;
-        double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+        // Clamp arrow end to image bounds
+        arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+        arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
         
-        RCLCPP_INFO(this->get_logger(), "Arrow direction: (%.1f, %.1f), length: %.1f pixels", 
-                   direction.x, direction.y, length);
+        // Calculate final arrow direction and length for display
+        cv::Point2f final_direction = arrow_end - current_pos;
+        double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
         
-        // Normalize and scale arrow length based on speed
-        if (length > 0) {
-            direction.x = (direction.x / length) * speed * arrow_scale;
-            direction.y = (direction.y / length) * speed * arrow_scale;
-            
-            cv::Point2f arrow_end = current_pos + direction;
-            
-            // Clamp arrow end to image bounds
-            arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
-            arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
-            
-            RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f)", 
-                       current_pos.x, current_pos.y, arrow_end.x, arrow_end.y);
-            
+        RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f", 
+                   current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+        
+        // Only draw if arrow has reasonable length
+        if (final_length > 5.0) {
             // Draw arrow line (blue color for trajectory)
             cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
             
@@ -1420,7 +1449,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image)
                        
             RCLCPP_INFO(this->get_logger(), "Successfully drew trajectory arrow!");
         } else {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - zero length direction vector");
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
         }
     }
 }
