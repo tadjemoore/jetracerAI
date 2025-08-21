@@ -95,7 +95,7 @@ private:
     void draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections);
     
     // Trajectory visualization methods
-    void draw_leg_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections);
+    void draw_trajectory_arrows(cv::Mat& image);
     cv::Point2f project_to_image(const geometry_msgs::msg::Point& world_point);
 
     // camera intrinsics
