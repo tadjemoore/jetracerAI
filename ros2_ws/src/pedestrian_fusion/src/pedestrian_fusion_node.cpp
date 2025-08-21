@@ -996,10 +996,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
         
-        // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
-        camera_point.point.x = estimated_distance;  // Forward distance
-        camera_point.point.y = -norm_x * estimated_distance;  // Lateral offset (negative because right in image = negative Y in base_link)
-        camera_point.point.z = -norm_y * estimated_distance;  // Vertical offset (negative for up direction)
+        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+        camera_point.point.x = estimated_distance;            // Forward = positive X
+        camera_point.point.y = -norm_x * estimated_distance;  // Left = positive Y (negative because right in image = negative Y)
+        camera_point.point.z = -norm_y * estimated_distance;  // Up = positive Z (negative because down in image = negative Z)
         
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
@@ -1022,9 +1022,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
         
-        point.x = estimated_distance;
-        point.y = -norm_x * estimated_distance;
-        point.z = 0.0;  // Assume ground level
+        // Use X=forward, Y=left/right, Z=up/down convention
+        point.x = estimated_distance;            // Forward
+        point.y = -norm_x * estimated_distance;  // Left/right
+        point.z = -norm_y * estimated_distance;  // Up/down
     }
     
     return point;
@@ -1263,32 +1264,21 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
                    world_point.x, world_point.y, world_point.z,
                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
         
-        // Fix camera coordinate system - ensure positive Z (forward)
-        // If Z is negative, the point is behind the camera due to coordinate system mismatch
-        double cam_x = camera_point.point.x;
-        double cam_y = camera_point.point.y;
-        double cam_z = camera_point.point.z;
-        
-        // Check if to flip coordinates based on camera orientation
-        // Standard camera coordinates: X=right, Y=down, Z=forward (positive into scene)
-        // If our camera is mounted backwards or with different orientation, adjust:
-        if (cam_z < 0) {
-            // Try flipping the Z axis (camera might be mounted backwards)
-            cam_z = -cam_z;
-            RCLCPP_WARN(this->get_logger(), "Flipped camera Z coordinate: %.2f -> %.2f", camera_point.point.z, cam_z);
-        }
-        
         // Apply camera intrinsics to project to image coordinates
-        if (cam_z > 0.1) { // Avoid division by zero and behind camera
-            float u = static_cast<float>((fx_ * cam_x / cam_z) + cx_);
-            float v = static_cast<float>((fy_ * cam_y / cam_z) + cy_);
+        // Camera frame: X=forward, Y=left/right, Z=up/down
+        if (camera_point.point.x > 0.1) { // Avoid division by zero and behind camera (X=forward)
+            float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
+            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_);  // Z=up/down maps to v
             
             RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)", 
                        fx_, fy_, cx_, cy_, u, v);
             
             return cv::Point2f(u, v);
         } else {
-            RCLCPP_WARN(this->get_logger(), "Point still behind camera after correction: z=%.2f", cam_z);
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+        }
+        } else {
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
         }
     } catch (tf2::TransformException& ex) {
         RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());

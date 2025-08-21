@@ -46,12 +46,12 @@ def generate_launch_description():
         output="screen"
     )
 
-    # Camera transform - standard ROS camera orientation (X forward, Y left, Z up)
-    # Rotate -90 degrees around Z axis, then -90 degrees around Y axis
-    # This makes camera X-axis point forward (same as base_link X)
+    # Camera transform - align with base_link coordinate system
+    # X=forward, Y=left, Z=up (same as base_link)
+    # No rotation needed - camera frame matches base_link frame
     tf2_camera_node = Node(
         package="tf2_ros",
-        executable="static_transform_publisher",
+        executable="static_transform_publisher", 
         name="camera_broadcaster",
         arguments=["0.0","0","0.1","0.0","0","0.0","base_link","camera_link"],
         output="screen"
