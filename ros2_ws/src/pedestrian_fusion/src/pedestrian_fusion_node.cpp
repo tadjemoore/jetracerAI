@@ -1042,11 +1042,11 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
         
-        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
-        // Fix coordinate system: camera looks forward along +X axis  
-        camera_point.point.x = estimated_distance;            // Forward = positive X (into scene)
-        camera_point.point.y = -norm_x * estimated_distance;  // Right in image = negative Y in camera frame
-        camera_point.point.z = -norm_y * estimated_distance;  // Down in image = negative Z in camera frame
+        // Project to 3D using estimated distance
+        // Camera coordinate system: X=right, Y=down, Z=forward (into scene)
+        camera_point.point.x = norm_x * estimated_distance;   // Right in image = positive X in camera frame
+        camera_point.point.y = norm_y * estimated_distance;   // Down in image = positive Y in camera frame  
+        camera_point.point.z = estimated_distance;            // Forward = positive Z (into scene)
         
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
@@ -1069,10 +1069,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
         
-        // Use X=forward, Y=left/right, Z=up/down convention
-        point.x = estimated_distance;            // Forward
-        point.y = -norm_x * estimated_distance;  // Left/right (negative because right in image = negative Y)
-        point.z = -norm_y * estimated_distance;  // Up/down (negative because down in image = negative Z)
+        // Use X=right, Y=down, Z=forward convention for fallback
+        point.x = norm_x * estimated_distance;   // Right
+        point.y = norm_y * estimated_distance;   // Down  
+        point.z = estimated_distance;            // Forward
     }
     
     return point;
@@ -1304,8 +1304,8 @@ void PedestrianFusionNode::draw_detections(cv::Mat& image, const std::vector<vis
                    cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 2);
     }
     
-    // Draw simple trajectory arrows directly on the bounding boxes
-    draw_trajectory_arrows(image, detections);
+    // Draw trajectory arrows on detected leg positions instead of bounding boxes
+    draw_leg_trajectory_arrows(image, detections);
 }
 
 // Project 3D world point to 2D image coordinates
@@ -1331,17 +1331,17 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
         
         // Apply camera intrinsics to project to image coordinates
-        // Camera frame: X=forward, Y=left/right, Z=up/down
-        if (camera_point.point.x > 0.1) { // Avoid division by zero and behind camera (X=forward)
-            float u = static_cast<float>((camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
-            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_);  // Z=up/down maps to v (negative because image Y increases downward)
+        // Camera frame: X=right, Y=down, Z=forward (into scene)
+        if (camera_point.point.z > 0.1) { // Avoid division by zero and behind camera (Z=forward)
+            float u = static_cast<float>((camera_point.point.x * fx_ / camera_point.point.z) + cx_);  // X=right maps to u
+            float v = static_cast<float>((camera_point.point.y * fy_ / camera_point.point.z) + cy_);  // Y=down maps to v
             
             RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)", 
                        fx_, fy_, cx_, cy_, u, v);
             
             return cv::Point2f(u, v);
         } else {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
         }
     } catch (tf2::TransformException& ex) {
         RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
@@ -1350,45 +1350,34 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
     return cv::Point2f(-1, -1); // Invalid point
 }
 
-// Draw trajectory arrows showing predicted movement direction and speed from actual tracking
-void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
+// Draw trajectory arrows on detected leg positions from LiDAR data
+void PedestrianFusionNode::draw_leg_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing predicted trajectory arrows for %zu camera detections", detections.size());
+    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows on %zu detected legs", current_lidar_detections_.size());
     
-    for (const auto& detection : detections) {
-        // Get bounding box center
-        cv::Point2f bbox_center(
-            static_cast<float>(detection.bbox.center.position.x),
-            static_cast<float>(detection.bbox.center.position.y)
-        );
+    // Draw arrows on each detected leg position
+    for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
+        const auto& leg_point = current_lidar_detections_[i];
         
-        // Skip if bbox center is outside image
-        if (bbox_center.x < 0 || bbox_center.y < 0 || 
-            bbox_center.x >= image.cols || bbox_center.y >= image.rows) {
-            continue;
-        }
+        // Transform leg position to base_link coordinates
+        geometry_msgs::msg::Point base_link_leg = transform_lidar_to_base_link(leg_point);
         
-        // Find the corresponding tracked pedestrian for this detection
+        // Find the corresponding tracked pedestrian for this leg
         FusedDetection* matched_track = nullptr;
         double min_distance = std::numeric_limits<double>::max();
         
-        // Estimate 3D position from this camera detection to match with tracks
-        double estimated_distance = estimate_distance_from_bbox(detection);
-        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(detection, estimated_distance);
-        
         // Find closest track in 3D space
         for (auto& track : fused_detections_) {
-            double dist = calculate_distance_2d(cam_point, track.pose.position);
-            if (dist < min_distance && dist < 1.5) { // 1.5m threshold for association
+            double dist = calculate_distance_2d(base_link_leg, track.pose.position);
+            if (dist < min_distance && dist < 0.8) { // 0.8m threshold for leg-to-track association
                 min_distance = dist;
                 matched_track = &track;
             }
         }
         
-        // Only proceed if we have a matched track with sufficient trajectory data
+        // Only proceed if we have a matched track with velocity data
         if (matched_track == nullptr || matched_track->trajectory.size() < 2) {
-            RCLCPP_INFO(this->get_logger(), "No matching track found for detection at (%.1f, %.1f) or insufficient trajectory data", 
-                       bbox_center.x, bbox_center.y);
+            RCLCPP_DEBUG(this->get_logger(), "No matching track found for leg %zu or insufficient trajectory data", i);
             continue;
         }
         
@@ -1396,118 +1385,116 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
         geometry_msgs::msg::Vector3 velocity_3d = matched_track->velocity;
         float speed_magnitude = sqrt(velocity_3d.x * velocity_3d.x + velocity_3d.y * velocity_3d.y);
         
-        RCLCPP_INFO(this->get_logger(), "Track %d velocity: (%.3f, %.3f, %.3f), speed: %.3f m/s", 
-                   matched_track->track_id, velocity_3d.x, velocity_3d.y, velocity_3d.z, speed_magnitude);
+        RCLCPP_INFO(this->get_logger(), "Leg %zu -> Track %d velocity: (%.3f, %.3f, %.3f), speed: %.3f m/s", 
+                   i, matched_track->track_id, velocity_3d.x, velocity_3d.y, velocity_3d.z, speed_magnitude);
         
         // Only draw arrow if pedestrian is moving significantly (> 0.1 m/s)
         if (speed_magnitude < 0.1) {
-            RCLCPP_INFO(this->get_logger(), "Track %d: Stationary (speed %.3f m/s) - skipping arrow", 
-                       matched_track->track_id, speed_magnitude);
+            RCLCPP_DEBUG(this->get_logger(), "Leg %zu -> Track %d: Stationary (speed %.3f m/s) - skipping arrow", 
+                        i, matched_track->track_id, speed_magnitude);
             continue;
         }
         
-        // Create predicted trajectory - use multiple time steps to show path
-        std::vector<geometry_msgs::msg::Point> predicted_positions;
-        std::vector<float> prediction_times = {0.5f, 1.0f, 1.5f}; // 0.5s, 1s, 1.5s ahead
+        // Project leg position to image coordinates
+        cv::Point2f leg_pixel = project_to_image(base_link_leg);
         
-        for (float t : prediction_times) {
-            geometry_msgs::msg::Point future_pos;
-            future_pos.x = matched_track->pose.position.x + velocity_3d.x * t;
-            future_pos.y = matched_track->pose.position.y + velocity_3d.y * t;
-            future_pos.z = matched_track->pose.position.z + velocity_3d.z * t;
-            predicted_positions.push_back(future_pos);
+        // Skip if leg position is outside image bounds
+        if (leg_pixel.x < 0 || leg_pixel.y < 0 || 
+            leg_pixel.x >= image.cols || leg_pixel.y >= image.rows) {
+            RCLCPP_DEBUG(this->get_logger(), "Leg %zu projects outside image bounds at (%.1f, %.1f)", 
+                        i, leg_pixel.x, leg_pixel.y);
+            continue;
         }
         
-        // Project current position and predicted positions to image coordinates
-        cv::Point2f current_pixel = project_to_image(matched_track->pose.position);
-        std::vector<cv::Point2f> predicted_pixels;
+        // Calculate future position (1 second ahead)
+        geometry_msgs::msg::Point future_pos;
+        future_pos.x = base_link_leg.x + velocity_3d.x * 1.0;  // 1 second prediction
+        future_pos.y = base_link_leg.y + velocity_3d.y * 1.0;
+        future_pos.z = base_link_leg.z + velocity_3d.z * 1.0;
         
-        for (const auto& pred_pos : predicted_positions) {
-            cv::Point2f pred_pixel = project_to_image(pred_pos);
-            if (pred_pixel.x >= 0 && pred_pixel.y >= 0 && 
-                pred_pixel.x < image.cols && pred_pixel.y < image.rows) {
-                predicted_pixels.push_back(pred_pixel);
-            }
-        }
+        // Project future position to image coordinates
+        cv::Point2f future_pixel = project_to_image(future_pos);
         
-        // If we have valid projections, use them; otherwise fall back to 2D velocity
-        cv::Point2f arrow_end = bbox_center;
+        cv::Point2f arrow_end;
         
-        if (!predicted_pixels.empty() && current_pixel.x >= 0 && current_pixel.y >= 0) {
-            // Use the farthest valid predicted position for the arrow end
-            cv::Point2f target_pixel = predicted_pixels.back();
+        // Check if future position projects to valid image coordinates
+        if (future_pixel.x >= 0 && future_pixel.y >= 0 && 
+            future_pixel.x < image.cols && future_pixel.y < image.rows) {
             
-            // Calculate direction from current bbox center to predicted position
-            cv::Point2f direction = target_pixel - bbox_center;
+            // Use projected future position for arrow direction
+            cv::Point2f direction = future_pixel - leg_pixel;
             float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
             
-            if (dir_magnitude > 5.0f) { // Only if movement is significant in pixels
-                // Scale arrow length based on speed
-                float arrow_length = std::min(150.0f, std::max(40.0f, speed_magnitude * 60.0f));
-                
-                // Normalize and scale direction
+            // Only draw if movement is visible in image space
+            if (dir_magnitude > 10.0f) {
+                // Scale arrow length based on speed (20-100 pixels)
+                float arrow_length = std::min(100.0f, std::max(20.0f, speed_magnitude * 50.0f));
                 direction.x = (direction.x / dir_magnitude) * arrow_length;
                 direction.y = (direction.y / dir_magnitude) * arrow_length;
                 
-                arrow_end = bbox_center + direction;
+                arrow_end = leg_pixel + direction;
                 
-                // Draw trajectory path as small circles
-                for (size_t i = 0; i < predicted_pixels.size(); ++i) {
-                    cv::Point2f pred_pixel = predicted_pixels[i];
-                    int radius = 3 + i * 2; // Increasing size for further predictions
-                    cv::circle(image, pred_pixel, radius, cv::Scalar(0, 255, 255), -1); // Yellow circles
-                }
-                
-                RCLCPP_INFO(this->get_logger(), "Track %d: Drew trajectory path with %zu prediction points", 
-                           matched_track->track_id, predicted_pixels.size());
+                RCLCPP_INFO(this->get_logger(), "Leg %zu: Using projected future position, direction(%.3f,%.3f), length=%.1f", 
+                           i, direction.x, direction.y, arrow_length);
             } else {
-                // Movement too small in image space
+                // Movement too small in image space, skip
                 continue;
             }
         } else {
-            // Fallback: use 2D velocity components directly in image space
+            // Future position projects outside image, use direct velocity mapping
+            // Map 3D velocity to 2D image space more carefully
             cv::Point2f direction;
-            direction.x = velocity_3d.x * 50.0f;  // Scale for visibility
-            direction.y = -velocity_3d.y * 50.0f; // Flip Y for image coordinates (down is positive)
+            
+            // For typical camera setup: +X is forward, +Y is left, +Z is up
+            // In image: +u is right, +v is down
+            // So: velocity_x (forward) doesn't directly affect image position much at close range
+            //     velocity_y (left) maps to -u (negative u direction)
+            //     We can ignore velocity_z for 2D visualization
+            
+            direction.x = -velocity_3d.y * 60.0f;  // Left velocity = negative image x direction  
+            direction.y = velocity_3d.x * 30.0f;   // Forward velocity = positive image y (moving away = down in image)
             
             float dir_magnitude = sqrt(direction.x * direction.x + direction.y * direction.y);
-            if (dir_magnitude < 10.0f) {
+            if (dir_magnitude < 15.0f) {
                 continue; // Too small to visualize
             }
             
             // Scale arrow length based on speed
-            float arrow_length = std::min(150.0f, std::max(40.0f, speed_magnitude * 60.0f));
+            float arrow_length = std::min(80.0f, std::max(25.0f, speed_magnitude * 40.0f));
             direction.x = (direction.x / dir_magnitude) * arrow_length;
             direction.y = (direction.y / dir_magnitude) * arrow_length;
             
-            arrow_end = bbox_center + direction;
+            arrow_end = leg_pixel + direction;
             
-            RCLCPP_INFO(this->get_logger(), "Track %d: Using 2D velocity fallback, direction(%.3f,%.3f)", 
-                       matched_track->track_id, direction.x, direction.y);
+            RCLCPP_INFO(this->get_logger(), "Leg %zu: Using direct velocity mapping, direction(%.3f,%.3f)", 
+                       i, direction.x, direction.y);
         }
         
         // Clamp arrow end to image bounds
         arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
         arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
         
-        // Draw main trajectory arrow (blue color)
-        cv::arrowedLine(image, bbox_center, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.4);
+        // Draw leg position as a circle (red for detected legs)
+        cv::circle(image, leg_pixel, 8, cv::Scalar(0, 0, 255), -1);
+        
+        // Draw trajectory arrow (blue color)
+        cv::arrowedLine(image, leg_pixel, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.4);
         
         // Draw speed and track ID text
-        std::string speed_text = "T" + std::to_string(matched_track->track_id) + ": " + 
-                                std::to_string(speed_magnitude).substr(0, 4) + " m/s";
+        std::string speed_text = "L" + std::to_string(i) + ":T" + std::to_string(matched_track->track_id) + 
+                                " " + std::to_string(speed_magnitude).substr(0, 4) + "m/s";
         
-        cv::Point text_pos(static_cast<int>(bbox_center.x + 10), static_cast<int>(bbox_center.y - 10));
+        cv::Point text_pos(static_cast<int>(leg_pixel.x + 12), static_cast<int>(leg_pixel.y - 12));
         
         // Ensure text position is within image bounds
-        text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 120));
+        text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 150));
         text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
         
         cv::putText(image, speed_text, text_pos,
-                   cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+                   cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(255, 0, 0), 1);
         
-        RCLCPP_INFO(this->get_logger(), "Drew predicted trajectory arrow for Track %d from (%.1f, %.1f) to (%.1f, %.1f), speed: %.3f m/s", 
-                   matched_track->track_id, bbox_center.x, bbox_center.y, arrow_end.x, arrow_end.y, speed_magnitude);
+        RCLCPP_INFO(this->get_logger(), "Drew leg arrow: Leg %zu -> Track %d from (%.1f, %.1f) to (%.1f, %.1f), speed: %.3f m/s", 
+                   i, matched_track->track_id, leg_pixel.x, leg_pixel.y, arrow_end.x, arrow_end.y, speed_magnitude);
     }
 }
 
