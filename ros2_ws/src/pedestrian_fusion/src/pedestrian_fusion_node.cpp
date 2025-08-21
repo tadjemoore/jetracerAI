@@ -1416,6 +1416,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
         RCLCPP_INFO(this->get_logger(), "Drew simple arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f", 
                    bbox_center.x, bbox_center.y, arrow_end.x, arrow_end.y, arrow_length);
     }
+}
+
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
