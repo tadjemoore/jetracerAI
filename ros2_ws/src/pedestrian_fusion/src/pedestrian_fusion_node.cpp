@@ -32,16 +32,12 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
     
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.25;           // 25cm maximum distance between points in a cluster
-    dbscan_min_points_ = 5;       // Minimum 5 points required to form a cluster
+    dbscan_eps_ = 0.20;           // 25cm maximum distance between points in a cluster
+    dbscan_min_points_ = 3;       // Minimum 5 points required to form a cluster
 
     // Trajectory tracking
     next_track_id_ = 1;
-    track_timeout_ = 2.0;         // 2 seconds before track is lost
-    
-    // DBSCAN parameters for LiDAR clustering
-    //dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
-    //dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
+    track_timeout_ = 2.5;         // 2.5 seconds before track is lost
     
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
     
@@ -997,9 +993,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_y = (pixel_y - cy_) / fy_;
         
         // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
-        camera_point.point.x = estimated_distance;            // Forward = positive X
-        camera_point.point.y = norm_x * estimated_distance;  // Left = positive Y (right in image = positive Y)
-        camera_point.point.z = -norm_y * estimated_distance;  // Up = positive Z (negative because down in image = negative Z)
+        // Fix coordinate system: camera looks forward along +X axis  
+        camera_point.point.x = estimated_distance;            // Forward = positive X (into scene)
+        camera_point.point.y = -norm_x * estimated_distance;  // Right in image = negative Y in camera frame
+        camera_point.point.z = -norm_y * estimated_distance;  // Down in image = negative Z in camera frame
         
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
@@ -1024,8 +1021,8 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         
         // Use X=forward, Y=left/right, Z=up/down convention
         point.x = estimated_distance;            // Forward
-        point.y = norm_x * estimated_distance;  // Left/right
-        point.z = -norm_y * estimated_distance;  // Up/down
+        point.y = -norm_x * estimated_distance;  // Left/right (negative because right in image = negative Y)
+        point.z = -norm_y * estimated_distance;  // Up/down (negative because down in image = negative Z)
     }
     
     return point;

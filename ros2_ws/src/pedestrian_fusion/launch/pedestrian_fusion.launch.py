@@ -47,13 +47,13 @@ def generate_launch_description():
     )
 
     # Camera transform - align with base_link coordinate system
-    # X=forward, Y=left, Z=up (same as base_link)
-    # No rotation needed - camera frame matches base_link frame
+    # X=forward, Y=left/right, Z=up (same as base_link)
+    # No rotation needed - camera frame matches base_link frame exactly
     tf2_camera_node = Node(
         package="tf2_ros",
         executable="static_transform_publisher", 
         name="camera_broadcaster",
-        arguments=["0.0","0","0.1","3.14","0","0.0","base_link","camera_link"],
+        arguments=["0.0","0","0.1","0.0","0","0.0","base_link","camera_link"],
         output="screen"
     )
 
