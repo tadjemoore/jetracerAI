@@ -1550,8 +1550,6 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image, const std::vec
             continue;
         }
 
-        }
-
         // Calculate arrow direction and length based on velocity in image space
         // Map 3D velocity to 2D image direction
         cv::Point2f velocity_direction;
