@@ -922,34 +922,63 @@ geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vect
 // Associate camera and LiDAR detections
 void PedestrianFusionNode::associate_detections()
 {
-    // Clear old associations
-    fused_detections_.clear();
+    auto current_time = this->now();
+    std::vector<FusedDetection> new_fused_detections;
     
-    // Create fused detections from camera data
+    // Create detections from camera data
     for (const auto& cam_detection : current_camera_detections_) {
-        FusedDetection fused;
-        fused.has_camera_detection = true;
-        fused.has_lidar_detection = false;
-        fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
-        fused.timestamp = this->now();
-        fused.track_id = next_track_id_++;
-        
-        // Estimate 3D position from camera detection with improved distance estimation
-        fused.pose = geometry_msgs::msg::Pose();
+        // Estimate 3D position from camera detection
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
-        fused.pose.position = cam_point;
+        
+        // Try to associate with existing tracks first
+        FusedDetection* matched_track = nullptr;
+        double min_track_distance = 1.5; // 1.5m threshold for track association
+        
+        for (auto& existing_track : fused_detections_) {
+            double dist = calculate_distance_2d(cam_point, existing_track.pose.position);
+            if (dist < min_track_distance) {
+                min_track_distance = dist;
+                matched_track = &existing_track;
+            }
+        }
+        
+        FusedDetection fused;
+        if (matched_track != nullptr) {
+            // Update existing track
+            fused = *matched_track;
+            fused.pose.position = cam_point; // Update position
+            fused.timestamp = current_time;
+            fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+            RCLCPP_DEBUG(this->get_logger(), "Updated existing track %d at distance %.2f m", 
+                        fused.track_id, min_track_distance);
+        } else {
+            // Create new track
+            fused.has_camera_detection = true;
+            fused.has_lidar_detection = false;
+            fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+            fused.timestamp = current_time;
+            fused.track_id = next_track_id_++;
+            fused.pose = geometry_msgs::msg::Pose();
+            fused.pose.position = cam_point;
+            
+            // Initialize velocity to zero for new tracks
+            fused.velocity.x = 0.0;
+            fused.velocity.y = 0.0;
+            fused.velocity.z = 0.0;
+            
+            RCLCPP_INFO(this->get_logger(), "Created new track %d", fused.track_id);
+        }
         
         // Try to associate with LiDAR detections
-        double min_distance = association_threshold_;
+        double min_lidar_distance = association_threshold_;
         int best_lidar_idx = -1;
         
         for (size_t i = 0; i < current_lidar_detections_.size(); ++i) {
-            // Transform LiDAR point to base_link for proper comparison
             geometry_msgs::msg::Point transformed_lidar_point = transform_lidar_to_base_link(current_lidar_detections_[i]);
             double dist = calculate_distance_2d(cam_point, transformed_lidar_point);
-            if (dist < min_distance) {
-                min_distance = dist;
+            if (dist < min_lidar_distance) {
+                min_lidar_distance = dist;
                 best_lidar_idx = i;
             }
         }
@@ -958,15 +987,36 @@ void PedestrianFusionNode::associate_detections()
             fused.has_lidar_detection = true;
             // Use transformed LiDAR position as more accurate
             fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
-            fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
-            
-            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection with LiDAR at distance %.2f m", min_distance);
+            fused.confidence = std::min(1.0f, fused.confidence + 0.3f);
+            RCLCPP_DEBUG(this->get_logger(), "Associated track %d with LiDAR at distance %.2f m", 
+                        fused.track_id, min_lidar_distance);
         }
         
-        fused_detections_.push_back(fused);
+        new_fused_detections.push_back(fused);
     }
     
-    RCLCPP_INFO(this->get_logger(), "Created %zu fused detections", fused_detections_.size());
+    // Remove tracks that haven't been updated (lost tracks)
+    auto track_timeout_duration = rclcpp::Duration::from_seconds(track_timeout_);
+    for (const auto& old_track : fused_detections_) {
+        bool found_match = false;
+        for (const auto& new_track : new_fused_detections) {
+            if (new_track.track_id == old_track.track_id) {
+                found_match = true;
+                break;
+            }
+        }
+        
+        if (!found_match && (current_time - old_track.timestamp) < track_timeout_duration) {
+            // Keep track but mark as lost
+            FusedDetection lost_track = old_track;
+            lost_track.timestamp = current_time;
+            new_fused_detections.push_back(lost_track);
+            RCLCPP_DEBUG(this->get_logger(), "Keeping lost track %d", lost_track.track_id);
+        }
+    }
+    
+    fused_detections_ = new_fused_detections;
+    RCLCPP_INFO(this->get_logger(), "Updated %zu tracks", fused_detections_.size());
 }
 
 // Transform camera detection to base_link coordinates using TF2
@@ -1121,12 +1171,25 @@ void PedestrianFusionNode::update_pedestrian_tracks()
             auto& current_pos = detection.trajectory.back();
             auto& previous_pos = detection.trajectory[detection.trajectory.size() - 2];
             
-            // Assume 100ms between trajectory points (adjust based on your update rate)
-            double dt = 0.1; // seconds
+            // Use actual time difference instead of fixed dt
+            auto time_diff = current_time - detection.timestamp;
+            double dt = time_diff.seconds();
+            if (dt <= 0.0) dt = 0.1; // Fallback to 100ms if time diff is invalid
             
-            detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
-            detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
-            detection.velocity.z = (current_pos.position.z - previous_pos.position.z) / dt;
+            double vel_x = (current_pos.position.x - previous_pos.position.x) / dt;
+            double vel_y = (current_pos.position.y - previous_pos.position.y) / dt;
+            double vel_z = (current_pos.position.z - previous_pos.position.z) / dt;
+            
+            RCLCPP_INFO(this->get_logger(), "Track %d velocity calc: pos_change(%.3f,%.3f,%.3f) dt=%.3f -> vel(%.3f,%.3f,%.3f)", 
+                       detection.track_id,
+                       current_pos.position.x - previous_pos.position.x,
+                       current_pos.position.y - previous_pos.position.y,
+                       current_pos.position.z - previous_pos.position.z,
+                       dt, vel_x, vel_y, vel_z);
+            
+            detection.velocity.x = vel_x;
+            detection.velocity.y = vel_y;
+            detection.velocity.z = vel_z;
             
             // Apply simple smoothing filter to reduce noise
             static const double alpha = 0.3; // Smoothing factor
@@ -1139,12 +1202,17 @@ void PedestrianFusionNode::update_pedestrian_tracks()
                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
                 detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
+                
+                RCLCPP_INFO(this->get_logger(), "Track %d smoothed velocity: (%.3f,%.3f,%.3f)", 
+                           detection.track_id, detection.velocity.x, detection.velocity.y, detection.velocity.z);
             }
         } else {
             // Initialize velocity to zero for new tracks
             detection.velocity.x = 0.0;
             detection.velocity.y = 0.0;
             detection.velocity.z = 0.0;
+            RCLCPP_INFO(this->get_logger(), "Track %d: Not enough trajectory points (%zu), velocity set to zero", 
+                       detection.track_id, detection.trajectory.size());
         }
     }
     
