@@ -32,9 +32,9 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
     
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.2;           // 20cm maximum distance between points in a cluster
-    dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
-    
+    dbscan_eps_ = 0.05;           // 5cm maximum distance between points in a cluster
+    dbscan_min_points_ = 5;       // Minimum 5 points required to form a cluster
+
     // Trajectory tracking
     next_track_id_ = 1;
     track_timeout_ = 2.0;         // 2 seconds before track is lost
