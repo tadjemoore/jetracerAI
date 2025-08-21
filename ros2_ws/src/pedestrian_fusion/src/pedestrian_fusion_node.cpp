@@ -1374,8 +1374,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat& image, const std::vec
             continue;
         }
         
-        // Calculate direction from image center to detection (simulating movement towards edge)
-        cv::Point2f direction = bbox_center - image_center;
+        // Calculate direction from detection to image center (simulating movement towards center)
+        cv::Point2f direction = image_center - bbox_center;
         float distance_from_center = sqrt(direction.x * direction.x + direction.y * direction.y);
         
         // Only draw arrow if detection is not too close to center
