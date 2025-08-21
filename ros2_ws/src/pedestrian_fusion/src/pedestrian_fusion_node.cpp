@@ -33,7 +33,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     
     // DBSCAN parameters for LiDAR clustering
     dbscan_eps_ = 0.20;           // 20cm maximum distance between points in a cluster
-    dbscan_min_points_ = 5;       // Minimum 5 points required to form a cluster
+    dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
 
     // Trajectory tracking
     next_track_id_ = 1;
@@ -1192,7 +1192,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
             detection.velocity.z = vel_z;
             
             // Apply simple smoothing filter to reduce noise
-            static const double alpha = 0.5; // Smoothing factor
+            static const double alpha = 0.2; // Smoothing factor
             if (detection.trajectory.size() >= 3) {
                 auto& prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
