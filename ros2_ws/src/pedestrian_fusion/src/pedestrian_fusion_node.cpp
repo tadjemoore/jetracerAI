@@ -1052,6 +1052,7 @@ void PedestrianFusionNode::associate_detections()
             // Update existing track
             fused = *matched_track;
             fused.pose.position = cam_point; // Update position
+            fused.pose.position.z = 0.0; // Lock to ground level
             fused.timestamp = current_time;
             fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
             RCLCPP_DEBUG(this->get_logger(), "Updated existing track %d at distance %.2f m",
@@ -1067,11 +1068,12 @@ void PedestrianFusionNode::associate_detections()
             fused.track_id = next_track_id_++;
             fused.pose = geometry_msgs::msg::Pose();
             fused.pose.position = cam_point;
+            fused.pose.position.z = 0.0; // Lock to ground level
 
             // Initialize velocity to zero for new tracks
             fused.velocity.x = 0.0;
             fused.velocity.y = 0.0;
-            fused.velocity.z = 0.0;
+            fused.velocity.z = 0.0; // Keep Z velocity at zero
 
             RCLCPP_INFO(this->get_logger(), "Created new track %d", fused.track_id);
         }
@@ -1096,6 +1098,7 @@ void PedestrianFusionNode::associate_detections()
             fused.has_lidar_detection = true;
             // Use transformed LiDAR position as more accurate
             fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
+            fused.pose.position.z = 0.0; // Lock to ground level
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f);
             RCLCPP_DEBUG(this->get_logger(), "Associated track %d with LiDAR at distance %.2f m",
                          fused.track_id, min_lidar_distance);
@@ -1276,6 +1279,9 @@ void PedestrianFusionNode::update_pedestrian_tracks()
     // Update trajectory history and calculate velocities for each fused detection
     for (auto &detection : fused_detections_)
     {
+        // Ensure Z is locked to ground level before adding to trajectory
+        detection.pose.position.z = 0.0;
+        
         // Add current position to trajectory history
         detection.trajectory.push_back(detection.pose);
         detection.timestamp = current_time;
@@ -1300,7 +1306,8 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 
             double vel_x = (current_pos.position.x - previous_pos.position.x) / dt;
             double vel_y = (current_pos.position.y - previous_pos.position.y) / dt;
-            double vel_z = (current_pos.position.z - previous_pos.position.z) / dt;
+            // Ignore Z-axis changes for pedestrians (always on ground level)
+            double vel_z = 0.0;
 
             RCLCPP_INFO(this->get_logger(), "Track %d velocity calc: pos_change(%.3f,%.3f,%.3f) dt=%.3f -> vel(%.3f,%.3f,%.3f)",
                         detection.track_id,
@@ -1311,20 +1318,21 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 
             detection.velocity.x = vel_x;
             detection.velocity.y = vel_y;
-            detection.velocity.z = vel_z;
+            detection.velocity.z = vel_z; // Always 0.0 for pedestrians
 
-            // Apply simple smoothing filter to reduce noise
+            // Apply simple smoothing filter to reduce noise (only for X and Y)
             static const double alpha = 0.3; // Smoothing factor
             if (detection.trajectory.size() >= 3)
             {
                 auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
                 double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
-                double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
+                // Keep Z velocity at zero for pedestrians
+                double prev_vz = 0.0;
 
                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
-                detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
+                detection.velocity.z = 0.0; // Always lock Z velocity to zero
 
                 RCLCPP_INFO(this->get_logger(), "Track %d smoothed velocity: (%.3f,%.3f,%.3f)",
                             detection.track_id, detection.velocity.x, detection.velocity.y, detection.velocity.z);
@@ -1372,10 +1380,10 @@ void PedestrianFusionNode::predict_trajectories()
         {
             geometry_msgs::msg::Pose future_pose = detection.pose;
 
-            // Apply constant velocity model
+            // Apply constant velocity model (only for X and Y, lock Z to ground level)
             future_pose.position.x += detection.velocity.x * t;
             future_pose.position.y += detection.velocity.y * t;
-            future_pose.position.z += detection.velocity.z * t;
+            future_pose.position.z = 0.0; // Always keep pedestrians on ground level
 
             // Add some uncertainty bounds (not visualized, but available for planning)
             trajectories_msg.poses.push_back(future_pose);
@@ -1488,10 +1496,33 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 // Draw trajectory arrows showing predicted movement direction and speed
 void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+    RCLCPP_INFO(this->get_logger(), "Drawing single trajectory arrow for %zu fused detections", fused_detections_.size());
 
+    // Find the detection with highest confidence to draw only one arrow
+    const FusedDetection* best_detection = nullptr;
+    float highest_confidence = 0.0f;
+    
     for (const auto &detection : fused_detections_)
     {
+        if (detection.confidence > highest_confidence)
+        {
+            highest_confidence = detection.confidence;
+            best_detection = &detection;
+        }
+    }
+
+    // If no detections, return early
+    if (best_detection == nullptr)
+    {
+        RCLCPP_INFO(this->get_logger(), "No detections found for arrow drawing");
+        return;
+    }
+
+    RCLCPP_INFO(this->get_logger(), "Drawing arrow for best detection with confidence %.2f", highest_confidence);
+
+    // Draw arrow for the best detection only
+    {
+        const auto &detection = *best_detection;
         // Project current position to image coordinates
         cv::Point2f current_pos = project_to_image(detection.pose.position);
 
@@ -1667,6 +1698,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
         }
     }
+
+    RCLCPP_INFO(this->get_logger(), "Single trajectory arrow drawing complete");
 }
 
 int main(int argc, char **argv)
