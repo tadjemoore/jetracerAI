@@ -1,4 +1,4 @@
-#include "pedestrian_fusion/pedestrain_ekf.hpp"
+#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include "cmath"
 
 PedestrianEKF::PedestrianEKF()
