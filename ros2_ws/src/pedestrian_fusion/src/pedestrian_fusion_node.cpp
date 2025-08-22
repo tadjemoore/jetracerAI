@@ -1027,15 +1027,15 @@ geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vect
 void PedestrianFusionNode::associate_detections()
 {
     double current_time = this->now().seconds();
-
+    
     // Association threshold for existing tracks
     const double association_threshold = 2.0; // meters
-
+    
     // First pass: try to associate with existing tracks
     std::vector<bool> camera_matched(current_camera_detections_.size(), false);
-    std::vector<bool> track_matched(fused_detections_.size(), false);\
+    std::vector<bool> track_matched(fused_detections_.size(), false);
 
-    for (size_t cam_idx=0; cam_idx < current_camera_detections_.size(); ++cam_idx)
+    for (size_t cam_idx = 0; cam_idx < current_camera_detections_.size(); ++cam_idx)
     {
         if (camera_matched[cam_idx]) continue;
 
@@ -1045,14 +1045,14 @@ void PedestrianFusionNode::associate_detections()
         cam_point.z = 0.0;
 
         double best_distance = association_threshold;
-        int best_track_idx =-1;
+        int best_track_idx = -1;
 
         // Find closest existing track
         for (size_t track_idx = 0; track_idx < fused_detections_.size(); ++track_idx)
         {
             if (track_matched[track_idx]) continue;
 
-            const auto& track = fused_detections_[track_idx];
+            auto& track = fused_detections_[track_idx];
 
             // Use EKF predicted position for association
             geometry_msgs::msg::Point predicted_pos;
@@ -1138,9 +1138,9 @@ void PedestrianFusionNode::associate_detections()
             }
 
             // Update track with EKF estimates
-            track.pose.position = track.ekf.get_position();
-            track.velocity = track.ekf.get_velocity();
-            track.confidence = cam_detection.resultes.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+            track.pose.position = track.ekf.getPosition();
+            track.velocity = track.ekf.getVelocity();
+            track.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
             track.has_camera_detection = true;
             track.timestamp = this->now();
             track.last_update_time = current_time;
@@ -1160,7 +1160,7 @@ void PedestrianFusionNode::associate_detections()
 
         const auto &cam_detection = current_camera_detections_[cam_idx];
         
-        PedestrianTrack new_track;
+        FusedDetection new_track;
         new_track.track_id = next_track_id_++;
         new_track.has_camera_detection = true;
         new_track.has_lidar_detection = false;
@@ -1168,14 +1168,14 @@ void PedestrianFusionNode::associate_detections()
         new_track.timestamp = this->now();
         new_track.last_update_time = current_time;
 
-        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
+        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
         cam_point.z = 0.0;
 
         new_track.ekf.initialize(cam_point, current_time);
         new_track.ekf_initialized = true;
         new_track.pose.position = cam_point;
-        new_track.velocity.x = geometry_msgs::msg::Vector3(); // Start with zero velocity
+        new_track.velocity = geometry_msgs::msg::Vector3();
 
         fused_detections_.push_back(new_track);
     }
@@ -1184,10 +1184,10 @@ void PedestrianFusionNode::associate_detections()
     auto current_ros_time = this->now();
     fused_detections_.erase(
         std::remove_if(fused_detections_.begin(), fused_detections_.end(),
-        [this, current_ros_time](const FusedDetections& detection) {
-            double age = (current_ros_time - detection.timestamp).seconds();
-            return age > track_timeout_;
-        }),
+            [this, current_ros_time](const FusedDetection& detection) {
+                double age = (current_ros_time - detection.timestamp).seconds();
+                return age > track_timeout_;
+            }),
         fused_detections_.end()
     );
 

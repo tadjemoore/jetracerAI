@@ -126,21 +126,21 @@ private:
     // Fused detection structure
     struct FusedDetection
     {
-        geometry_msgs::msg::Pose pose;                    // 3D position in base_link frame
-        geometry_msgs::msg::Vector3 velocity;             // Estimated velocity
-        float confidence;                                 // Combined confidence score
-        bool has_camera_detection;                        // Whether associated with camera
-        bool has_lidar_detection;                         // Whether associated with LiDAR
-        rclcpp::Time timestamp;                           // Detection timestamp
-        std::vector<geometry_msgs::msg::Pose> trajectory; // Historical positions
-
+        geometry_msgs::msg::Pose pose;
+        geometry_msgs::msg::Vector3 velocity;
+        float confidence;
+        bool has_camera_detection;
+        bool has_lidar_detection;
+        rclcpp::Time timestamp;
+        std::vector<geometry_msgs::msg::Pose> trajectory;
+        
         // Add EKF for state estimation
         PedestrianEKF ekf;
         int track_id;
         double last_update_time;
         bool ekf_initialized;
-
-        FusedDetection() : ekf_initialized(false), last_update_time(0.0) {}
+        
+        FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
     };
     std::vector<FusedDetection> fused_detections_;
 
