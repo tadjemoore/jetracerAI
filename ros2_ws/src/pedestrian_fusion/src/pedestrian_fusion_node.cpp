@@ -1086,7 +1086,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
     {
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
 
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;

@@ -3,8 +3,7 @@ ros2_ws/log/
 ros2_ws/build/
 ros2_ws/install/
 ros2_ws/deprecated/
-ros2_ws/.vscode/browse.vc.db/
-ros2_ws/.vscode/browse.vc.db-shm/
+ros2_ws/.vscode/
 bin/
 lib/
 # Ignore generated docs
@@ -35,3 +34,10 @@ qtcreator-*
 
 # Catkin custom files
 CATKIN_IGNORE
+ros2_ws/.vscode/browse.vc.db
+ros2_ws/.vscode/browse.vc.db-shm
+ros2_ws/.vscode/browse.vc.db-wal
+ros2_ws/.vscode/browse.vc.db
+ros2_ws/.vscode/browse.vc.db-shm
+ros2_ws/.vscode/browse.vc.db
+ros2_ws/.vscode/browse.vc.db-shm
