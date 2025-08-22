@@ -1476,7 +1476,7 @@ void PedestrianFusionNode::draw_detections(cv::Mat &image, const std::vector<vis
     }
 
     // Draw trajectory arrows for fused detections (once, after all bounding boxes)
-    // draw_trajectory_arrows(image);
+     draw_trajectory_arrows(image);
 }
 
 // Project 3D world point to 2D image coordinates
