@@ -20,6 +20,7 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2/exceptions.h>
 #include <tf2/time.h>
 
@@ -96,6 +97,10 @@ private:
     void preprocess_image(const cv::Mat &image, float *input_data);
     void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
     void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
+
+    // Trajectory visualization methods
+    void draw_trajectory_arrows(cv::Mat &image);
+    cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
     // camera intrinsics
     double fx_, fy_, cx_, cy_;

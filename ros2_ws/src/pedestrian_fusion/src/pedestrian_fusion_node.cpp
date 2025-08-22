@@ -32,16 +32,12 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
 
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.2;      // 20cm maximum distance between points in a cluster
-    dbscan_min_points_ = 3; // Minimum 3 points required to form a cluster
+    dbscan_eps_ = 0.20;     // 25cm maximum distance between points in a cluster
+    dbscan_min_points_ = 3; // Minimum 5 points required to form a cluster
 
     // Trajectory tracking
     next_track_id_ = 1;
-    track_timeout_ = 2.0; // 2 seconds before track is lost
-
-    // DBSCAN parameters for LiDAR clustering
-    // dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
-    // dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
+    track_timeout_ = 2.5; // 2.5 seconds before track is lost
 
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
 
@@ -1101,10 +1097,11 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
 
-        // Project to 3D using estimated distance (camera frame: x=forward, y=left, z=up)
-        camera_point.point.x = estimated_distance;           // Forward distance
-        camera_point.point.y = -norm_x * estimated_distance; // Lateral offset (negative because right in image = negative Y in base_link)
-        camera_point.point.z = -norm_y * estimated_distance; // Vertical offset (negative for up direction)
+        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+        // Fix coordinate system: camera looks forward along +X axis
+        camera_point.point.x = estimated_distance;           // Forward = positive X (into scene)
+        camera_point.point.y = -norm_x * estimated_distance; // Right in image = negative Y in camera frame
+        camera_point.point.z = -norm_y * estimated_distance; // Down in image = negative Z in camera frame
 
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
@@ -1128,9 +1125,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
 
-        point.x = estimated_distance;
-        point.y = -norm_x * estimated_distance;
-        point.z = 0.0; // Assume ground level
+        // Use X=forward, Y=left/right, Z=up/down convention
+        point.x = estimated_distance;           // Forward
+        point.y = -norm_x * estimated_distance; // Left/right (negative because right in image = negative Y)
+        point.z = -norm_y * estimated_distance; // Up/down (negative because down in image = negative Z)
     }
 
     return point;
@@ -1214,9 +1212,60 @@ double PedestrianFusionNode::calculate_distance_2d(const geometry_msgs::msg::Poi
 // Update pedestrian tracks with current detections
 void PedestrianFusionNode::update_pedestrian_tracks()
 {
-    // For now, just publish current fused detections as tracks
+    auto current_time = this->now();
+
+    // Update trajectory history and calculate velocities for each fused detection
+    for (auto &detection : fused_detections_)
+    {
+        // Add current position to trajectory history
+        detection.trajectory.push_back(detection.pose);
+        detection.timestamp = current_time;
+
+        // Limit trajectory history to last 10 positions (for memory efficiency)
+        if (detection.trajectory.size() > 10)
+        {
+            detection.trajectory.erase(detection.trajectory.begin());
+        }
+
+        // Calculate velocity if we have at least 2 positions
+        if (detection.trajectory.size() >= 2)
+        {
+            auto &current_pos = detection.trajectory.back();
+            auto &previous_pos = detection.trajectory[detection.trajectory.size() - 2];
+
+            // Assume 100ms between trajectory points (adjust based on your update rate)
+            double dt = 0.1; // seconds
+
+            detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
+            detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
+            detection.velocity.z = (current_pos.position.z - previous_pos.position.z) / dt;
+
+            // Apply simple smoothing filter to reduce noise
+            static const double alpha = 0.3; // Smoothing factor
+            if (detection.trajectory.size() >= 3)
+            {
+                auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
+                double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
+                double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
+                double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
+
+                detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
+                detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
+                detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
+            }
+        }
+        else
+        {
+            // Initialize velocity to zero for new tracks
+            detection.velocity.x = 0.0;
+            detection.velocity.y = 0.0;
+            detection.velocity.z = 0.0;
+        }
+    }
+
+    // Publish current fused detections as tracks
     geometry_msgs::msg::PoseArray tracks_msg;
-    tracks_msg.header.stamp = this->now();
+    tracks_msg.header.stamp = current_time;
     tracks_msg.header.frame_id = "base_link";
 
     for (const auto &detection : fused_detections_)
@@ -1231,21 +1280,33 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 // Predict pedestrian trajectories
 void PedestrianFusionNode::predict_trajectories()
 {
-    // Simple trajectory prediction - assume constant velocity
+    // Use calculated velocities for trajectory prediction
     geometry_msgs::msg::PoseArray trajectories_msg;
     trajectories_msg.header.stamp = this->now();
     trajectories_msg.header.frame_id = "base_link";
 
     for (const auto &detection : fused_detections_)
     {
-        // For now, just predict position 1 second ahead assuming 1 m/s forward motion
-        geometry_msgs::msg::Pose future_pose = detection.pose;
-        future_pose.position.x += 1.0; // 1 meter forward prediction
-        trajectories_msg.poses.push_back(future_pose);
+        // Predict multiple future positions (0.5s, 1.0s, 1.5s ahead)
+        std::vector<double> prediction_times = {0.5, 1.0, 1.5};
+
+        for (double t : prediction_times)
+        {
+            geometry_msgs::msg::Pose future_pose = detection.pose;
+
+            // Apply constant velocity model
+            future_pose.position.x += detection.velocity.x * t;
+            future_pose.position.y += detection.velocity.y * t;
+            future_pose.position.z += detection.velocity.z * t;
+
+            // Add some uncertainty bounds (not visualized, but available for planning)
+            trajectories_msg.poses.push_back(future_pose);
+        }
     }
 
     predicted_trajectories_pub_->publish(trajectories_msg);
-    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions", trajectories_msg.poses.size());
+    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks",
+                trajectories_msg.poses.size(), fused_detections_.size());
 }
 
 // Draw bounding boxes and scores on image
@@ -1292,6 +1353,241 @@ void PedestrianFusionNode::draw_detections(cv::Mat &image, const std::vector<vis
         cv::putText(image, label,
                     cv::Point(x1, y1 - 5),
                     cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
+    }
+
+    // Draw trajectory arrows for fused detections (once, after all bounding boxes)
+    draw_trajectory_arrows(image);
+}
+
+// Project 3D world point to 2D image coordinates
+cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point &world_point)
+{
+    // Transform from base_link to camera_link frame
+    try
+    {
+        geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
+            "camera_link", "base_link", tf2::TimePointZero);
+
+        // Create a point in base_link frame
+        geometry_msgs::msg::PointStamped base_link_point;
+        base_link_point.header.frame_id = "base_link";
+        base_link_point.header.stamp = this->now();
+        base_link_point.point = world_point;
+
+        // Transform to camera_link frame using tf2
+        geometry_msgs::msg::PointStamped camera_point;
+        tf2::doTransform(base_link_point, camera_point, transform);
+
+        RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
+                    world_point.x, world_point.y, world_point.z,
+                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
+
+        // Apply camera intrinsics to project to image coordinates
+        // Camera frame: X=forward, Y=left/right, Z=up/down
+        if (camera_point.point.x > 0.1)
+        {                                                                                             // Avoid division by zero and behind camera (X=forward)
+            float u = static_cast<float>((camera_point.point.y * fx_ / camera_point.point.x) + cx_);  // Y=left/right maps to u
+            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v (negative because image Y increases downward)
+
+            RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
+                        fx_, fy_, cx_, cy_, u, v);
+
+            return cv::Point2f(u, v);
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+        }
+    }
+    catch (tf2::TransformException &ex)
+    {
+        RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
+    }
+
+    return cv::Point2f(-1, -1); // Invalid point
+}
+
+// Draw trajectory arrows showing predicted movement direction and speed
+void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
+{
+    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+
+    for (const auto &detection : fused_detections_)
+    {
+        // Project current position to image coordinates
+        cv::Point2f current_pos = project_to_image(detection.pose.position);
+
+        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                    detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
+                    current_pos.x, current_pos.y);
+
+        // Skip if projection failed or point is outside image
+        if (current_pos.x < 0 || current_pos.y < 0 ||
+            current_pos.x >= image.cols || current_pos.y >= image.rows)
+        {
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
+            continue;
+        }
+
+        // Calculate speed (magnitude of velocity vector)
+        double speed = sqrt(detection.velocity.x * detection.velocity.x +
+                            detection.velocity.y * detection.velocity.y +
+                            detection.velocity.z * detection.velocity.z);
+
+        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
+                    detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+
+        // Skip if speed is too low (stationary) - temporarily disabled for testing
+        if (speed < 0.01)
+        { // Very low threshold for testing
+            RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
+
+            // Create a default forward arrow for testing
+            geometry_msgs::msg::Point future_pos;
+            future_pos.x = detection.pose.position.x + 1.0; // 1 meter forward
+            future_pos.y = detection.pose.position.y;
+            future_pos.z = detection.pose.position.z;
+
+            // Project future position to image coordinates
+            cv::Point2f future_image_pos = project_to_image(future_pos);
+
+            RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                        future_pos.x, future_pos.y, future_pos.z,
+                        future_image_pos.x, future_image_pos.y);
+
+            // Skip if future projection failed
+            if (future_image_pos.x < 0 || future_image_pos.y < 0)
+            {
+                RCLCPP_WARN(this->get_logger(), "Skipping default arrow - future projection failed");
+                continue;
+            }
+
+            // Draw simple default arrow
+            cv::Point2f direction = future_image_pos - current_pos;
+            double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+
+            if (length < 20)
+            {
+                // Ensure minimum visible length
+                direction.x = 50; // Default horizontal arrow
+                direction.y = 0;
+            }
+
+            cv::Point2f arrow_end = current_pos + direction;
+            arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+            arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+
+            // Draw arrow line (red color for default arrow)
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
+
+            // Draw text
+            std::string speed_text = "static";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+            cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
+
+            RCLCPP_INFO(this->get_logger(), "Drew default arrow for static detection");
+            continue;
+        }
+
+        // Calculate future position based on velocity (1 second prediction)
+        geometry_msgs::msg::Point future_pos;
+        future_pos.x = detection.pose.position.x + detection.velocity.x;
+        future_pos.y = detection.pose.position.y + detection.velocity.y;
+        future_pos.z = detection.pose.position.z + detection.velocity.z;
+
+        // Project future position to image coordinates
+        cv::Point2f future_image_pos = project_to_image(future_pos);
+
+        RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+                    future_pos.x, future_pos.y, future_pos.z,
+                    future_image_pos.x, future_image_pos.y);
+
+        // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
+        // Use the velocity components to determine arrow direction in image space
+        cv::Point2f velocity_direction;
+
+        // For camera coordinates (X=forward, Y=left/right, Z=up/down):
+        // - If velocity.x > 0 (moving forward), arrow should point away from camera (down in image for typical mounting)
+        // - If velocity.y > 0 (moving left), arrow should point left in image
+        // - We need to flip Y because image Y increases downward
+
+        // Map 3D velocity to 2D image direction
+        // Since we're looking at a person from the front/side, we mainly care about X (forward/back) and Y (left/right)
+        velocity_direction.x = -detection.velocity.y * 100; // Left/right movement maps to horizontal in image (negative because right in base_link = left in image)
+        velocity_direction.y = detection.velocity.x * 100;  // Forward movement maps to vertical in image (positive because forward in base_link = down in image)
+
+        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
+                    velocity_direction.x, velocity_direction.y);
+
+        // Scale by speed for arrow length
+        double arrow_scale = 50.0; // pixels per m/s
+        velocity_direction.x *= speed * arrow_scale / 100.0;
+        velocity_direction.y *= speed * arrow_scale / 100.0;
+
+        // Calculate arrow end point
+        cv::Point2f arrow_end = current_pos + velocity_direction;
+
+        // If the direct velocity mapping fails, try using the projected future position
+        if (future_image_pos.x >= 0 && future_image_pos.y >= 0)
+        {
+            cv::Point2f proj_direction = future_image_pos - current_pos;
+            double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
+
+            RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
+                        proj_direction.x, proj_direction.y, proj_length);
+
+            // Use projected direction if it's reasonable
+            if (proj_length > 5.0 && proj_length < 200.0)
+            {
+                arrow_end = current_pos + proj_direction;
+                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+            }
+            else
+            {
+                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+            }
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "Future projection failed, using direct velocity mapping");
+        }
+
+        // Clamp arrow end to image bounds
+        arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+        arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+
+        // Calculate final arrow direction and length for display
+        cv::Point2f final_direction = arrow_end - current_pos;
+        double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
+
+        RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
+                    current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+
+        // Only draw if arrow has reasonable length
+        if (final_length > 5.0)
+        {
+            // Draw arrow line (blue color for trajectory)
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+
+            // Draw speed text near the arrow
+            std::string speed_text = std::to_string(speed).substr(0, 4) + " m/s";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+
+            // Ensure text position is within image bounds
+            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+
+            cv::putText(image, speed_text, text_pos,
+                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+
+            RCLCPP_INFO(this->get_logger(), "Successfully drew trajectory arrow!");
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
+        }
     }
 }
 
