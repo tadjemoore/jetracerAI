@@ -1066,7 +1066,7 @@ void PedestrianFusionNode::associate_detections()
         {
             fused.has_lidar_detection = true;
             // Use transformed LiDAR position as more accurate
-            geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(curren_lidar_detections_[best_lidar_idx]);
+            geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
             lidar_point.z = 0.0;
             fused.pose.position = lidar_point;
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
