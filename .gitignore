@@ -3,6 +3,8 @@ ros2_ws/log/
 ros2_ws/build/
 ros2_ws/install/
 ros2_ws/deprecated/
+ros2_ws/.vscode/browse.vc.db/
+ros2_ws/.vscode/browse.vc.db-shm/
 bin/
 lib/
 # Ignore generated docs

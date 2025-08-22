@@ -1086,7 +1086,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
     {
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::
 
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
@@ -1296,6 +1296,40 @@ void PedestrianFusionNode::draw_detections(cv::Mat &image, const std::vector<vis
                     cv::Point(x1, y1 - 5),
                     cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
     }
+
+    // Draw trajectory arrows for fused detections (once, after all bounding boxes)
+    draw_trajectory_arrows(image, detections);
+}
+
+// Draw trajectory arrows showing predicted movement direction and speed
+void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections)
+{
+    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu camera detections", detections.size());
+
+    // Simple test: draw a small blue arrow at each bounding box center
+    for (const auto &camera_detection : detections)
+    {
+        // Get bounding box center in image coordinates
+        cv::Point2f bbox_center(
+            static_cast<float>(camera_detection.bbox.center.position.x),
+            static_cast<float>(camera_detection.bbox.center.position.y)
+        );
+
+        // Draw a simple arrow pointing right for testing
+        cv::Point2f arrow_end(bbox_center.x + 50, bbox_center.y);
+        
+        // Draw arrow line (blue color)
+        cv::arrowedLine(image, bbox_center, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+        
+        RCLCPP_INFO(this->get_logger(), "Drew test arrow at bbox center (%.1f, %.1f)", 
+                    bbox_center.x, bbox_center.y);
+    }
+}
+
+// Project 3D world point to 2D image coordinates
+cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point &world_point)
+{
+    return cv::Point2f(-1, -1); // Invalid point for now
 }
 
 int main(int argc, char **argv)
