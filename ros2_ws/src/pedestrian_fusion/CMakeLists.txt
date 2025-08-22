@@ -80,7 +80,7 @@ target_link_libraries(pedestrian_fusion_node
   jetson-inference
   jetson-utils
   cudart
-  Eigen3:Eigen
+  Eigen3::Eigen
 )
 
 # Add minimal version for testing
