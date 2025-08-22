@@ -41,3 +41,8 @@ ros2_ws/.vscode/browse.vc.db
 ros2_ws/.vscode/browse.vc.db-shm
 ros2_ws/.vscode/browse.vc.db
 ros2_ws/.vscode/browse.vc.db-shm
+/ros2_ws/.vscode
+*.db
+ros2_ws/.vscode/browse.vc.db
+ros2_ws/.vscode/browse.vc.db
+ros2_ws/.vscode/browse.vc.db-shm

@@ -1371,22 +1371,20 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
             "camera_link", "base_link", tf2::TimePointZero);
 
         // Apply transform
-        geometry_msgs::msg::Point camera_point;
-        camera_point.x = world_point.x * transform.transform.rotation.w * transform.transform.rotation.w +
-                         world_point.x * transform.transform.rotation.z * transform.transform.rotation.z -
-                         world_point.y * 2 * transform.transform.rotation.w * transform.transform.rotation.z +
-                         transform.transform.translation.x;
-        camera_point.y = world_point.y * transform.transform.rotation.w * transform.transform.rotation.w +
-                         world_point.y * transform.transform.rotation.z * transform.transform.rotation.z +
-                         world_point.x * 2 * transform.transform.rotation.w * transform.transform.rotation.z +
-                         transform.transform.translation.y;
-        camera_point.z = world_point.z + transform.transform.translation.z;
+        geometry_msgs::msg::Point base_link_point;
+        base_link_point.header.frame_id="base_link";
+        base_link_point.header.stamp=this->now();
+        base_link_point.point=world_point;
+
+        // Transform camera_link frame
+        geometry_msgs::msg::PointStamped camera_point;
+        tf2::doTransform(base_link, camera_point, transform);
 
         // Apply camera intrinsics to project to image coordinates
-        if (camera_point.z > 0.1)
+        if (camera_point.point > 0.1)
         { // Avoid division by zero and behind camera
-            float u = static_cast<float>((fx_ * camera_point.x / camera_point.z) + cx_);
-            float v = static_cast<float>((fy_ * camera_point.y / camera_point.z) + cy_);
+            float u = static_cast<float>((fx_ * camera_point.point.x / camera_point.point.z) + cx_);
+            float v = static_cast<float>((fy_ * camera_point.point.y / camera_point.point.z) + cy_);
             return cv::Point2f(u, v);
         }
     }
@@ -1401,15 +1399,22 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 // Draw trajectory arrows showing predicted movement direction and speed
 void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 {
+    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+
     for (const auto &detection : fused_detections_)
     {
         // Project current position to image coordinates
         cv::Point2f current_pos = project_to_image(detection.pose.position);
 
+        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f) projected to image at (%.1f, %.1f)",
+                    detection.pose.position.x, detection.pose.position.y,
+                    current_pos.x, current_pos.y);
+
         // Skip if projection failed or point is outside image
         if (current_pos.x < 0 || current_pos.y < 0 ||
             current_pos.x >= image.cols || current_pos.y >= image.rows)
         {
+            RCLCPP_WARN(this->get_logger(), "Projected position is outside image bounds, skipping detection");
             continue;
         }
 
@@ -1418,9 +1423,13 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
                             detection.velocity.y * detection.velocity.y +
                             detection.velocity.z * detection.velocity.z);
 
+        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
+                    detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+
         // Skip if speed is too low (stationary)
         if (speed < 0.1)
         { // 0.1 m/s threshold
+            RCLCPP_INFO(this->get_logger(), "Detection is stationary (speed < 0.1 m/s), skipping arrow drawing");
             continue;
         }
 
@@ -1433,9 +1442,14 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         // Project future position to image coordinates
         cv::Point2f future_image_pos = project_to_image(future_pos);
 
+        RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) projected to image at (%.1f, %.1f)",
+                    future_pos.x, future_pos.y, future_pos.z,
+                    future_image_pos.x, future_image_pos.y);
+
         // Skip if future projection failed
         if (future_image_pos.x < 0 || future_image_pos.y < 0)
         {
+            RCLCPP_WARN(this->get_logger(), "Future projected position is invalid, skipping arrow drawing");
             continue;
         }
 
@@ -1443,6 +1457,9 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         double arrow_scale = 50.0;
         cv::Point2f direction = future_image_pos - current_pos;
         double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+
+        RCLCPP_INFO(this->get_logger(), "Arrow direction: (%.2f, %.2f), Length: %.2f pixels",
+                    direction.x, direction.y, length);
 
         // Normalize and scale arrow length based on speed
         if (length > 0)
@@ -1455,6 +1472,9 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             // Clamp arrow end to image bounds
             arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
             arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+
+            RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f)",
+                        current_pos.x, current_pos.y, arrow_end.x, arrow_end.y);
 
             // Draw arrow line (blue color for trajectory)
             cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
@@ -1469,6 +1489,12 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 
             cv::putText(image, speed_text, text_pos,
                         cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
+
+            RCLCPP_INFO(this->get_logger(), "Drew speed text at (%.1f, %.1f): %s",
+                        text_pos.x, text_pos.y, speed_text.c_str());
+        }
+        else{
+            RCLCPP_WARN(this->get_logger(), "Zero length arrow detected, skipping arrow drawing");
         }
     }
 }
