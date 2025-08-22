@@ -20,7 +20,6 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2/exceptions.h>
 #include <tf2/time.h>
 
@@ -46,57 +45,61 @@
 // #include "pedestrian_fusion/coco_classes.hpp"
 
 // Step 1: Add minimal TensorRT logger
-class TrtLogger : public nvinfer1::ILogger {
+class TrtLogger : public nvinfer1::ILogger
+{
 public:
-    void log(Severity severity, const char* msg) noexcept override {
+    void log(Severity severity, const char *msg) noexcept override
+    {
         // For testing, just ignore warnings/info to reduce noise
-        if (severity <= Severity::kWARNING) {
+        if (severity <= Severity::kWARNING)
+        {
             std::cout << "[TensorRT] " << msg << std::endl;
         }
     }
 };
 
-class PedestrianFusionNode : public rclcpp::Node{
+class PedestrianFusionNode : public rclcpp::Node
+{
 public:
     PedestrianFusionNode();
     ~PedestrianFusionNode();
 
 private:
-    void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
-    void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& detections_msg);
-    void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan_msg);
-    void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr& msg);
+    void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
+    void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
+    void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg);
+    void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg);
     void fuse_results();
-    
+
     // LiDAR processing methods with DBSCAN
-    std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr& scan);
-    std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point>& points);
-    std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point>& points, double eps, int min_points);
-    std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point>& points, int point_idx, double eps);
-    bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point>& cluster);
-    geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point>& cluster);
-    
+    std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
+    std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points);
+    std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
+    std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
+    bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster);
+    geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
+
     // Sensor fusion methods
     void associate_detections();
-    double calculate_distance_2d(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2);
-    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D& detection, double estimated_distance);
-    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point& lidar_point);
-    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D& detection);
-    
+    double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
+    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
+    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
+    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection);
+
     // Trajectory prediction methods
     void update_pedestrian_tracks();
     void predict_trajectories();
-    
+
     // TensorRT methods (Step 6: Add essential methods)
-    bool load_engine(const std::string& engine_path);
-    bool do_inference(const cv::Mat& image, std::vector<vision_msgs::msg::Detection2D>& detections);
-    void preprocess_image(const cv::Mat& image, float* input_data);
-    void postprocess_detections(float* output_data, std::vector<vision_msgs::msg::Detection2D>& detections, int img_width, int img_height);
-    void draw_detections(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections);
-    
+    bool load_engine(const std::string &engine_path);
+    bool do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
+    void preprocess_image(const cv::Mat &image, float *input_data);
+    void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
+    void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
+
     // Trajectory visualization methods
-    void draw_trajectory_arrows(cv::Mat& image, const std::vector<vision_msgs::msg::Detection2D>& detections);
-    cv::Point2f project_to_image(const geometry_msgs::msg::Point& world_point);
+    void draw_trajectory_arrows(cv::Mat &image);
+    cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
     // camera intrinsics
     double fx_, fy_, cx_, cy_;
@@ -117,54 +120,55 @@ private:
     // detection storage
     std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
     std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
-    
+
     // Fused detection structure
-    struct FusedDetection {
-        geometry_msgs::msg::Pose pose;           // 3D position in base_link frame
-        float confidence;                        // Combined confidence score
-        rclcpp::Time timestamp;                  // Detection timestamp
-        bool has_camera_detection;               // Whether associated with camera
-        bool has_lidar_detection;                // Whether associated with LiDAR
-        int track_id;                           // Unique tracking ID
+    struct FusedDetection
+    {
+        geometry_msgs::msg::Pose pose;                    // 3D position in base_link frame
+        float confidence;                                 // Combined confidence score
+        rclcpp::Time timestamp;                           // Detection timestamp
+        bool has_camera_detection;                        // Whether associated with camera
+        bool has_lidar_detection;                         // Whether associated with LiDAR
+        int track_id;                                     // Unique tracking ID
         std::vector<geometry_msgs::msg::Pose> trajectory; // Historical positions
-        geometry_msgs::msg::Vector3 velocity;   // Estimated velocity
+        geometry_msgs::msg::Vector3 velocity;             // Estimated velocity
     };
     std::vector<FusedDetection> fused_detections_;
-    
+
     // LiDAR processing parameters
-    double leg_diameter_min_;  // Minimum leg cluster diameter (meters)
-    double leg_diameter_max_;  // Maximum leg cluster diameter (meters)
-    double leg_separation_max_; // Maximum distance between legs (meters)
+    double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
+    double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
+    double leg_separation_max_;    // Maximum distance between legs (meters)
     double association_threshold_; // Max distance for camera-LiDAR association
-    
+
     // Trajectory tracking
     int next_track_id_;
-    double track_timeout_;     // Time before track is considered lost
+    double track_timeout_; // Time before track is considered lost
 
     // Step 6: Add essential TensorRT variables for inference
-    nvinfer1::IRuntime* runtime_;
-    nvinfer1::ICudaEngine* engine_;
-    nvinfer1::IExecutionContext* context_;
-    
+    nvinfer1::IRuntime *runtime_;
+    nvinfer1::ICudaEngine *engine_;
+    nvinfer1::IExecutionContext *context_;
+
     // Basic inference variables
     std::string input_tensor_name_;
     std::string output_tensor_name_;
-    
-    void* gpu_input_buffer_;
-    void* gpu_output_buffer_;
-    float* cpu_input_buffer_;
-    float* cpu_output_buffer_;
-    
+
+    void *gpu_input_buffer_;
+    void *gpu_output_buffer_;
+    float *cpu_input_buffer_;
+    float *cpu_output_buffer_;
+
     int input_size_;
     int output_size_;
     int input_width_;
     int input_height_;
-    
+
     // Keep inference thresholds simple for now
     float confidence_threshold_;
     float nms_threshold_;
-    
+
     // DBSCAN parameters for LiDAR clustering
-    double dbscan_eps_;           // Maximum distance between points in a cluster
-    int dbscan_min_points_;       // Minimum points required to form a cluster
+    double dbscan_eps_;     // Maximum distance between points in a cluster
+    int dbscan_min_points_; // Minimum points required to form a cluster
 };
