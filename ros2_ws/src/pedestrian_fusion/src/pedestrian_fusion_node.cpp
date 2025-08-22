@@ -5,7 +5,7 @@ using namespace std::chrono_literals;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
+    //RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
 
     // Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
@@ -43,17 +43,17 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
     // dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
 
-    RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
+    //RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
 
     // Load TensorRT engine using our working method
     std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
     if (load_engine(engine_path))
     {
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
+        //RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
     }
     else
     {
-        RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
+        //RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
     }
 
     // camera intrinsics (example, replace with calibration)
@@ -85,49 +85,49 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     pedestrian_tracks_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_tracks", rclcpp::QoS(10));
     predicted_trajectories_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/predicted_trajectories", rclcpp::QoS(10));
 
-    RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
-    RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
-    RCLCPP_INFO(this->get_logger(), "  - /scan (LiDAR scans)");
-    RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
-    RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
-    RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
-    RCLCPP_INFO(this->get_logger(), "  - /pedestrian_tracks (fused tracks)");
-    RCLCPP_INFO(this->get_logger(), "  - /predicted_trajectories (trajectory prediction)");
+    //RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
+    //RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
+    //RCLCPP_INFO(this->get_logger(), "  - /scan (LiDAR scans)");
+    //RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
+    //RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
+    //RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
+    //RCLCPP_INFO(this->get_logger(), "  - /pedestrian_tracks (fused tracks)");
+    //RCLCPP_INFO(this->get_logger(), "  - /predicted_trajectories (trajectory prediction)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
 
 PedestrianFusionNode::~PedestrianFusionNode()
 {
-    RCLCPP_INFO(this->get_logger(), "Node shutting down - cleaning up TensorRT resources");
+    //RCLCPP_INFO(this->get_logger(), "Node shutting down - cleaning up TensorRT resources");
 
     // Clean up memory buffers (if allocated)
     if (cpu_input_buffer_)
     {
         delete[] cpu_input_buffer_;
         cpu_input_buffer_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up CPU input buffer");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up CPU input buffer");
     }
 
     if (cpu_output_buffer_)
     {
         delete[] cpu_output_buffer_;
         cpu_output_buffer_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up CPU output buffer");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up CPU output buffer");
     }
 
     if (gpu_input_buffer_)
     {
         cudaFree(gpu_input_buffer_);
         gpu_input_buffer_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up GPU input buffer");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up GPU input buffer");
     }
 
     if (gpu_output_buffer_)
     {
         cudaFree(gpu_output_buffer_);
         gpu_output_buffer_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up GPU output buffer");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up GPU output buffer");
     }
 
     // Clean up TensorRT objects
@@ -135,85 +135,85 @@ PedestrianFusionNode::~PedestrianFusionNode()
     {
         delete context_;
         context_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT context");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT context");
     }
 
     if (engine_)
     {
         delete engine_;
         engine_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT engine");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT engine");
     }
 
     if (runtime_)
     {
         delete runtime_;
         runtime_ = nullptr;
-        RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT runtime");
+        //RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT runtime");
     }
 }
 
-void PedestrianFusionNode::camera_detections_callback(
-    const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
-{
-    RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
-    // Temporarily disable fusion functionality
-    /*
-    camera_detections_.clear();
-    for (const auto& detection : detections_msg->detections) {
-        geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.position.x;
-        pose.position.y = detection.bbox.center.position.y;
-        pose.position.z = 0.0; // Assuming ground level
-        camera_detections_.push_back(pose);
-    }
-    fuse_results();
-    */
-}
+// void PedestrianFusionNode::camera_detections_callback(
+//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
+// {
+//     RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
+//     // Temporarily disable fusion functionality
+//     /*
+//     camera_detections_.clear();
+//     for (const auto& detection : detections_msg->detections) {
+//         geometry_msgs::msg::Pose pose;
+//         pose.position.x = detection.bbox.center.position.x;
+//         pose.position.y = detection.bbox.center.position.y;
+//         pose.position.z = 0.0; // Assuming ground level
+//         camera_detections_.push_back(pose);
+//     }
+//     fuse_results();
+//     */
+// }
 
-void PedestrianFusionNode::lidar_detections_callback(
-    const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
-{
-    RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
-    // Completely disable lidar functionality for debugging
-    /*
-    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+// void PedestrianFusionNode::lidar_detections_callback(
+//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
+// {
+//     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
+//     // Completely disable lidar functionality for debugging
+//     /*
+//     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
 
-    // replace with RPLiDAR A1
-    for (const auto& detection : detections_msg->detections) {
-        geometry_msgs::msg::Pose pose;
-        pose.position.x = detection.bbox.center.position.x;
-        pose.position.y = detection.bbox.center.position.y;
-        pose.position.z = 0.0; // Assuming ground level
-        lidar_detections_.push_back(pose);
-    }
-    fuse_results();
-    */
-}
+//     // replace with RPLiDAR A1
+//     for (const auto& detection : detections_msg->detections) {
+//         geometry_msgs::msg::Pose pose;
+//         pose.position.x = detection.bbox.center.position.x;
+//         pose.position.y = detection.bbox.center.position.y;
+//         pose.position.z = 0.0; // Assuming ground level
+//         lidar_detections_.push_back(pose);
+//     }
+//     fuse_results();
+//     */
+// }
 
-void PedestrianFusionNode::fuse_results()
-{
-    RCLCPP_INFO(this->get_logger(), "fuse_results called - disabled for debugging");
-    // Completely disable fusion for debugging
-    /*
-    //TODO: add EKF
-    geometry_msgs::msg::PoseArray poses;
-    poses.header.stamp = this->now();
-    poses.header.frame_id = "base_link";
+// void PedestrianFusionNode::fuse_results()
+// {
+//     RCLCPP_INFO(this->get_logger(), "fuse_results called - disabled for debugging");
+//     // Completely disable fusion for debugging
+//     /*
+//     //TODO: add EKF
+//     geometry_msgs::msg::PoseArray poses;
+//     poses.header.stamp = this->now();
+//     poses.header.frame_id = "base_link";
 
-    // placeholder, merge camera, lidar, and people detections
-    // poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
-    // poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
+//     // placeholder, merge camera, lidar, and people detections
+//     // poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
+//     // poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
 
-    poses.poses = camera_detections_;
+//     poses.poses = camera_detections_;
 
-    pedestrian_pub_->publish(poses);
-    */
-}
+//     pedestrian_pub_->publish(poses);
+//     */
+// }
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
-    RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
+    //RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
 
     try
     {
@@ -254,16 +254,16 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Inference failed");
+            //RCLCPP_WARN(this->get_logger(), "Inference failed");
         }
     }
     catch (cv_bridge::Exception &e)
     {
-        RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
+        //RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
     }
     catch (const std::exception &e)
     {
-        RCLCPP_ERROR(this->get_logger(), "Exception in image callback: %s", e.what());
+        //RCLCPP_ERROR(this->get_logger(), "Exception in image callback: %s", e.what());
     }
 }
 
@@ -274,17 +274,17 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         TrtLogger trt_logger;
 
         // Create TensorRT runtime
-        RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        //RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
         runtime_ = nvinfer1::createInferRuntime(trt_logger);
         if (!runtime_)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+        //RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
 
         // Read engine file
-        RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
+        //RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
         std::ifstream file(engine_path, std::ios::binary);
         if (!file.good())
         {
@@ -299,31 +299,31 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         std::vector<char> engine_data(size);
         file.read(engine_data.data(), size);
         file.close();
-        RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
+        //RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
 
         // Deserialize engine
-        RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
+        //RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
         engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
         if (!engine_)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+        //RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
 
         // Create execution context
-        RCLCPP_INFO(this->get_logger(), "Creating execution context...");
+        //RCLCPP_INFO(this->get_logger(), "Creating execution context...");
         context_ = engine_->createExecutionContext();
         if (!context_)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
+        //RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
 
         // Get tensor information (but don't allocate memory yet)
         int num_io_tensors = engine_->getNbIOTensors();
-        RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
+        //RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
 
         if (num_io_tensors < 2)
         {
@@ -333,20 +333,20 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
 
         input_tensor_name_ = engine_->getIOTensorName(0);
         output_tensor_name_ = engine_->getIOTensorName(1);
-        RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
-        RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
+        //RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
+        //RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
 
         // Get tensor dimensions and log them in detail
         nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
         nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
 
-        RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
+        //RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
         for (int i = 0; i < input_dims.nbDims; ++i)
         {
             RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
         }
 
-        RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
+        //RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
         for (int i = 0; i < output_dims.nbDims; ++i)
         {
             RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
@@ -377,10 +377,10 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
             output_size_ *= output_dims.d[i];
         }
 
-        RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
+        //RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
 
         // Step 7: Allocate GPU and CPU memory
-        RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
+        //RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
         cudaError_t cuda_status;
 
         cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
@@ -389,7 +389,7 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
             RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
+        //RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
 
         cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
         if (cuda_status != cudaSuccess)
@@ -398,10 +398,10 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
             cudaFree(gpu_input_buffer_);
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
+        //RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
 
         // Allocate CPU memory
-        RCLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
+        //CLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
         try
         {
             cpu_input_buffer_ = new float[input_size_];
@@ -441,44 +441,44 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
         return true;
     }
 
-    RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
+    //RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
 
     try
     {
         // Step 8a: Preprocess image
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
         preprocess_image(image, cpu_input_buffer_);
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
 
         // Step 8b: Copy input data to GPU
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
         cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
         if (cuda_status != cudaSuccess)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
 
         // Step 8c: Set tensor addresses for TensorRT 10
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
         if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_))
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
 
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
         if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_))
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
 
         // Step 8d: Check for dynamic shapes and set them if needed
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
         nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
         bool has_dynamic_shapes = false;
         for (int i = 0; i < input_dims.nbDims; ++i)
@@ -492,7 +492,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
 
         if (has_dynamic_shapes)
         {
-            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
+            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
             // Set static shape [1, 3, 640, 640] for dynamic batch size
             nvinfer1::Dims static_dims;
             static_dims.nbDims = 4;
@@ -506,15 +506,15 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
                 RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
                 return false;
             }
-            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
+            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
         }
         else
         {
-            RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
+            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
         }
 
         // Step 8e: Create CUDA stream and run inference
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
         cudaStream_t stream;
         cuda_status = cudaStreamCreate(&stream);
         if (cuda_status != cudaSuccess)
@@ -522,20 +522,20 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
             RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
 
         // Validate context state before inference
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
         if (!context_->allInputDimensionsSpecified())
         {
             RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
             cudaStreamDestroy(stream);
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
 
         // Try legacy executeV2 method for better compatibility with TensorRT 10.3
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
 
         // Prepare bindings array for executeV2
         void *bindings[2];
@@ -543,7 +543,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
         bindings[1] = gpu_output_buffer_; // output tensor
 
         bool status = context_->executeV2(bindings);
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
 
         if (!status)
         {
@@ -553,7 +553,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
         }
 
         // Step 8f: Synchronize to ensure completion
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
         cuda_status = cudaStreamSynchronize(stream);
         if (cuda_status != cudaSuccess)
         {
@@ -561,25 +561,25 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
             cudaStreamDestroy(stream);
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
 
         // Clean up stream
         cudaStreamDestroy(stream);
 
         // Step 8g: Copy output data to CPU
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
         cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
         if (cuda_status != cudaSuccess)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
 
         // Step 8h: Post-process detections
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
-        RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
+        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
 
         RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
 
@@ -755,7 +755,7 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    RCLCPP_DEBUG(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
+    //RCLCPP_DEBUG(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
 
     try
     {
@@ -768,8 +768,8 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-                    leg_detections.size(), duration.count());
+        //RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+        //             leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
@@ -1302,7 +1302,7 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
 
     double bbox_height_pixels = detection.bbox.size_y;
 
-    RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
+    //RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
 
     if (bbox_height_pixels <= 0)
     {
@@ -1315,8 +1315,8 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
     // Clamp to reasonable range
     estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
 
-    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
-                estimated_distance, bbox_height_pixels);
+    //RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
+    //            estimated_distance, bbox_height_pixels);
 
     return estimated_distance;
 }
@@ -1498,9 +1498,9 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         geometry_msgs::msg::PointStamped camera_point;
         tf2::doTransform(base_link_point, camera_point, transform);
 
-        RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
-                    world_point.x, world_point.y, world_point.z,
-                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
+        //RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
+        //            world_point.x, world_point.y, world_point.z,
+        //            camera_point.point.x, camera_point.point.y, camera_point.point.z);
 
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
@@ -1509,8 +1509,8 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
             float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_); // Y=left/right maps to u
             float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v
 
-            RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
-                        fx_, fy_, cx_, cy_, u, v);
+            //RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
+            //            fx_, fy_, cx_, cy_, u, v);
 
             return cv::Point2f(u, v);
         }
@@ -1530,16 +1530,16 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 // Draw trajectory arrows showing predicted movement direction and speed
 void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+    //RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
 
     for (const auto &detection : fused_detections_)
     {
         // Project current position to image coordinates
         cv::Point2f current_pos = project_to_image(detection.pose.position);
 
-        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                    detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
-                    current_pos.x, current_pos.y);
+        //RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+        //            detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
+        //            current_pos.x, current_pos.y);
 
         // Skip if projection failed or point is outside image
         if (current_pos.x < 0 || current_pos.y < 0 ||
@@ -1554,13 +1554,13 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
                             detection.velocity.y * detection.velocity.y +
                             detection.velocity.z * detection.velocity.z);
 
-        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
-                    detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+        //RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
+        //            detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
 
         // Skip if speed is too low (stationary) - temporarily disabled for testing
         if (speed < 0.01)
         { // Very low threshold for testing
-            RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
+            //RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
 
             // Create a default forward arrow for testing
             geometry_msgs::msg::Point future_pos;
@@ -1638,8 +1638,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         velocity_direction.x = detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
         velocity_direction.y = -detection.velocity.x * 100; // Forward movement maps to vertical in image (negative because Y increases down)
 
-        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
-                    velocity_direction.x, velocity_direction.y);
+        //RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
+        //            velocity_direction.x, velocity_direction.y);
 
         // Scale by speed for arrow length
         double arrow_scale = 50.0; // pixels per m/s
@@ -1655,23 +1655,23 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             cv::Point2f proj_direction = future_image_pos - current_pos;
             double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
 
-            RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
-                        proj_direction.x, proj_direction.y, proj_length);
+            //RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
+            //            proj_direction.x, proj_direction.y, proj_length);
 
             // Use projected direction if it's reasonable
             if (proj_length > 5.0 && proj_length < 200.0)
             {
                 arrow_end = current_pos + proj_direction;
-                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+                //RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
             }
             else
             {
-                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+                //RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
             }
         }
         else
         {
-            RCLCPP_INFO(this->get_logger(), "Future projection failed, using direct velocity mapping");
+            RCLCPP_WARN(this->get_logger(), "Future projection failed, using direct velocity mapping");
         }
 
         // Clamp arrow end to image bounds
@@ -1682,8 +1682,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         cv::Point2f final_direction = arrow_end - current_pos;
         double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
 
-        RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
-                    current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+        //RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
+        //            current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
 
         // Only draw if arrow has reasonable length
         if (final_length > 5.0)
@@ -1717,11 +1717,11 @@ int main(int argc, char **argv)
 
     try
     {
-        RCLCPP_INFO(rclcpp::get_logger("main"), "Creating PedestrianFusionNode...");
+        //RCLCPP_INFO(rclcpp::get_logger("main"), "Creating PedestrianFusionNode...");
         auto node = std::make_shared<PedestrianFusionNode>();
-        RCLCPP_INFO(rclcpp::get_logger("main"), "Node created successfully, starting spin...");
+        //RCLCPP_INFO(rclcpp::get_logger("main"), "Node created successfully, starting spin...");
         rclcpp::spin(node);
-        RCLCPP_INFO(rclcpp::get_logger("main"), "Spin completed, shutting down...");
+        //RCLCPP_INFO(rclcpp::get_logger("main"), "Spin completed, shutting down...");
     }
     catch (const std::exception &e)
     {
