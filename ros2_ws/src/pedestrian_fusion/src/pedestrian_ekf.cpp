@@ -120,7 +120,7 @@ geometry_msgs::msg::Point PedestrianEKF::getPosition() const
     return pos;
 }
 
-double PedestrianEKF::getVelocity() const
+geometry_msgs::msg::Vector3 PedestrianEKF::getVelocity() const
 {
     geometry_msgs::msg::Vector3 vel;
     vel.x = x_(2);

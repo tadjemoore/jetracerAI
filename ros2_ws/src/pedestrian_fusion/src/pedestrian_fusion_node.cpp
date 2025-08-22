@@ -1028,12 +1028,12 @@ void PedestrianFusionNode::associate_detections()
 {
     double current_time = this->now().seconds();
 
+    // Association threshold for existing tracks
+    const double association_threshold = 2.0; // meters
+
     // First pass: try to associate with existing tracks
     std::vector<bool> camera_matched(current_camera_detections_.size(), false);
-    std::vector<bool> track_matched(fused_detections_.size(), false);
-
-    // Association threshold for exisiting tracks
-    const double association_threshold = 2.0; // meters
+    std::vector<bool> track_matched(fused_detections_.size(), false);\
 
     for (size_t cam_idx=0; cam_idx < current_camera_detections_.size(); ++cam_idx)
     {
@@ -1042,7 +1042,7 @@ void PedestrianFusionNode::associate_detections()
         const auto& cam_detection = current_camera_detections_[cam_idx];
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
-        cam_point.z = 0.0
+        cam_point.z = 0.0;
 
         double best_distance = association_threshold;
         int best_track_idx =-1;
@@ -1061,7 +1061,7 @@ void PedestrianFusionNode::associate_detections()
                 // Predict to current time
                 double dt = current_time - track.last_update_time;
                 track.ekf.predict(dt);
-                predicted_pos = track.ekf.get_position();
+                predicted_pos = track.ekf.getPosition();
             }
             else
             {
@@ -1097,7 +1097,7 @@ void PedestrianFusionNode::associate_detections()
             {
                 double dt = current_time - track.last_update_time;
                 track.ekf.predict(dt);
-                track.ekf.update(cam_point, R_camera);
+                track.ekf.updateCamera(cam_point, R_camera);
             }
 
             // Try to associate with LiDAR
