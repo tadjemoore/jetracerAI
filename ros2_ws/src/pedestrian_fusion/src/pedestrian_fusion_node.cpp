@@ -1470,7 +1470,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             }
 
             // Draw simple default arrow
-            cv::Point2f direction = future_image_pos - arrow_start;
+            cv::Point2f direction = future_image_pos - current_pos;
             double length = sqrt(direction.x * direction.x + direction.y * direction.y);
 
             if (length < 20)
@@ -1480,16 +1480,16 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
                 direction.y = 0;
             }
 
-            cv::Point2f arrow_end = arrow_start + direction;
+            cv::Point2f arrow_end = current_pos + direction;
             arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
             arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
 
             // Draw arrow line (red color for default arrow)
-            cv::arrowedLine(image, arrow_start, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
 
             // Draw text
-            std::string speed_text = std::to_string(speed).substr(0,4)+"m/s";
-            cv::Point text_pos(static_cast<int>(arrow_start.x + 10), static_cast<int>(arrow_start.y - 10));
+            std::string speed_text = std::to_string(speed).substr(0,4)+ "m/s";
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
             text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
             text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
             cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
@@ -1534,12 +1534,12 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         velocity_direction.y *= speed * arrow_scale / 100.0;
 
         // Calculate arrow end point
-        cv::Point2f arrow_end = arrow_start + velocity_direction;
+        cv::Point2f arrow_end = current_pos + velocity_direction;
 
         // If the direct velocity mapping fails, try using the projected future position
         if (future_image_pos.x >= 0 && future_image_pos.y >= 0)
         {
-            cv::Point2f proj_direction = future_image_pos - arrow_start;
+            cv::Point2f proj_direction = future_image_pos - current_pos;
             double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
 
             RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
@@ -1548,7 +1548,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             // Use projected direction if it's reasonable
             if (proj_length > 5.0 && proj_length < 200.0)
             {
-                arrow_end = arrow_start + proj_direction;
+                arrow_end = current_pos + proj_direction;
                 RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
             }
             else
@@ -1566,21 +1566,21 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
 
         // Calculate final arrow direction and length for display
-        cv::Point2f final_direction = arrow_end - arrow_start;
+        cv::Point2f final_direction = arrow_end - current_pos;
         double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
 
         RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
-                    arrow_start.x, arrow_start_pos.y, arrow_end.x, arrow_end.y, final_length);
+                    current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
 
         // Only draw if arrow has reasonable length
         if (final_length > 5.0)
         {
             // Draw arrow line (blue color for trajectory)
-            cv::arrowedLine(image, arrow_start, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
+            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(255, 0, 0), 3, 8, 0, 0.3);
 
             // Draw speed text near the arrow
             std::string speed_text = std::to_string(speed).substr(0, 4) + " m/s";
-            cv::Point text_pos(static_cast<int>(arrow_start.x + 10), static_cast<int>(arrow_start.y - 10));
+            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
 
             // Ensure text position is within image bounds
             text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
