@@ -24,7 +24,7 @@ PedestrianEKF::PedestrianEKF()
     Q_.setZero();   //update by dt in predict()
 }
 
-void PedestrainEKF::initialize(const geometry_msgs::msg::Point& position, double timestamp)
+void PedestrianEKF::initialize(const geometry_msgs::msg::Point& position, double timestamp)
 {
     // Set initial state: position known, velocity unknown
     x_(0) = position.x;
