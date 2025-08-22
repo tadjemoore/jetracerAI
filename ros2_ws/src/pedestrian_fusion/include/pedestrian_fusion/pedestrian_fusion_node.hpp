@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
@@ -126,13 +127,20 @@ private:
     struct FusedDetection
     {
         geometry_msgs::msg::Pose pose;                    // 3D position in base_link frame
+        geometry_msgs::msg::Vector3 velocity;             // Estimated velocity
         float confidence;                                 // Combined confidence score
-        rclcpp::Time timestamp;                           // Detection timestamp
         bool has_camera_detection;                        // Whether associated with camera
         bool has_lidar_detection;                         // Whether associated with LiDAR
-        int track_id;                                     // Unique tracking ID
+        rclcpp::Time timestamp;                           // Detection timestamp
         std::vector<geometry_msgs::msg::Pose> trajectory; // Historical positions
-        geometry_msgs::msg::Vector3 velocity;             // Estimated velocity
+
+        // Add EKF for state estimation
+        PedestrianEKF ekf;
+        int track_id;
+        double last_update_time;
+        bool ekf_initialized;
+
+        FusedDetection() : ekf_initialized(false), last_update_time(0.0) {}
     };
     std::vector<FusedDetection> fused_detections_;
 

@@ -21,6 +21,7 @@ find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(CUDA REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -50,7 +51,10 @@ find_library(TENSORRT_LIBRARY nvinfer
 )
 include_directories(${TENSORRT_INCLUDE_DIR})
 
-add_executable(pedestrian_fusion_node src/pedestrian_fusion_node.cpp)
+add_executable(pedestrian_fusion_node 
+  src/pedestrian_fusion_node.cpp
+  src/pedestrian_ekf.cpp
+)
 
 ament_target_dependencies(pedestrian_fusion_node
   rclcpp
@@ -76,6 +80,7 @@ target_link_libraries(pedestrian_fusion_node
   jetson-inference
   jetson-utils
   cudart
+  Eigen3:Eigen
 )
 
 # Add minimal version for testing

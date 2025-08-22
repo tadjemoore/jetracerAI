@@ -1026,58 +1026,172 @@ geometry_msgs::msg::Point PedestrianFusionNode::cluster_centroid(const std::vect
 // Associate camera and LiDAR detections
 void PedestrianFusionNode::associate_detections()
 {
-    // Clear old associations
-    fused_detections_.clear();
+    double current_time = this->now().seconds();
 
-    // Create fused detections from camera data
-    for (const auto &cam_detection : current_camera_detections_)
+    // First pass: try to associate with existing tracks
+    std::vector<bool> camera_matched(current_camera_detections_.size(), false);
+    std::vector<bool> track_matched(fused_detections_.size(), false);
+
+    // Association threshold for exisiting tracks
+    const double association_threshold = 2.0; // meters
+
+    for (size_t cam_idx=0; cam_idx < current_camera_detections_.size(); ++cam_idx)
     {
-        FusedDetection fused;
-        fused.has_camera_detection = true;
-        fused.has_lidar_detection = false;
-        fused.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
-        fused.timestamp = this->now();
-        fused.track_id = next_track_id_++;
+        if (camera_matched[cam_idx]) continue;
 
-        // Estimate 3D position from camera detection with improved distance estimation
-        fused.pose = geometry_msgs::msg::Pose();
+        const auto& cam_detection = current_camera_detections_[cam_idx];
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
-        cam_point.z = 0.0;
-        fused.pose.position = cam_point;
+        cam_point.z = 0.0
 
-        // Try to associate with LiDAR detections
-        double min_distance = association_threshold_;
-        int best_lidar_idx = -1;
+        double best_distance = association_threshold;
+        int best_track_idx =-1;
 
-        for (size_t i = 0; i < current_lidar_detections_.size(); ++i)
+        // Find closest existing track
+        for (size_t track_idx = 0; track_idx < fused_detections_.size(); ++track_idx)
         {
-            // Transform LiDAR point to base_link for proper comparison
-            geometry_msgs::msg::Point transformed_lidar_point = transform_lidar_to_base_link(current_lidar_detections_[i]);
-            double dist = calculate_distance_2d(cam_point, transformed_lidar_point);
-            if (dist < min_distance)
+            if (track_matched[track_idx]) continue;
+
+            const auto& track = fused_detections_[track_idx];
+
+            // Use EKF predicted position for association
+            geometry_msgs::msg::Point predicted_pos;
+            if (track.ekf_initialized)
             {
-                min_distance = dist;
-                best_lidar_idx = i;
+                // Predict to current time
+                double dt = current_time - track.last_update_time;
+                track.ekf.predict(dt);
+                predicted_pos = track.ekf.get_position();
+            }
+            else
+            {
+                predicted_pos = track.pose.position;
+            }
+
+            double distance = calculate_distance_2d(cam_point, predicted_pos);
+            if (distance < best_distance)
+            {
+                best_distance = distance;
+                best_track_idx = track_idx;
             }
         }
 
-        if (best_lidar_idx >= 0)
+        if (best_track_idx >= 0)
         {
-            fused.has_lidar_detection = true;
-            // Use transformed LiDAR position as more accurate
-            geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
-            lidar_point.z = 0.0;
-            fused.pose.position = lidar_point;
-            fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
+            // Associate camera detection with this track
+            auto& track = fused_detections_[best_track_idx];
 
-            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection with LiDAR at distance %.2f m", min_distance);
+            // Camera measurement noise, higher uncertainty than LiDAR
+            Eigen::Matrix2d R_camera;
+            R_camera.setZero();
+            R_camera(0, 0) = 0.5; // 50cm std dev in x
+            R_camera(1, 1) = 0.5; // 50cm std dev in y
+
+            // Update EKF with new measurement
+            if (!track.ekf_initialized)
+            {
+                track.ekf.initialize(cam_point, current_time);
+                track.ekf_initialized = true;
+            }
+            else
+            {
+                double dt = current_time - track.last_update_time;
+                track.ekf.predict(dt);
+                track.ekf.update(cam_point, R_camera);
+            }
+
+            // Try to associate with LiDAR
+            double min_lidar_distance = 1.0; // meters
+            int best_lidar_idx = -1;
+
+            for (size_t lidar_idx = 0; lidar_idx < current_lidar_detections_.size(); ++lidar_idx)
+            {
+                geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(current_lidar_detections_[lidar_idx]);
+                lidar_point.z = 0.0;
+
+                double lidar_distance = calculate_distance_2d(track.ekf.getPosition(), lidar_point);
+                if (lidar_distance < min_lidar_distance)
+                {
+                    min_lidar_distance = lidar_distance;
+                    best_lidar_idx = lidar_idx;
+                }
+            }
+
+            if (best_lidar_idx >= 0)
+            {
+                // Update with LiDAR measurement, more accurate
+                geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
+                lidar_point.z = 0.0;
+
+                Eigen::Matrix2d R_lidar;
+                R_lidar.setZero();
+                R_lidar(0, 0) = 0.1; // 10cm std dev in x
+                R_lidar(1, 1) = 0.1; // 10cm std dev in y
+
+
+                // Update EKF with LiDAR measurement
+                track.ekf.updateLidar(lidar_point, R_lidar);
+                track.has_lidar_detection = true;
+
+                RCLCPP_DEBUG(this->get_logger(), "Also associated LiDAR detection with track %d at distance %.2f m",
+                             track.track_id, min_lidar_distance);
+            }
+
+            // Update track with EKF estimates
+            track.pose.position = track.ekf.get_position();
+            track.velocity = track.ekf.get_velocity();
+            track.confidence = cam_detection.resultes.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+            track.has_camera_detection = true;
+            track.timestamp = this->now();
+            track.last_update_time = current_time;
+
+            camera_matched[cam_idx] = true;
+            track_matched[best_track_idx] = true;
+
+            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection %zu with existing track %d at distance %.2f m",
+                         cam_idx, track.track_id, best_distance);
         }
-
-        fused_detections_.push_back(fused);
     }
 
-    RCLCPP_INFO(this->get_logger(), "Created %zu fused detections", fused_detections_.size());
+    // Create new tracks for unmatched camera detections
+    for (size_t cam_idx = 0; cam_idx < current_camera_detections_.size(); ++cam_idx)
+    {
+        if (camera_matched[cam_idx]) continue;
+
+        const auto &cam_detection = current_camera_detections_[cam_idx];
+        
+        PedestrianTrack new_track;
+        new_track.track_id = next_track_id_++;
+        new_track.has_camera_detection = true;
+        new_track.has_lidar_detection = false;
+        new_track.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
+        new_track.timestamp = this->now();
+        new_track.last_update_time = current_time;
+
+        geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
+        double estimated_distance = estimate_distance_from_bbox(cam_detection);
+        cam_point.z = 0.0;
+
+        new_track.ekf.initialize(cam_point, current_time);
+        new_track.ekf_initialized = true;
+        new_track.pose.position = cam_point;
+        new_track.velocity.x = geometry_msgs::msg::Vector3(); // Start with zero velocity
+
+        fused_detections_.push_back(new_track);
+    }
+
+    // Remove old tracks that haven't been updated
+    auto current_ros_time = this->now();
+    fused_detections_.erase(
+        std::remove_if(fused_detections_.begin(), fused_detections_.end(),
+        [this, current_ros_time](const FusedDetections& detection) {
+            double age = (current_ros_time - detection.timestamp).seconds();
+            return age > track_timeout_;
+        }),
+        fused_detections_.end()
+    );
+
+    RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
 }
 
 // Transform camera detection to base_link coordinates using TF2
