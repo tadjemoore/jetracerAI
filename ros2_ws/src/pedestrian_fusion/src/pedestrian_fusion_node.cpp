@@ -1043,6 +1043,7 @@ void PedestrianFusionNode::associate_detections()
         fused.pose = geometry_msgs::msg::Pose();
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
+        cam_point.z = 0.0;
         fused.pose.position = cam_point;
 
         // Try to associate with LiDAR detections
@@ -1065,7 +1066,9 @@ void PedestrianFusionNode::associate_detections()
         {
             fused.has_lidar_detection = true;
             // Use transformed LiDAR position as more accurate
-            fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
+            geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(curren_lidar_detections_[best_lidar_idx]);
+            lidar_point.z = 0.0;
+            fused.pose.position = lidar_point;
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
 
             RCLCPP_DEBUG(this->get_logger(), "Associated camera detection with LiDAR at distance %.2f m", min_distance);
@@ -1241,7 +1244,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 
             detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
             detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
-            detection.velocity.z = (current_pos.position.z - previous_pos.position.z) / dt;
+            detection.velocity.z = 0.0;
 
             // Apply simple smoothing filter to reduce noise
             static const double alpha = 0.3; // Smoothing factor
@@ -1250,11 +1253,11 @@ void PedestrianFusionNode::update_pedestrian_tracks()
                 auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
                 double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
-                double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
+                double prev_vz = 0.0;
 
                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
-                detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
+                detection.velocity.z = 0.0;
             }
         }
         else
@@ -1300,7 +1303,7 @@ void PedestrianFusionNode::predict_trajectories()
             // Apply constant velocity model
             future_pose.position.x += detection.velocity.x * t;
             future_pose.position.y += detection.velocity.y * t;
-            future_pose.position.z += detection.velocity.z * t;
+            future_pose.position.z += 0.0;
 
             // Add some uncertainty bounds (not visualized, but available for planning)
             trajectories_msg.poses.push_back(future_pose);
