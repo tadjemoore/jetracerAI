@@ -12,7 +12,7 @@ public:
     PedestrianEKF();
 
     //Init filter with first measurement
-    void initialize(const geometry_msgs::msg::Point& posititon, double timestamp);
+    void initialize(const geometry_msgs::msg::Point& position, double timestamp);
 
     // Predict step (time update)
     void predict(double dt);
