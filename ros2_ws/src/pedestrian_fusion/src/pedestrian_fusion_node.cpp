@@ -1043,7 +1043,6 @@ void PedestrianFusionNode::associate_detections()
         fused.pose = geometry_msgs::msg::Pose();
         double estimated_distance = estimate_distance_from_bbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transform_camera_to_base_link(cam_detection, estimated_distance);
-        cam_point.z=0.0;
         fused.pose.position = cam_point;
 
         // Try to associate with LiDAR detections
@@ -1065,10 +1064,8 @@ void PedestrianFusionNode::associate_detections()
         if (best_lidar_idx >= 0)
         {
             fused.has_lidar_detection = true;
-            geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
-            lidar_point.z = 0.0;
             // Use transformed LiDAR position as more accurate
-            fused.pose.position = lidar_point;
+            fused.pose.position = transform_lidar_to_base_link(current_lidar_detections_[best_lidar_idx]);
             fused.confidence = std::min(1.0f, fused.confidence + 0.3f); // Boost confidence for fusion
 
             RCLCPP_DEBUG(this->get_logger(), "Associated camera detection with LiDAR at distance %.2f m", min_distance);
@@ -1244,7 +1241,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 
             detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
             detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
-            detection.velocity.z = 0.0;
+            detection.velocity.z = (current_pos.position.z - previous_pos.position.z) / dt;
 
             // Apply simple smoothing filter to reduce noise
             static const double alpha = 0.3; // Smoothing factor
@@ -1253,11 +1250,11 @@ void PedestrianFusionNode::update_pedestrian_tracks()
                 auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
                 double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
-                double prev_vz = 0.0;
+                double prev_vz = (previous_pos.position.z - prev_prev_pos.position.z) / dt;
 
                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
-                detection.velocity.z = 0.0;
+                detection.velocity.z = alpha * detection.velocity.z + (1.0 - alpha) * prev_vz;
             }
         }
         else
@@ -1303,7 +1300,7 @@ void PedestrianFusionNode::predict_trajectories()
             // Apply constant velocity model
             future_pose.position.x += detection.velocity.x * t;
             future_pose.position.y += detection.velocity.y * t;
-            future_pose.position.z += 0.0;
+            future_pose.position.z += detection.velocity.z * t;
 
             // Add some uncertainty bounds (not visualized, but available for planning)
             trajectories_msg.poses.push_back(future_pose);
@@ -1391,7 +1388,7 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
         if (camera_point.point.x > 0.1)
-        {   // Avoid division by zero and behind camera (X=forward)
+        {                                                                                             // Avoid division by zero and behind camera (X=forward)
             float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_); // Y=left/right maps to u
             float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v
 
@@ -1421,24 +1418,24 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
     for (const auto &detection : fused_detections_)
     {
         // Project current position to image coordinates
-        geometry_msgs::msg::Point ground_point = detection.pose.position;
-        ground_point.z = 0.0;
-        cv::Point2d arrow_start = project_to_image(ground_point);
+        cv::Point2f current_pos = project_to_image(detection.pose.position);
 
         RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
                     detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
-                    arrow_start.x, arrow_start.y);
+                    current_pos.x, current_pos.y);
 
         // Skip if projection failed or point is outside image
-        if (arrow_start.x < 0 || arrow_start.y < 0 ||
-            arrow_start.x >= image.cols || arrow_start.y >= image.rows)
+        if (current_pos.x < 0 || current_pos.y < 0 ||
+            current_pos.x >= image.cols || current_pos.y >= image.rows)
         {
             RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
             continue;
         }
 
         // Calculate speed (magnitude of velocity vector)
-        double speed = std::sqrt(detection.velocity.x*detection.velocity.x + detection.velocity.y*detection.velocity.y);
+        double speed = sqrt(detection.velocity.x * detection.velocity.x +
+                            detection.velocity.y * detection.velocity.y +
+                            detection.velocity.z * detection.velocity.z);
 
         RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
                     detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
@@ -1449,11 +1446,10 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
 
             // Create a default forward arrow for testing
-            double arrow_scale = 1.5; // 1.5 meters ahead
             geometry_msgs::msg::Point future_pos;
-            future_pos.x = detection.pose.position.x + detection.velocity.linear.x * arrow_scale;
-            future_pos.y = detection.pose.position.y + detection.velocity.linear.y * arrow_scale;
-            future_pos.z = 0.0;
+            future_pos.x = detection.pose.position.x + 1.0; // 1 meter forward
+            future_pos.y = detection.pose.position.y;
+            future_pos.z = detection.pose.position.z;
 
             // Project future position to image coordinates
             cv::Point2f future_image_pos = project_to_image(future_pos);
@@ -1488,7 +1484,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
 
             // Draw text
-            std::string speed_text = std::to_string(speed).substr(0,4)+ "m/s";
+            std::string speed_text = "static";
             cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
             text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
             text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
