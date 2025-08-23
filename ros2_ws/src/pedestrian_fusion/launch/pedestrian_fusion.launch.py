@@ -18,7 +18,7 @@ def generate_launch_description():
         name="usb_camera",
         parameters=[{
             'video_device': '/dev/video0',
-                'image_size': [640, 480],
+                #'image_size': [640, 480],
                 'frame_rate': 30.0
             }],
             output="screen"

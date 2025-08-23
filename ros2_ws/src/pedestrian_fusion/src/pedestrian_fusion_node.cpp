@@ -17,13 +17,38 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     cpu_input_buffer_ = nullptr;
     cpu_output_buffer_ = nullptr;
 
+    // Intialize avoidance system
+    avoidance_system_ = std::make_unique<PedestrianAvoidance>();
+
+    // Avoidance parameters
+    avoidance_enabled_ = this->declare_parameter("avoidance_enabled", true);
+    vehicle_max_speed_ = this->declare_parameter("vehicle_max_speed", 2.0); // m/s
+    avoidance_update_rate_ = this->declare_parameter("avoidance_update_rate", 20.0); // Hz
+
+    // Configure avoidance system
+    double safe_distance = this->declare_parameter("safe_distance", 3.0); // meters
+    double emergency_distance = this->declare_parameter("emergency_distance", 1.0); // meters
+    double max_deceleration = this->declare_parameter("max_deceleration", 4.0); // m/s^2
+    double lateral_gain = this->declare_parameter("lateral_avoidance_gain", 2.0); // gain
+
+    avoidance_system_->setParameters(safe_distance, emergency_distance, max_deceleration, lateral_gain);
+
+    // Initialize vehicle state
+    current_vehicle_state_.position.x = 0.0;
+    current_vehicle_state_.position.y = 0.0;
+    current_vehicle_state_.velocity.x = 0.0;
+    current_vehicle_state_.velocity.y = 0.0;
+    current_vehicle_state_.heading = 0.0;
+    current_vehicle_state_.speed = 0.0;
+
+    // TRT parameters
     input_size_ = 0;
     output_size_ = 0;
-    input_width_ = 640; // YOLOv8 standard input size
+    input_width_ = 640; // YOLO standard input size
     input_height_ = 640;
 
-    confidence_threshold_ = 0.5f;
-    nms_threshold_ = 0.4f;
+    confidence_threshold_ = this->declare_parameter("confidence_threshold", 0.25f);
+    nms_threshold_ = this->declare_parameter("nms_threshold", 0.45f);
 
     // LiDAR processing parameters
     leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
@@ -39,24 +64,20 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     next_track_id_ = 1;
     track_timeout_ = 2.0; // 2 seconds before track is lost
 
-    // DBSCAN parameters for LiDAR clustering
-    // dbscan_eps_ = 0.15;           // 15cm maximum distance between points in a cluster
-    // dbscan_min_points_ = 3;       // Minimum 3 points required to form a cluster
-
     //RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
 
     // Load TensorRT engine using our working method
-    std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
+    std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     if (load_engine(engine_path))
     {
         //RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
     }
     else
     {
-        //RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
+        RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
     }
 
-    // camera intrinsics (example, replace with calibration)
+    // Camera intrinsics (example, replace with calibration)
     fx_ = 615.0;
     fy_ = 615.0;
     cx_ = 320.0; // Half of 640 (image width)
@@ -65,25 +86,43 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
-    // subscribe to camera images for inference
+    // Subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
         "/image_raw", 10,
         std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
 
-    // subscribe to LiDAR scans for leg detection
+    // Subscribe to LiDAR scans for leg detection
     lidar_scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
         std::bind(&PedestrianFusionNode::lidar_scan_callback, this, std::placeholders::_1));
 
-    // detections publisher
+    // Pedestrian avoidance subscriptions
+    cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
+        "/cmd_vel", 10,
+        std::bind(&PedestrianFusionNode::cmd_vel_callback, this, std::placeholders::_1));
+    vehicle_state_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+        "/vehicle_state", 10,
+        std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
+
+    // Detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
 
-    // annotated image publisher for visualization
+    // Annotated image publisher for visualization
     annotated_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("/annotated_image", rclcpp::QoS(10));
 
-    // pedestrian tracking publishers
+    // Pedestrian tracking publishers
     pedestrian_tracks_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/pedestrian_tracks", rclcpp::QoS(10));
     predicted_trajectories_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/predicted_trajectories", rclcpp::QoS(10));
+
+    // Pedestrian avoidance publishers
+    safe_cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/safe_cmd_vel", rclcpp::QoS(10));
+    emergency_stop_pub_ = this->create_publisher<std_msgs::msg::Bool>("/emergency_stop", rclcpp::QoS(10));
+    avoidance_viz_pub_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("/avoidance_visualization", rclcpp::QoS(10));
+
+    // Avoidance timer
+    auto timer_period = std::chrono::milliseconds(static_cast<int>(1000.0 / avoidance_update_rate_));
+    avoidance_timer_ = this->create_wall_timer(
+        timer_period, std::bind(&PedestrianFusionNode::avoidance_timer_callback, this));
 
     //RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     //RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
@@ -96,6 +135,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
+
 
 PedestrianFusionNode::~PedestrianFusionNode()
 {
@@ -152,64 +192,6 @@ PedestrianFusionNode::~PedestrianFusionNode()
         //RCLCPP_INFO(this->get_logger(), "Cleaned up TensorRT runtime");
     }
 }
-
-// void PedestrianFusionNode::camera_detections_callback(
-//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
-// {
-//     RCLCPP_INFO(this->get_logger(), "Received camera detections with %zu detections", detections_msg->detections.size());
-//     // Temporarily disable fusion functionality
-//     /*
-//     camera_detections_.clear();
-//     for (const auto& detection : detections_msg->detections) {
-//         geometry_msgs::msg::Pose pose;
-//         pose.position.x = detection.bbox.center.position.x;
-//         pose.position.y = detection.bbox.center.position.y;
-//         pose.position.z = 0.0; // Assuming ground level
-//         camera_detections_.push_back(pose);
-//     }
-//     fuse_results();
-//     */
-// }
-
-// void PedestrianFusionNode::lidar_detections_callback(
-//     const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg)
-// {
-//     RCLCPP_INFO(this->get_logger(), "Received lidar detections with %zu detections", detections_msg->detections.size());
-//     // Completely disable lidar functionality for debugging
-//     /*
-//     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
-
-//     // replace with RPLiDAR A1
-//     for (const auto& detection : detections_msg->detections) {
-//         geometry_msgs::msg::Pose pose;
-//         pose.position.x = detection.bbox.center.position.x;
-//         pose.position.y = detection.bbox.center.position.y;
-//         pose.position.z = 0.0; // Assuming ground level
-//         lidar_detections_.push_back(pose);
-//     }
-//     fuse_results();
-//     */
-// }
-
-// void PedestrianFusionNode::fuse_results()
-// {
-//     RCLCPP_INFO(this->get_logger(), "fuse_results called - disabled for debugging");
-//     // Completely disable fusion for debugging
-//     /*
-//     //TODO: add EKF
-//     geometry_msgs::msg::PoseArray poses;
-//     poses.header.stamp = this->now();
-//     poses.header.frame_id = "base_link";
-
-//     // placeholder, merge camera, lidar, and people detections
-//     // poses.poses.insert(poses.poses.end(), camera_detections_.begin(), camera_detections_.end());
-//     // poses.poses.insert(poses.poses.end(), lidar_detections_.begin(), lidar_detections_.end());
-
-//     poses.poses = camera_detections_;
-
-//     pedestrian_pub_->publish(poses);
-//     */
-// }
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
@@ -271,329 +253,454 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
 {
     try
     {
-        TrtLogger trt_logger;
-
-        // Create TensorRT runtime
-        //RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
-        runtime_ = nvinfer1::createInferRuntime(trt_logger);
-        if (!runtime_)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
-
         // Read engine file
-        //RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
         std::ifstream file(engine_path, std::ios::binary);
         if (!file.good())
         {
             RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
             return false;
         }
-
+        
         file.seekg(0, std::ios::end);
         size_t size = file.tellg();
         file.seekg(0, std::ios::beg);
 
-        std::vector<char> engine_data(size);
-        file.read(engine_data.data(), size);
+        std::vector<char> trt_model_stream(size);
+        file.read(trt_model_stream.data(), size);
         file.close();
-        //RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
 
-        // Deserialize engine
-        //RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
-        engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
-        if (!engine_)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
+        // Create TRT runtime and engine
+        runtime_ = nvinfer1::createInferRuntime(TrtLogger());
+        if (!runtime_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
             return false;
         }
-        //RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+        
+        engine_ = runtime_->deserializeCudaEngine(trt_model_stream.data(), size);
+        if (!engine_) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize TRT engine");
+            return false;
+        }
 
-        // Create execution context
-        //RCLCPP_INFO(this->get_logger(), "Creating execution context...");
         context_ = engine_->createExecutionContext();
-        if (!context_)
-        {
+        if (!context_) {
             RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
             return false;
         }
-        //RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
 
-        // Get tensor information (but don't allocate memory yet)
-        int num_io_tensors = engine_->getNbIOTensors();
-        //RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
+        // Get input/output tensor info for YOLO 11
+        int num_bindings = engine_->getNbBindings();
+        RCLCPP_INFO(this->get_logger(), "Engine has %d bindings", num_bindings);
 
-        if (num_io_tensors < 2)
+        for (int i = 0; i < num_bindings; ++i)
         {
-            RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
-            return false;
+            const char* name = engine_->getBindingName(i);
+            auto dims = engine_->getBindingDimensions(i);
+            bool is_input = engine_->bindingIsInput(i);
+
+            RCLCPP_INFO(this->get_logger(), "Binding %d: name=%s, is_input=%d, dims=[", i, name, is_input);
+
+            if (is_input) {
+                input_tensor_name_ = name;
+                // YOLOv11 expects [1, 3, 640, 640] with dynamic batch
+                input_width_ = 640;
+                input_height_ = 640;
+                input_size_ = 1 * 3 * input_width_ * input_height_; // batch=1 channels=3
+            } else {
+                output_tensor_name_ = name;
+                output_size_ = 1 * 84 * 8400; // YOLOv11 output size
+            }
         }
 
-        input_tensor_name_ = engine_->getIOTensorName(0);
-        output_tensor_name_ = engine_->getIOTensorName(1);
-        //RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
-        //RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
+        // Allocate memory buffers (CPU and GPU)
+        cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+        cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
 
-        // Get tensor dimensions and log them in detail
-        nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
-        nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
+        cpu_input_buffer_ = new float[input_size_];
+        cpu_output_buffer_ = new float[output_size_];
 
-        //RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
-        for (int i = 0; i < input_dims.nbDims; ++i)
-        {
-            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
-        }
-
-        //RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
-        for (int i = 0; i < output_dims.nbDims; ++i)
-        {
-            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
-        }
-
-        // Verify expected input format [1, 3, 640, 640]
-        if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3)
-        {
-            input_width_ = input_dims.d[3];
-            input_height_ = input_dims.d[2];
-            RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
-        }
-        else
-        {
-            RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
-        }
-
-        // Calculate tensor sizes
-        input_size_ = 1;
-        for (int i = 0; i < input_dims.nbDims; ++i)
-        {
-            input_size_ *= input_dims.d[i];
-        }
-
-        output_size_ = 1;
-        for (int i = 0; i < output_dims.nbDims; ++i)
-        {
-            output_size_ *= output_dims.d[i];
-        }
-
-        //RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
-
-        // Step 7: Allocate GPU and CPU memory
-        //RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
-        cudaError_t cuda_status;
-
-        cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
-        if (cuda_status != cudaSuccess)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
-
-        cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
-        if (cuda_status != cudaSuccess)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
-            cudaFree(gpu_input_buffer_);
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
-
-        // Allocate CPU memory
-        //CLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
-        try
-        {
-            cpu_input_buffer_ = new float[input_size_];
-            cpu_output_buffer_ = new float[output_size_];
-            RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
-        }
-        catch (const std::bad_alloc &e)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
-            cudaFree(gpu_input_buffer_);
-            cudaFree(gpu_output_buffer_);
-            return false;
-        }
-
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
-
+        RCLCPP_INFO(this->get_logger(), "Allocated GPU and CPU buffers for inference");
         return true;
-    }
-    catch (const std::exception &e)
-    {
+    } 
+    catch (const std::exception &e) {
         RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
         return false;
-    }
-    catch (...)
-    {
-        RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
-        return false;
-    }
+
+        // TrtLogger trt_logger;
+
+        // // Create TensorRT runtime
+        // //RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        // runtime_ = nvinfer1::createInferRuntime(trt_logger);
+        // if (!runtime_)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+        //     return false;
+        // }
+        // //RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+
+        // // Read engine file
+        // //RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
+        // std::ifstream file(engine_path, std::ios::binary);
+        // if (!file.good())
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
+        //     return false;
+        // }
+
+        // file.seekg(0, std::ios::end);
+        // size_t size = file.tellg();
+        // file.seekg(0, std::ios::beg);
+
+        // std::vector<char> engine_data(size);
+        // file.read(engine_data.data(), size);
+        // file.close();
+        // //RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
+
+        // // Deserialize engine
+        // //RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
+        // engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+        // if (!engine_)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
+        //     return false;
+        // }
+        // //RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
+
+        // // Create execution context
+        // //RCLCPP_INFO(this->get_logger(), "Creating execution context...");
+        // context_ = engine_->createExecutionContext();
+        // if (!context_)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
+        //     return false;
+        // }
+        // //RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
+
+        // // Get tensor information (but don't allocate memory yet)
+        // int num_io_tensors = engine_->getNbIOTensors();
+        // //RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
+
+        // if (num_io_tensors < 2)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
+        //     return false;
+        // }
+
+        // input_tensor_name_ = engine_->getIOTensorName(0);
+        // output_tensor_name_ = engine_->getIOTensorName(1);
+        // //RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
+        // //RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
+
+        // // Get tensor dimensions and log them in detail
+        // nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
+        // nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
+
+        // //RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
+        // for (int i = 0; i < input_dims.nbDims; ++i)
+        // {
+        //     RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
+        // }
+
+        // //RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
+        // for (int i = 0; i < output_dims.nbDims; ++i)
+        // {
+        //     RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
+        // }
+
+        // // Verify expected input format [1, 3, 640, 640]
+        // if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3)
+        // {
+        //     input_width_ = input_dims.d[3];
+        //     input_height_ = input_dims.d[2];
+        //     RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
+        // }
+        // else
+        // {
+        //     RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
+        // }
+
+        // // Calculate tensor sizes
+        // input_size_ = 1;
+        // for (int i = 0; i < input_dims.nbDims; ++i)
+        // {
+        //     input_size_ *= input_dims.d[i];
+        // }
+
+        // output_size_ = 1;
+        // for (int i = 0; i < output_dims.nbDims; ++i)
+        // {
+        //     output_size_ *= output_dims.d[i];
+        // }
+
+        // //RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
+
+        // // Step 7: Allocate GPU and CPU memory
+        // //RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
+        // cudaError_t cuda_status;
+
+        // cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+        // if (cuda_status != cudaSuccess)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
+        //     return false;
+        // }
+        // //RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
+
+        // cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+        // if (cuda_status != cudaSuccess)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
+        //     cudaFree(gpu_input_buffer_);
+        //     return false;
+        // }
+        // //RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
+
+        // // Allocate CPU memory
+        // //CLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
+        // try
+        // {
+        //     cpu_input_buffer_ = new float[input_size_];
+        //     cpu_output_buffer_ = new float[output_size_];
+        //     RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
+        // }
+        // catch (const std::bad_alloc &e)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
+        //     cudaFree(gpu_input_buffer_);
+        //     cudaFree(gpu_output_buffer_);
+        //     return false;
+        // }
+
+        // RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
+
+        // return true;
+    // catch (const std::exception &e)
+    // {
+    //     RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
+    //     return false;
+    // }
+    // catch (...)
+    // {
+    //     RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
+    //     return false;
+     }
 }
 
 bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections)
 {
-    if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_)
-    {
-        RCLCPP_WARN(this->get_logger(), "TensorRT not properly initialized - skipping inference");
-        detections.clear();
-        return true;
-    }
+    // if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_)
+    // {
+    //     RCLCPP_WARN(this->get_logger(), "TensorRT not properly initialized - skipping inference");
+    //     detections.clear();
+    //     return true;
+    // }
 
     //RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
 
     try
     {
-        // Step 8a: Preprocess image
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
-        preprocess_image(image, cpu_input_buffer_);
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
+        // Set dynamic input shape
+        auto input_dims = nvinfer1::Dims4{1, 3, input_height_, input_width_};
+        context_->setBindingDimensions(0, input_dims);
 
-        // Step 8b: Copy input data to GPU
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
+        if (!context_->allInputDimensionsSpecified())
+        {
+            RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified after setting dynamic shape");
+            return false;
+        }
+
+        // Preprocess image
+        preprocess_image(image, cpu_input_buffer_);
+
+        // Copy input data to GPU
         cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
         if (cuda_status != cudaSuccess)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
 
-        // Step 8c: Set tensor addresses for TensorRT 10
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
-        if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_))
+        // Prepare bindings
+        void* bindings[] = {gpu_input_buffer_, gpu_output_buffer_};
+
+        // Execute inference
+        bool success = context_->enqueueV2(bindings);
+        if (!success)
         {
-            RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
-
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
-        if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_))
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
-
-        // Step 8d: Check for dynamic shapes and set them if needed
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
-        nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
-        bool has_dynamic_shapes = false;
-        for (int i = 0; i < input_dims.nbDims; ++i)
-        {
-            if (input_dims.d[i] == -1)
-            {
-                has_dynamic_shapes = true;
-                RCLCPP_WARN(this->get_logger(), "Dynamic shape detected at dimension %d", i);
-            }
-        }
-
-        if (has_dynamic_shapes)
-        {
-            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
-            // Set static shape [1, 3, 640, 640] for dynamic batch size
-            nvinfer1::Dims static_dims;
-            static_dims.nbDims = 4;
-            static_dims.d[0] = 1;   // batch size
-            static_dims.d[1] = 3;   // channels
-            static_dims.d[2] = 640; // height
-            static_dims.d[3] = 640; // width
-
-            if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims))
-            {
-                RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
-                return false;
-            }
-            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
-        }
-        else
-        {
-            //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
-        }
-
-        // Step 8e: Create CUDA stream and run inference
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
-        cudaStream_t stream;
-        cuda_status = cudaStreamCreate(&stream);
-        if (cuda_status != cudaSuccess)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
-
-        // Validate context state before inference
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
-        if (!context_->allInputDimensionsSpecified())
-        {
-            RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
-            cudaStreamDestroy(stream);
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
-
-        // Try legacy executeV2 method for better compatibility with TensorRT 10.3
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
-
-        // Prepare bindings array for executeV2
-        void *bindings[2];
-        bindings[0] = gpu_input_buffer_;  // input tensor
-        bindings[1] = gpu_output_buffer_; // output tensor
-
-        bool status = context_->executeV2(bindings);
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
-
-        if (!status)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Legacy executeV2 inference execution failed");
-            cudaStreamDestroy(stream);
+            RCLCPP_ERROR(this->get_logger(), "Failed to execute inference");
             return false;
         }
 
-        // Step 8f: Synchronize to ensure completion
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
-        cuda_status = cudaStreamSynchronize(stream);
-        if (cuda_status != cudaSuccess)
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to synchronize CUDA stream: %s", cudaGetErrorString(cuda_status));
-            cudaStreamDestroy(stream);
-            return false;
-        }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
-
-        // Clean up stream
-        cudaStreamDestroy(stream);
-
-        // Step 8g: Copy output data to CPU
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
+        // Copy output data back to CPU
         cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
         if (cuda_status != cudaSuccess)
         {
-            RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
+            RCLCPP_ERROR(this->get_logger(), "Failed to copy output data to CPU: %s", cudaGetErrorString(cuda_status));
             return false;
         }
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
 
-        // Step 8h: Post-process detections
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
+        // Post-Process detections (YOLO11n format)
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
-        //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
 
-        RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
-
+        RCLCPP_INFO(this->get_logger(), "Inference completed, found %zu detections", detections.size());
         return true;
     }
     catch (const std::exception &e)
     {
         RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
         return false;
-    }
-    catch (...)
-    {
-        RCLCPP_ERROR(this->get_logger(), "Unknown exception during inference");
-        return false;
+
+
+    // --------IGNORE-------
+        //     // Step 8a: Preprocess image
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
+        //     preprocess_image(image, cpu_input_buffer_);
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
+
+        //     // Step 8b: Copy input data to GPU
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
+        //     cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
+        //     if (cuda_status != cudaSuccess)
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
+
+        //     // Step 8c: Set tensor addresses for TensorRT 10
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
+        //     if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_))
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
+
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
+        //     if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_))
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
+
+        //     // Step 8d: Check for dynamic shapes and set them if needed
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
+        //     nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
+        //     bool has_dynamic_shapes = false;
+        //     for (int i = 0; i < input_dims.nbDims; ++i)
+        //     {
+        //         if (input_dims.d[i] == -1)
+        //         {
+        //             has_dynamic_shapes = true;
+        //             RCLCPP_WARN(this->get_logger(), "Dynamic shape detected at dimension %d", i);
+        //         }
+        //     }
+
+        //     if (has_dynamic_shapes)
+        //     {
+        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
+        //         // Set static shape [1, 3, 640, 640] for dynamic batch size
+        //         nvinfer1::Dims static_dims;
+        //         static_dims.nbDims = 4;
+        //         static_dims.d[0] = 1;   // batch size
+        //         static_dims.d[1] = 3;   // channels
+        //         static_dims.d[2] = 640; // height
+        //         static_dims.d[3] = 640; // width
+
+        //         if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims))
+        //         {
+        //             RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
+        //             return false;
+        //         }
+        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
+        //     }
+        //     else
+        //     {
+        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
+        //     }
+
+        //     // Step 8e: Create CUDA stream and run inference
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
+        //     cudaStream_t stream;
+        //     cuda_status = cudaStreamCreate(&stream);
+        //     if (cuda_status != cudaSuccess)
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
+
+        //     // Validate context state before inference
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
+        //     if (!context_->allInputDimensionsSpecified())
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
+        //         cudaStreamDestroy(stream);
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
+
+        //     // Try legacy executeV2 method for better compatibility with TensorRT 10.3
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
+
+        //     // Prepare bindings array for executeV2
+        //     void *bindings[2];
+        //     bindings[0] = gpu_input_buffer_;  // input tensor
+        //     bindings[1] = gpu_output_buffer_; // output tensor
+
+        //     bool status = context_->executeV2(bindings);
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
+
+        //     if (!status)
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Legacy executeV2 inference execution failed");
+        //         cudaStreamDestroy(stream);
+        //         return false;
+        //     }
+
+        //     // Step 8f: Synchronize to ensure completion
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
+        //     cuda_status = cudaStreamSynchronize(stream);
+        //     if (cuda_status != cudaSuccess)
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to synchronize CUDA stream: %s", cudaGetErrorString(cuda_status));
+        //         cudaStreamDestroy(stream);
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
+
+        //     // Clean up stream
+        //     cudaStreamDestroy(stream);
+
+        //     // Step 8g: Copy output data to CPU
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
+        //     cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
+        //     if (cuda_status != cudaSuccess)
+        //     {
+        //         RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
+        //         return false;
+        //     }
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
+
+        //     // Step 8h: Post-process detections
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
+        //     postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
+        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
+
+        //     RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
+
+        //     return true;
+        // }
+        // catch (const std::exception &e)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
+        //     return false;
+        // }
+        // catch (...)
+        // {
+        //     RCLCPP_ERROR(this->get_logger(), "Unknown exception during inference");
+        //     return false;
     }
 }
 
@@ -620,136 +727,204 @@ void PedestrianFusionNode::preprocess_image(const cv::Mat &image, float *input_d
     }
 }
 
-// YOLOv8 postprocessing with person filtering
+// YOLOv11 postprocessing with person filtering
 void PedestrianFusionNode::postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height)
 {
     detections.clear();
 
-    // YOLOv8 output format: [1, 84, 8400] where 84 = 4 (bbox) + 80 (classes)
-    int num_classes = 80;
-    int num_detections = 8400; // Standard YOLOv8 detection count
+    // YOLO11n output format: [1, 84, 8400]
+    // 84 = 4 (bbox; cx, cy, w, h) + 80 (class scores)
+    // 8400 = total number of anchor points
+    const int num_detections = 8400;
+    const int num_classes = 80;
+    const int person_class_id = 0; // COCO class ID for person
 
-    if (output_size_ != num_detections * (4 + num_classes))
-    {
-        RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d",
-                    output_size_, num_detections * (4 + num_classes));
-        num_detections = output_size_ / (4 + num_classes);
-    }
+    std::vector<cv::Rect> boxes;
+    std::vector<float> confidences;
+    std::vector<int> class_ids;
 
-    RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
-
-    struct BBox
-    {
-        float x, y, width, height;
-        float score;
-        int class_id;
-    };
-    std::vector<BBox> bboxes;
-
-    int person_count = 0;
-    int total_above_threshold = 0;
-
+    // Parse output tensor
     for (int i = 0; i < num_detections; ++i)
     {
-        // YOLOv8 output is in format [1, 84, 8400]
-        // Extract bounding box (cx, cy, w, h) - first 4 rows
-        float cx = output_data[0 * num_detections + i]; // x center
-        float cy = output_data[1 * num_detections + i]; // y center
-        float w = output_data[2 * num_detections + i];  // width
-        float h = output_data[3 * num_detections + i];  // height
+        // Get bbox coordinates, normalized
+        float cx = output_data[i * 84 + 0];
+        float cy = output_data[i * 84 + 1];
+        float w = output_data[i * 84 + 2];
+        float h = output_data[i * 84 + 3];
 
-        // Get best class from rows 4-83 (80 classes)
-        float max_score = -1.0f;
-        int class_id = -1;
-        for (int c = 0; c < 80; ++c)
-        {
-            float score = output_data[(4 + c) * num_detections + i];
-            if (score > max_score)
-            {
-                max_score = score;
-                class_id = c;
-            }
-        }
+        // Get class scores
+        float person_score = output_data[i * 84 + 4 + person_class_id];
 
-        // Only process person detections (class_id == 0 in COCO)
-        if (max_score >= confidence_threshold_)
+        // Apply confidence threshold
+        if (person_score >= confidence_threshold_)
         {
-            total_above_threshold++;
-            if (class_id == 0)
-            {
-                person_count++;
-                BBox box;
-                // Convert from normalized coordinates to pixel coordinates
-                box.x = (cx - w / 2.0f) * img_width / input_width_;
-                box.y = (cy - h / 2.0f) * img_height / input_height_;
-                box.width = w * img_width / input_width_;
-                box.height = h * img_height / input_height_;
-                box.score = max_score;
-                box.class_id = class_id;
-                bboxes.push_back(box);
-            }
+            // Convert from center to top-left corner
+            float x1 = (cx-w/2.0f) * img_width;
+            float y1 = (cy-h/2.0f) * img_height;
+            float x2 = (cx+w/2.0f) * img_width;
+            float y2 = (cy+h/2.0f) * img_height;
+
+            // Clamp to image boundaries
+            x1 = std::max(0.0f, std::min(static_cast<float>(img_width - 1), x1));
+            y1 = std::max(0.0f, std::min(static_cast<float>(img_height - 1), y1));
+            x2 = std::max(0.0f, std::min(static_cast<float>(img_width - 1), x2));
+            y2 = std::max(0.0f, std::min(static_cast<float>(img_height - 1), y2));
+
+            cv::Rect box(static_cast<int>(x1), static_cast<int>(y1),
+                         static_cast<int>(x2 - x1), static_cast<int>(y2 - y1));
+            boxes.push_back(box);
+            confidences.push_back(person_score);
+            class_ids.push_back(person_class_id);
         }
     }
 
-    // Apply Non-Maximum Suppression
-    std::sort(bboxes.begin(), bboxes.end(),
-              [](const BBox &a, const BBox &b)
-              { return a.score > b.score; });
+    // Apply Non-Maximum Suppression (NMS)
+    std::vector<int> indices;
+    cv::dnn::NMSBoxes(boxes, confidences, confidence_threshold_, nms_threshold_, indices);
 
-    // Intersection over Union (IoU) thresholding
-    auto iou = [](const BBox &a, const BBox &b)
-    {
-        float x1 = std::max(a.x, b.x);
-        float y1 = std::max(a.y, b.y);
-        float x2 = std::min(a.x + a.width, b.x + b.width);
-        float y2 = std::min(a.y + a.height, b.y + b.height);
-
-        float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
-        float union_area = a.width * a.height + b.width * b.height - intersection;
-
-        return intersection / union_area;
-    };
-
-    std::vector<BBox> final_boxes;
-    for (auto &box : bboxes)
-    {
-        bool keep = true;
-        for (const auto &final_box : final_boxes)
-        {
-            if (iou(box, final_box) > nms_threshold_)
-            {
-                keep = false;
-                break;
-            }
-        }
-        if (keep)
-            final_boxes.push_back(box);
-    }
-
-    // Convert to ROS detections
-    for (const auto &box : final_boxes)
+    // Create detection messages
+    for (int idx : indices)
     {
         vision_msgs::msg::Detection2D detection;
 
         // Set bounding box
-        detection.bbox.center.position.x = box.x + box.width / 2.0;
-        detection.bbox.center.position.y = box.y + box.height / 2.0;
-        detection.bbox.center.theta = 0.0;
-        detection.bbox.size_x = box.width;
-        detection.bbox.size_y = box.height;
+        detection.bbox.center.position.x = boxes[idx].x + boxes[idx].width / 2.0;
+        detection.bbox.center.position.y = boxes[idx].y + boxes[idx].height / 2.0;
+        detection.bbox.size_x = boxes[idx].width;
+        detection.bbox.size_y = boxes[idx].height;
 
-        // Set detection result
+        // Set results
         vision_msgs::msg::ObjectHypothesisWithPose hypothesis;
-        hypothesis.hypothesis.class_id = std::to_string(box.class_id);
-        hypothesis.hypothesis.score = box.score;
-
+        hypothesis.hypothesis.class_id = "person";
+        hypothesis.hypothesis.score = confidences[idx];
         detection.results.push_back(hypothesis);
 
         detections.push_back(detection);
     }
+        // int num_classes = 80;
+        // int num_detections = 8400; // Standard YOLOv8 detection count
 
-    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections",
-                total_above_threshold, person_count, detections.size());
+        // if (output_size_ != num_detections * (4 + num_classes))
+        // {
+        //     RCLCPP_WARN(this->get_logger(), "Unexpected output size: %d, expected: %d",
+        //                 output_size_, num_detections * (4 + num_classes));
+        //     num_detections = output_size_ / (4 + num_classes);
+        // }
+
+        // RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
+
+        // struct BBox
+        // {
+        //     float x, y, width, height;
+        //     float score;
+        //     int class_id;
+        // };
+        // std::vector<BBox> bboxes;
+
+        // int person_count = 0;
+        // int total_above_threshold = 0;
+
+        // for (int i = 0; i < num_detections; ++i)
+        // {
+        //     // YOLOv8 output is in format [1, 84, 8400]
+        //     // Extract bounding box (cx, cy, w, h) - first 4 rows
+        //     float cx = output_data[0 * num_detections + i]; // x center
+        //     float cy = output_data[1 * num_detections + i]; // y center
+        //     float w = output_data[2 * num_detections + i];  // width
+        //     float h = output_data[3 * num_detections + i];  // height
+
+        //     // Get best class from rows 4-83 (80 classes)
+        //     float max_score = -1.0f;
+        //     int class_id = -1;
+        //     for (int c = 0; c < 80; ++c)
+        //     {
+        //         float score = output_data[(4 + c) * num_detections + i];
+        //         if (score > max_score)
+        //         {
+        //             max_score = score;
+        //             class_id = c;
+        //         }
+        //     }
+
+        //     // Only process person detections (class_id == 0 in COCO)
+        //     if (max_score >= confidence_threshold_)
+        //     {
+        //         total_above_threshold++;
+        //         if (class_id == 0)
+        //         {
+        //             person_count++;
+        //             BBox box;
+        //             // Convert from normalized coordinates to pixel coordinates
+        //             box.x = (cx - w / 2.0f) * img_width / input_width_;
+        //             box.y = (cy - h / 2.0f) * img_height / input_height_;
+        //             box.width = w * img_width / input_width_;
+        //             box.height = h * img_height / input_height_;
+        //             box.score = max_score;
+        //             box.class_id = class_id;
+        //             bboxes.push_back(box);
+        //         }
+        //     }
+        // }
+
+        // // Apply Non-Maximum Suppression
+        // std::sort(bboxes.begin(), bboxes.end(),
+        //           [](const BBox &a, const BBox &b)
+        //           { return a.score > b.score; });
+
+        // // Intersection over Union (IoU) thresholding
+        // auto iou = [](const BBox &a, const BBox &b)
+        // {
+        //     float x1 = std::max(a.x, b.x);
+        //     float y1 = std::max(a.y, b.y);
+        //     float x2 = std::min(a.x + a.width, b.x + b.width);
+        //     float y2 = std::min(a.y + a.height, b.y + b.height);
+
+        //     float intersection = std::max(0.0f, x2 - x1) * std::max(0.0f, y2 - y1);
+        //     float union_area = a.width * a.height + b.width * b.height - intersection;
+
+        //     return intersection / union_area;
+        // };
+
+        // std::vector<BBox> final_boxes;
+        // for (auto &box : bboxes)
+        // {
+        //     bool keep = true;
+        //     for (const auto &final_box : final_boxes)
+        //     {
+        //         if (iou(box, final_box) > nms_threshold_)
+        //         {
+        //             keep = false;
+        //             break;
+        //         }
+        //     }
+        //     if (keep)
+        //         final_boxes.push_back(box);
+        // }
+
+        // // Convert to ROS detections
+        // for (const auto &box : final_boxes)
+        // {
+        //     vision_msgs::msg::Detection2D detection;
+
+        //     // Set bounding box
+        //     detection.bbox.center.position.x = box.x + box.width / 2.0;
+        //     detection.bbox.center.position.y = box.y + box.height / 2.0;
+        //     detection.bbox.center.theta = 0.0;
+        //     detection.bbox.size_x = box.width;
+        //     detection.bbox.size_y = box.height;
+
+        //     // Set detection result
+        //     vision_msgs::msg::ObjectHypothesisWithPose hypothesis;
+        //     hypothesis.hypothesis.class_id = std::to_string(box.class_id);
+        //     hypothesis.hypothesis.score = box.score;
+
+        //     detection.results.push_back(hypothesis);
+
+        //     detections.push_back(detection);
+        // }
+
+        RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections",
+                    total_above_threshold, person_count, detections.size());
 }
 
 // LiDAR scan processing for leg detection using DBSCAN
@@ -1709,6 +1884,84 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
         }
     }
+}
+
+void PedestrianFusionNode::cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr &msg)
+{
+    desired_cmd_vel = *msg;
+}
+
+void PedestrianFusionNode::vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg)
+{
+    // Update current vehicle state from the message
+    current_vehicle_state_.position = msg->pose.pose.position;
+
+    // Extract heading from quaternion
+    auto q = msg->pose.pose.orientation;
+    current_vehicle_state_.heading = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+
+    // NOTE: may need to sub to a seperate velocity or estimate from pose
+    current_vehicle_state_.speed = std::sqrt(current_vehicle_state_.velocity.x * current_vehicle_state_.velocity.x +
+                                             current_vehicle_state_.velocity.y * current_vehicle_state_.velocity.y);
+}
+
+std::vector<AvoidanceZone> PedestrianFusionNode::createAvoidanceZones()
+{
+    std::vector<AvoidanceZone> zones;
+
+    for (const auto &detection : fused_detections_)
+    {
+        AvoidanceZone zone;
+        zone.center = detection.pose.position;
+        zone.velocity = detection.velocity;
+
+        // Adaptive radius based on pedestrian speed and confidence
+        double base_radius = 1.0; // Base radius in meters
+        double speed = std::sqrt(detection.velocity.x * detection.velocity.x + detection.velocity.y * detection.velocity.y);
+        zone.radius = base_radius + 0.5 * speed; // Increase radius with speed
+
+        // Urgency based on distance and confidence
+        double distance = std::sqrt(
+            std::pow(current_vehicle_state_.position.x - detection.pose.position.x, 2) +
+            std::pow(current_vehicle_state_.position.y - detection.pose.position.y, 2));
+
+        zone.urgency = detection.confidence * std::exp(-distance / 5.0); // More urgent if closer and higher confidence
+
+        zones.push_back(zone);
+    }
+    return zones;
+}
+void PedestrianFusionNode::avoidance_timer_callback()
+{
+    if (!avoidance_enabled_)
+    {
+        safe_cmd_vel_pub_->publish(desired_cmd_vel); // If avoidance disabled, pass through command
+        return;
+    }
+
+    // Create avoidance zones from fused detections
+    auto avoidance_zones = createAvoidanceZones();
+
+    // Compute safe command velocity
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel, avoidance_zones);
+
+    // Check emergency stop
+    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
+
+    // Publish results
+    safe_cmd_vel_pub_->publish(safe_cmd);
+
+    std_msgs::msg::Bool emergency_msg;
+    emergency_msg.data = emergency;
+    emergency_stop_pub_->publish(emergency_msg);
+
+    // Publish visualization markers for avoidance zones
+    auto predicted_trajectory = avoidance_system_->predictVehicleTrajectory(current_vehicle_state_, safe_cmd, 3.0); // 3 seconds ahead
+    auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
+    avoidance_viz_pub_->publish(viz_markers);
+
+    RCLCPP_DEBUG(this->get_logger(), "Avoidance: %zu, emergency: %s, cmd: [%.2f, %.2f]",
+                 avoidance_zones.size(), emergency ? "YES" : "NO", safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
 int main(int argc, char **argv)

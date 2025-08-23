@@ -72,6 +72,12 @@ private:
     void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg);
     void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg);
     void fuse_results();
+    
+    // Pedestrian avoidance methods
+    void cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr &msg);
+    void vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg);
+    std::vector<AvoidanceZone> createAvoidanceZones();
+    void publishAvoidanceCommand(const geometry_msgs::msg::Twist &cmd);
 
     // LiDAR processing methods with DBSCAN
     std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
@@ -103,23 +109,36 @@ private:
     void draw_trajectory_arrows(cv::Mat &image);
     cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
-    // camera intrinsics
+    // Camera intrinsics
     double fx_, fy_, cx_, cy_;
 
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-    // subcribers
+    // Avoidance system
+    std::unique_ptr<PedestrianAvoidance> avoidance_system_;
+
+    // Vehicle state
+    VehicleState current_vehicle_state_;
+    geometry_msgs::msg::Twist desired_cmd_vel;
+
+
+    // Subscribers
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
 
-    // publishers
+    // Publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_tracks_pub_;
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr predicted_trajectories_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
 
-    // detection storage
+    // Detection storage
     std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
     std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
 
@@ -180,4 +199,12 @@ private:
     // DBSCAN parameters for LiDAR clustering
     double dbscan_eps_;     // Maximum distance between points in a cluster
     int dbscan_min_points_; // Minimum points required to form a cluster
+
+    // Avoidance Parameters
+    bool avoidance_enabled_;
+    double vehicle_max_speed_;
+    double avoidance_update_rate_;
+    rclcpp::TimerBase::SharedPtr avoidance_timer_;
+
+    void avoidance_timer_callback();
 };

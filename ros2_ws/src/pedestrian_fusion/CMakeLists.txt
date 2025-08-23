@@ -54,6 +54,7 @@ include_directories(${TENSORRT_INCLUDE_DIR})
 add_executable(pedestrian_fusion_node 
   src/pedestrian_fusion_node.cpp
   src/pedestrian_ekf.cpp
+  src/pedestrian_avoidance.cpp
 )
 
 ament_target_dependencies(pedestrian_fusion_node
