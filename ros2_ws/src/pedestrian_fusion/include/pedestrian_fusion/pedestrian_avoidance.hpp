@@ -6,7 +6,6 @@
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
-// #include <nav_msgs/msg/path.hpp>
 #include <std_msgs/msg/bool.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 #include <Eigen/Dense>
@@ -26,9 +25,9 @@ struct VehicleState
     geometry_msgs::msg::Vector3 velocity;
     double heading; // In radians
     double speed; // m/s
-}
+};
 
-class PedestrianAvoidance : public rclcpp::Node
+class PedestrianAvoidance
 {
 public:
     PedestrianAvoidance();
@@ -36,8 +35,8 @@ public:
     // Main avoidance computation function
     geometry_msgs::msg::Twist computeAvoidanceCommand(
         const VehicleState& vehicle_state,
-        const std::vector<AvoidanceZone>& avoidance_zones,
-        const nav_msgs::msg::Path& planned_path);
+        const geometry_msgs::msg::Twist& desired_cmd,
+        const std::vector<AvoidanceZone>& pedestrian_zones);
 
     // Safety checks
     bool isEmergencyStop(const VehicleState& vehicle_state, const std::vector<AvoidanceZone>& pedestrian_zones);
@@ -53,7 +52,7 @@ public:
     bool checkTrajectoryCollision(
         const std::vector<geometry_msgs::msg::Point>& trajectory,
         const std::vector<AvoidanceZone>& pedestrian_zones,
-        double collision_time);
+        double& collision_time);
 
     // Configuration
     void setParameters(double safe_distance, double emergency_distance, double max_deceleration, double lateral_gain);
@@ -83,7 +82,7 @@ private:
 
     geometry_msgs::msg::Twist applyLateralAvoidance(
         const VehicleState &vehicle_state,
-        const geometry_msgs::msg::Twist &desired_cmd,
+        const geometry_msgs::msg::Twist &cmd,
         const std::vector<AvoidanceZone> &zones);
 
     double calculateRepulsiveForce(const geometry_msgs::msg::Point &vehicle_pos,

@@ -117,7 +117,7 @@ private:
 
     // Vehicle state
     VehicleState current_vehicle_state_;
-    geometry_msgs::msg::Twist desired_cmd_vel;
+    geometry_msgs::msg::Twist desired_cmd_vel_;
 
 
     // Subscribers
@@ -132,8 +132,8 @@ private:
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_tracks_pub_;
     rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr predicted_trajectories_pub_;
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
-    rclcpp::Publisher<geometry_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
-    rclcpp::Publisher<geometry_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
+    rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
+    rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
 
     // Detection storage
     std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;

@@ -107,6 +107,8 @@ ament_target_dependencies(pedestrian_fusion_node_minimal
   tf2_ros
   tf2_geometry_msgs
   OpenCV
+  visualization_msgs
+  nav_msgs
 )
 
 target_link_libraries(pedestrian_fusion_node_minimal

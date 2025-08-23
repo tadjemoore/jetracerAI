@@ -56,7 +56,7 @@ bool PedestrianAvoidance::isEmergencyStop(
     {
         double distance = std::sqrt(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
-                std::pow(vehicle_state.position.y - zone.center.y, 2));
+            std::pow(vehicle_state.position.y - zone.center.y, 2));
         // Check if pedestrian is directly in front and very close
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))
@@ -96,7 +96,8 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLongitudinalAvoidance(
         {
             double decel = std::min(max_deceleration_,
             (safe_distance_ - min_ttc * vehicle_state.speed) / min_ttc);
-            cmd.linear.x = std::max(0.0, cmd.linear.x-decel);
+
+            cmd.linear.x = std::max(0.0, cmd.linear.x - decel);
         }
     }
 
@@ -114,7 +115,7 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLateralAvoidance(
     // Calculate repulsive forces from all pedestrians
     for (const auto& zone : zones)
     {
-        double force = calculateRepulsiveForce(vehicle_state, zone);
+        double force = calculateRepulsiveForce(vehicle_state.position, zone);
 
         // Determine direction of avoidance, left/right
         double cross_product =
@@ -319,7 +320,7 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
         traj_marker.type = visualization_msgs::msg::Marker::LINE_STRIP;
         traj_marker.action = visualization_msgs::msg::Marker::ADD;
 
-        traj_marker.scale.x = 0.01; // Line width
+        traj_marker.scale.x = 0.1; // Line width
         traj_marker.color.r = 0.0;
         traj_marker.color.g = 0.0;
         traj_marker.color.b = 1.0;
