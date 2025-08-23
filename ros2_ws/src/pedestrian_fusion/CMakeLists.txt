@@ -22,6 +22,8 @@ find_package(tf2_geometry_msgs REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(CUDA REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(visualization_msgs REQUIRED)
+find_pakcage(nav_msgs REQUIRED)
 
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -71,6 +73,8 @@ ament_target_dependencies(pedestrian_fusion_node
   tf2_ros
   tf2_geometry_msgs
   OpenCV
+  visualization_msgs
+  nav_msgs
 )
 
 target_link_libraries(pedestrian_fusion_node

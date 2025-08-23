@@ -1,18 +1,15 @@
 #pragma once
 
 #include "pedestrian_fusion/pedestrian_ekf.hpp"
+#include "pedestrian_fusion/pedestrian_avoidance.hpp"
+#include <std_msgs/msg/bool.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
-
-// Temporarily comment out problematic includes
-// #include <jetson-inference/detectNet.h>
-// #include <jetson-utils/cudaMappedMemory.h>
-// #include <jetson-utils/cudaRGB.h>
-// #include <jetson-utils/loadImage.h>
 
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>

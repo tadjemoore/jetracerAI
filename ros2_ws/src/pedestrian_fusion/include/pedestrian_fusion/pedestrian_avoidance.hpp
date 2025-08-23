@@ -2,20 +2,14 @@
 #define PEDESTRIAN_AVOIDANCE_HPP
 
 #include <rclcpp/rclcpp.hpp>
-
 #include <geometry_msgs/msg/twist.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
-
-#include <nav_msgs/msg/path.hpp>
-
+// #include <nav_msgs/msg/path.hpp>
 #include <std_msgs/msg/bool.hpp>
-
-#include <vsualizaiton_msgs/msg/marker_array.hpp>
-
+#include <visualization_msgs/msg/marker_array.hpp>
 #include <Eigen/Dense>
-
 #include <vector>
 
 struct AvoidanceZone

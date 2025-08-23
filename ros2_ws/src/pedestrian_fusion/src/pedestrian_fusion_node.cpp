@@ -2,6 +2,18 @@
 #include <chrono>
 
 using namespace std::chrono_literals;
+class SimpleLogger : public nvinfer1::ILogger
+{
+public:
+    void log(Severity severity, const char *msg) noexcept override
+    {
+        // For testing, just ignore warnings/info to reduce noise
+        if (severity <= Severity::kINFO)
+        {
+            std::cout << "[TensorRT] " << msg << std::endl;
+        }
+    }
+}glogger;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
@@ -253,261 +265,174 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
 {
     try
     {
+        TrtLogger trt_logger;
+
+        // Create TensorRT runtime
+        //RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
+        runtime_ = nvinfer1::createInferRuntime(trt_logger);
+        if (!runtime_)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+            return false;
+        }
+        //RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
+
         // Read engine file
+        //RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
         std::ifstream file(engine_path, std::ios::binary);
         if (!file.good())
         {
             RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
             return false;
         }
-        
+
         file.seekg(0, std::ios::end);
         size_t size = file.tellg();
         file.seekg(0, std::ios::beg);
 
-        std::vector<char> trt_model_stream(size);
-        file.read(trt_model_stream.data(), size);
+        std::vector<char> engine_data(size);
+        file.read(engine_data.data(), size);
         file.close();
+        //RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
 
-        // Create TRT runtime and engine
-        runtime_ = nvinfer1::createInferRuntime(TrtLogger());
-        if (!runtime_) {
-            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+        // Deserialize engine
+        //RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
+        engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
+        if (!engine_)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
             return false;
         }
-        
-        engine_ = runtime_->deserializeCudaEngine(trt_model_stream.data(), size);
-        if (!engine_) {
-            RCLCPP_ERROR(this->get_logger(), "Failed to deserialize TRT engine");
-            return false;
-        }
+        //RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
 
+        // Create execution context
+        //RCLCPP_INFO(this->get_logger(), "Creating execution context...");
         context_ = engine_->createExecutionContext();
-        if (!context_) {
+        if (!context_)
+        {
             RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
             return false;
         }
+        //RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
 
-        // Get input/output tensor info for YOLO 11
-        int num_bindings = engine_->getNbBindings();
-        RCLCPP_INFO(this->get_logger(), "Engine has %d bindings", num_bindings);
+        // Get tensor information (but don't allocate memory yet)
+        int num_io_tensors = engine_->getNbIOTensors();
+        //RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
 
-        for (int i = 0; i < num_bindings; ++i)
+        if (num_io_tensors < 2)
         {
-            const char* name = engine_->getBindingName(i);
-            auto dims = engine_->getBindingDimensions(i);
-            bool is_input = engine_->bindingIsInput(i);
-
-            RCLCPP_INFO(this->get_logger(), "Binding %d: name=%s, is_input=%d, dims=[", i, name, is_input);
-
-            if (is_input) {
-                input_tensor_name_ = name;
-                // YOLOv11 expects [1, 3, 640, 640] with dynamic batch
-                input_width_ = 640;
-                input_height_ = 640;
-                input_size_ = 1 * 3 * input_width_ * input_height_; // batch=1 channels=3
-            } else {
-                output_tensor_name_ = name;
-                output_size_ = 1 * 84 * 8400; // YOLOv11 output size
-            }
+            RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
+            return false;
         }
 
-        // Allocate memory buffers (CPU and GPU)
-        cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
-        cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+        input_tensor_name_ = engine_->getIOTensorName(0);
+        output_tensor_name_ = engine_->getIOTensorName(1);
+        //RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
+        //RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
 
-        cpu_input_buffer_ = new float[input_size_];
-        cpu_output_buffer_ = new float[output_size_];
+        // Get tensor dimensions and log them in detail
+        nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
+        nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
 
-        RCLCPP_INFO(this->get_logger(), "Allocated GPU and CPU buffers for inference");
+        //RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
+        for (int i = 0; i < input_dims.nbDims; ++i)
+        {
+            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
+        }
+
+        //RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
+        for (int i = 0; i < output_dims.nbDims; ++i)
+        {
+            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
+        }
+
+        // Verify expected input format [1, 3, 640, 640]
+        if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3)
+        {
+            input_width_ = input_dims.d[3];
+            input_height_ = input_dims.d[2];
+            RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
+        }
+
+        // Calculate tensor sizes
+        input_size_ = 1;
+        for (int i = 0; i < input_dims.nbDims; ++i)
+        {
+            input_size_ *= input_dims.d[i];
+        }
+
+        output_size_ = 1;
+        for (int i = 0; i < output_dims.nbDims; ++i)
+        {
+            output_size_ *= output_dims.d[i];
+        }
+
+        //RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
+
+        // Step 7: Allocate GPU and CPU memory
+        //RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
+        cudaError_t cuda_status;
+
+        cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
+        if (cuda_status != cudaSuccess)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
+            return false;
+        }
+        //RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
+
+        cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
+        if (cuda_status != cudaSuccess)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
+            cudaFree(gpu_input_buffer_);
+            return false;
+        }
+        //RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
+
+        // Allocate CPU memory
+        //CLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
+        try
+        {
+            cpu_input_buffer_ = new float[input_size_];
+            cpu_output_buffer_ = new float[output_size_];
+            RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
+        }
+        catch (const std::bad_alloc &e)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
+            cudaFree(gpu_input_buffer_);
+            cudaFree(gpu_output_buffer_);
+            return false;
+        }
+
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
+
         return true;
-    } 
-    catch (const std::exception &e) {
+    }
+    catch (const std::exception &e)
+    {
         RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
         return false;
-
-        // TrtLogger trt_logger;
-
-        // // Create TensorRT runtime
-        // //RCLCPP_INFO(this->get_logger(), "Creating TensorRT runtime...");
-        // runtime_ = nvinfer1::createInferRuntime(trt_logger);
-        // if (!runtime_)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
-        //     return false;
-        // }
-        // //RCLCPP_INFO(this->get_logger(), "TensorRT runtime created successfully!");
-
-        // // Read engine file
-        // //RCLCPP_INFO(this->get_logger(), "Reading engine file: %s", engine_path.c_str());
-        // std::ifstream file(engine_path, std::ios::binary);
-        // if (!file.good())
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
-        //     return false;
-        // }
-
-        // file.seekg(0, std::ios::end);
-        // size_t size = file.tellg();
-        // file.seekg(0, std::ios::beg);
-
-        // std::vector<char> engine_data(size);
-        // file.read(engine_data.data(), size);
-        // file.close();
-        // //RCLCPP_INFO(this->get_logger(), "Engine file read successfully (%zu bytes)", size);
-
-        // // Deserialize engine
-        // //RCLCPP_INFO(this->get_logger(), "Deserializing CUDA engine...");
-        // engine_ = runtime_->deserializeCudaEngine(engine_data.data(), size);
-        // if (!engine_)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to deserialize CUDA engine");
-        //     return false;
-        // }
-        // //RCLCPP_INFO(this->get_logger(), "Engine deserialized successfully!");
-
-        // // Create execution context
-        // //RCLCPP_INFO(this->get_logger(), "Creating execution context...");
-        // context_ = engine_->createExecutionContext();
-        // if (!context_)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to create execution context");
-        //     return false;
-        // }
-        // //RCLCPP_INFO(this->get_logger(), "Execution context created successfully!");
-
-        // // Get tensor information (but don't allocate memory yet)
-        // int num_io_tensors = engine_->getNbIOTensors();
-        // //RCLCPP_INFO(this->get_logger(), "Engine has %d IO tensors", num_io_tensors);
-
-        // if (num_io_tensors < 2)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Engine doesn't have enough IO tensors (expected 2, got %d)", num_io_tensors);
-        //     return false;
-        // }
-
-        // input_tensor_name_ = engine_->getIOTensorName(0);
-        // output_tensor_name_ = engine_->getIOTensorName(1);
-        // //RCLCPP_INFO(this->get_logger(), "Input tensor: %s", input_tensor_name_.c_str());
-        // //RCLCPP_INFO(this->get_logger(), "Output tensor: %s", output_tensor_name_.c_str());
-
-        // // Get tensor dimensions and log them in detail
-        // nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
-        // nvinfer1::Dims output_dims = engine_->getTensorShape(output_tensor_name_.c_str());
-
-        // //RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
-        // for (int i = 0; i < input_dims.nbDims; ++i)
-        // {
-        //     RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
-        // }
-
-        // //RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
-        // for (int i = 0; i < output_dims.nbDims; ++i)
-        // {
-        //     RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
-        // }
-
-        // // Verify expected input format [1, 3, 640, 640]
-        // if (input_dims.nbDims == 4 && input_dims.d[0] == 1 && input_dims.d[1] == 3)
-        // {
-        //     input_width_ = input_dims.d[3];
-        //     input_height_ = input_dims.d[2];
-        //     RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
-        // }
-        // else
-        // {
-        //     RCLCPP_WARN(this->get_logger(), "Unexpected input tensor format!");
-        // }
-
-        // // Calculate tensor sizes
-        // input_size_ = 1;
-        // for (int i = 0; i < input_dims.nbDims; ++i)
-        // {
-        //     input_size_ *= input_dims.d[i];
-        // }
-
-        // output_size_ = 1;
-        // for (int i = 0; i < output_dims.nbDims; ++i)
-        // {
-        //     output_size_ *= output_dims.d[i];
-        // }
-
-        // //RCLCPP_INFO(this->get_logger(), "Input size: %d, Output size: %d", input_size_, output_size_);
-
-        // // Step 7: Allocate GPU and CPU memory
-        // //RCLCPP_INFO(this->get_logger(), "Allocating GPU memory...");
-        // cudaError_t cuda_status;
-
-        // cuda_status = cudaMalloc(&gpu_input_buffer_, input_size_ * sizeof(float));
-        // if (cuda_status != cudaSuccess)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU input buffer: %s", cudaGetErrorString(cuda_status));
-        //     return false;
-        // }
-        // //RCLCPP_INFO(this->get_logger(), "GPU input buffer allocated (%d floats)", input_size_);
-
-        // cuda_status = cudaMalloc(&gpu_output_buffer_, output_size_ * sizeof(float));
-        // if (cuda_status != cudaSuccess)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate GPU output buffer: %s", cudaGetErrorString(cuda_status));
-        //     cudaFree(gpu_input_buffer_);
-        //     return false;
-        // }
-        // //RCLCPP_INFO(this->get_logger(), "GPU output buffer allocated (%d floats)", output_size_);
-
-        // // Allocate CPU memory
-        // //CLCPP_INFO(this->get_logger(), "Allocating CPU memory...");
-        // try
-        // {
-        //     cpu_input_buffer_ = new float[input_size_];
-        //     cpu_output_buffer_ = new float[output_size_];
-        //     RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
-        // }
-        // catch (const std::bad_alloc &e)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Failed to allocate CPU buffers: %s", e.what());
-        //     cudaFree(gpu_input_buffer_);
-        //     cudaFree(gpu_output_buffer_);
-        //     return false;
-        // }
-
-        // RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
-
-        // return true;
-    // catch (const std::exception &e)
-    // {
-    //     RCLCPP_ERROR(this->get_logger(), "Exception in load_engine: %s", e.what());
-    //     return false;
-    // }
-    // catch (...)
-    // {
-    //     RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
-    //     return false;
-     }
+    }
+    catch (...)
+    {
+        RCLCPP_ERROR(this->get_logger(), "Unknown exception in load_engine");
+        return false;
+    }
 }
 
 bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections)
 {
-    // if (!context_ || !cpu_input_buffer_ || !cpu_output_buffer_)
-    // {
-    //     RCLCPP_WARN(this->get_logger(), "TensorRT not properly initialized - skipping inference");
-    //     detections.clear();
-    //     return true;
-    // }
-
-    //RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Starting inference on image %dx%d ===", image.cols, image.rows);
-
     try
     {
         // Set dynamic input shape
         auto input_dims = nvinfer1::Dims4{1, 3, input_height_, input_width_};
-        context_->setBindingDimensions(0, input_dims);
-
-        if (!context_->allInputDimensionsSpecified())
-        {
-            RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified after setting dynamic shape");
-            return false;
-        }
+        context_->setInputShape(input_tensor_name_.c_str(), input_dims);
 
         // Preprocess image
         preprocess_image(image, cpu_input_buffer_);
@@ -520,11 +445,12 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
             return false;
         }
 
-        // Prepare bindings
-        void* bindings[] = {gpu_input_buffer_, gpu_output_buffer_};
+        // Set tensor address for TRT 10.x
+        context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_);
+        context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_);
 
         // Execute inference
-        bool success = context_->enqueueV2(bindings);
+        bool success = context_->enqueueV3(0);
         if (!success)
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to execute inference");
@@ -549,158 +475,6 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
     {
         RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
         return false;
-
-
-    // --------IGNORE-------
-        //     // Step 8a: Preprocess image
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
-        //     preprocess_image(image, cpu_input_buffer_);
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Image preprocessing completed");
-
-        //     // Step 8b: Copy input data to GPU
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats to GPU...", input_size_);
-        //     cudaError_t cuda_status = cudaMemcpy(gpu_input_buffer_, cpu_input_buffer_, input_size_ * sizeof(float), cudaMemcpyHostToDevice);
-        //     if (cuda_status != cudaSuccess)
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to copy input data to GPU: %s", cudaGetErrorString(cuda_status));
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU input copy completed");
-
-        //     // Step 8c: Set tensor addresses for TensorRT 10
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input tensor address for '%s'...", input_tensor_name_.c_str());
-        //     if (!context_->setTensorAddress(input_tensor_name_.c_str(), gpu_input_buffer_))
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to set input tensor address");
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input tensor address set");
-
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting output tensor address for '%s'...", output_tensor_name_.c_str());
-        //     if (!context_->setTensorAddress(output_tensor_name_.c_str(), gpu_output_buffer_))
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to set output tensor address");
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Output tensor address set");
-
-        //     // Step 8d: Check for dynamic shapes and set them if needed
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Checking for dynamic shapes...");
-        //     nvinfer1::Dims input_dims = engine_->getTensorShape(input_tensor_name_.c_str());
-        //     bool has_dynamic_shapes = false;
-        //     for (int i = 0; i < input_dims.nbDims; ++i)
-        //     {
-        //         if (input_dims.d[i] == -1)
-        //         {
-        //             has_dynamic_shapes = true;
-        //             RCLCPP_WARN(this->get_logger(), "Dynamic shape detected at dimension %d", i);
-        //         }
-        //     }
-
-        //     if (has_dynamic_shapes)
-        //     {
-        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Setting input shape for dynamic engine...");
-        //         // Set static shape [1, 3, 640, 640] for dynamic batch size
-        //         nvinfer1::Dims static_dims;
-        //         static_dims.nbDims = 4;
-        //         static_dims.d[0] = 1;   // batch size
-        //         static_dims.d[1] = 3;   // channels
-        //         static_dims.d[2] = 640; // height
-        //         static_dims.d[3] = 640; // width
-
-        //         if (!context_->setInputShape(input_tensor_name_.c_str(), static_dims))
-        //         {
-        //             RCLCPP_ERROR(this->get_logger(), "Failed to set input shape");
-        //             return false;
-        //         }
-        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Input shape set successfully");
-        //     }
-        //     else
-        //     {
-        //         //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: No dynamic shapes detected");
-        //     }
-
-        //     // Step 8e: Create CUDA stream and run inference
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Creating CUDA stream...");
-        //     cudaStream_t stream;
-        //     cuda_status = cudaStreamCreate(&stream);
-        //     if (cuda_status != cudaSuccess)
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to create CUDA stream: %s", cudaGetErrorString(cuda_status));
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream created successfully");
-
-        //     // Validate context state before inference
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Validating execution context...");
-        //     if (!context_->allInputDimensionsSpecified())
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Not all input dimensions are specified");
-        //         cudaStreamDestroy(stream);
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: All input dimensions specified - context valid");
-
-        //     // Try legacy executeV2 method for better compatibility with TensorRT 10.3
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: *** TRYING LEGACY executeV2 METHOD - CRITICAL POINT ***");
-
-        //     // Prepare bindings array for executeV2
-        //     void *bindings[2];
-        //     bindings[0] = gpu_input_buffer_;  // input tensor
-        //     bindings[1] = gpu_output_buffer_; // output tensor
-
-        //     bool status = context_->executeV2(bindings);
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: executeV2 returned: %s", status ? "SUCCESS" : "FAILURE");
-
-        //     if (!status)
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Legacy executeV2 inference execution failed");
-        //         cudaStreamDestroy(stream);
-        //         return false;
-        //     }
-
-        //     // Step 8f: Synchronize to ensure completion
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Synchronizing CUDA stream...");
-        //     cuda_status = cudaStreamSynchronize(stream);
-        //     if (cuda_status != cudaSuccess)
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to synchronize CUDA stream: %s", cudaGetErrorString(cuda_status));
-        //         cudaStreamDestroy(stream);
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: CUDA stream synchronized");
-
-        //     // Clean up stream
-        //     cudaStreamDestroy(stream);
-
-        //     // Step 8g: Copy output data to CPU
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Copying %d floats from GPU...", output_size_);
-        //     cuda_status = cudaMemcpy(cpu_output_buffer_, gpu_output_buffer_, output_size_ * sizeof(float), cudaMemcpyDeviceToHost);
-        //     if (cuda_status != cudaSuccess)
-        //     {
-        //         RCLCPP_ERROR(this->get_logger(), "Failed to copy output data from GPU: %s", cudaGetErrorString(cuda_status));
-        //         return false;
-        //     }
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: GPU output copy completed");
-
-        //     // Step 8h: Post-process detections
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting postprocessing...");
-        //     postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
-        //     //RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
-
-        //     RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
-
-        //     return true;
-        // }
-        // catch (const std::exception &e)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Exception during inference: %s", e.what());
-        //     return false;
-        // }
-        // catch (...)
-        // {
-        //     RCLCPP_ERROR(this->get_logger(), "Unknown exception during inference");
-        //     return false;
     }
 }
 
@@ -736,8 +510,9 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
     // 84 = 4 (bbox; cx, cy, w, h) + 80 (class scores)
     // 8400 = total number of anchor points
     const int num_detections = 8400;
-    const int num_classes = 80;
     const int person_class_id = 0; // COCO class ID for person
+    int total_above_threshold = 0;
+    int person_count = 0;
 
     std::vector<cv::Rect> boxes;
     std::vector<float> confidences;
@@ -755,9 +530,13 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
         // Get class scores
         float person_score = output_data[i * 84 + 4 + person_class_id];
 
+        total_above_threshold++;
+
         // Apply confidence threshold
         if (person_score >= confidence_threshold_)
         {
+            person_count++;
+            
             // Convert from center to top-left corner
             float x1 = (cx-w/2.0f) * img_width;
             float y1 = (cy-h/2.0f) * img_height;
