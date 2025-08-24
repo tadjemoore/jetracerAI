@@ -27,7 +27,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
     
     // Step 6: Use our load_engine method instead of inline code
-    std::string engine_path = "/opt/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine";
+    std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11.engine";
     if (load_engine(engine_path)) {
         RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
     } else {
