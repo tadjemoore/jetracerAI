@@ -763,7 +763,7 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
         //RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-                     leg_detections.size(), duration.count());
+        //             leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
