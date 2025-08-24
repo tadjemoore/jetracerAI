@@ -17,7 +17,7 @@ public:
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {
-    RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
+    //RCLCPP_INFO(this->get_logger(), "Initializing pedestrian fusion node (Step 8: Full inference test)...");
 
     // Initialize all TensorRT pointers and variables
     runtime_ = nullptr;
@@ -76,7 +76,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     next_track_id_ = 1;
     track_timeout_ = 2.0; // 2 seconds before track is lost
 
-    RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
+    //RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
 
     // Load TensorRT engine using our working method
     std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
@@ -136,14 +136,14 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     avoidance_timer_ = this->create_wall_timer(
         timer_period, std::bind(&PedestrianFusionNode::avoidance_timer_callback, this));
 
-    RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
-    RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
-    RCLCPP_INFO(this->get_logger(), "  - /scan (LiDAR scans)");
-    RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
-    RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
-    RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
-    RCLCPP_INFO(this->get_logger(), "  - /pedestrian_tracks (fused tracks)");
-    RCLCPP_INFO(this->get_logger(), "  - /predicted_trajectories (trajectory prediction)");
+    // RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
+    // RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
+    // RCLCPP_INFO(this->get_logger(), "  - /scan (LiDAR scans)");
+    // RCLCPP_INFO(this->get_logger(), "Publishing to topics:");
+    // RCLCPP_INFO(this->get_logger(), "  - /detections (person detections)");
+    // RCLCPP_INFO(this->get_logger(), "  - /annotated_image (visualization)");
+    // RCLCPP_INFO(this->get_logger(), "  - /pedestrian_tracks (fused tracks)");
+    // RCLCPP_INFO(this->get_logger(), "  - /predicted_trajectories (trajectory prediction)");
 
     RCLCPP_INFO(this->get_logger(), "Pedestrian fusion node started");
 }
@@ -151,7 +151,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
 PedestrianFusionNode::~PedestrianFusionNode()
 {
-    RCLCPP_INFO(this->get_logger(), "Node shutting down - cleaning up TensorRT resources");
+    //RCLCPP_INFO(this->get_logger(), "Node shutting down - cleaning up TensorRT resources");
 
     // Clean up memory buffers (if allocated)
     if (cpu_input_buffer_)
@@ -207,7 +207,7 @@ PedestrianFusionNode::~PedestrianFusionNode()
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
-    RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
+    //RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
 
     try
     {
@@ -244,7 +244,7 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             update_pedestrian_tracks();
             predict_trajectories();
 
-            RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
+            //RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
         }
         else
         {
@@ -400,7 +400,7 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         {
             cpu_input_buffer_ = new float[input_size_];
             cpu_output_buffer_ = new float[output_size_];
-            RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
+            //RCLCPP_INFO(this->get_logger(), "CPU buffers allocated successfully");
         }
         catch (const std::bad_alloc &e)
         {
@@ -410,7 +410,7 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
             return false;
         }
 
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
+        //RCLCPP_INFO(this->get_logger(), "TensorRT engine setup completed with memory allocation");
 
         return true;
     }
@@ -762,7 +762,7 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+        //RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
                      leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
@@ -1296,7 +1296,7 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
 
     double bbox_height_pixels = detection.bbox.size_y;
 
-    RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
+    //RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
 
     if (bbox_height_pixels <= 0)
     {
@@ -1492,9 +1492,9 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         geometry_msgs::msg::PointStamped camera_point;
         tf2::doTransform(base_link_point, camera_point, transform);
 
-        RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
-                    world_point.x, world_point.y, world_point.z,
-                    camera_point.point.x, camera_point.point.y, camera_point.point.z);
+        // RCLCPP_INFO(this->get_logger(), "Projection: base_link(%.2f,%.2f,%.2f) -> camera_link(%.2f,%.2f,%.2f)",
+        //             world_point.x, world_point.y, world_point.z,
+        //             camera_point.point.x, camera_point.point.y, camera_point.point.z);
 
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
@@ -1503,8 +1503,8 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
             float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_); // Y=left/right maps to u
             float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v
 
-            RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
-                        fx_, fy_, cx_, cy_, u, v);
+            // RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
+            //             fx_, fy_, cx_, cy_, u, v);
 
             return cv::Point2f(u, v);
         }
@@ -1524,16 +1524,16 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 // Draw trajectory arrows showing predicted movement direction and speed
 void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
 {
-    RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
+    //RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
 
     for (const auto &detection : fused_detections_)
     {
         // Project current position to image coordinates
         cv::Point2f current_pos = project_to_image(detection.pose.position);
 
-        RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                    detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
-                    current_pos.x, current_pos.y);
+        // RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+        //             detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
+        //             current_pos.x, current_pos.y);
 
         // Skip if projection failed or point is outside image
         if (current_pos.x < 0 || current_pos.y < 0 ||
@@ -1565,9 +1565,9 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             // Project future position to image coordinates
             cv::Point2f future_image_pos = project_to_image(future_pos);
 
-            RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                        future_pos.x, future_pos.y, future_pos.z,
-                        future_image_pos.x, future_image_pos.y);
+            // RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+            //             future_pos.x, future_pos.y, future_pos.z,
+            //             future_image_pos.x, future_image_pos.y);
 
             // Skip if future projection failed
             if (future_image_pos.x < 0 || future_image_pos.y < 0)
@@ -1614,9 +1614,9 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         // Project future position to image coordinates
         cv::Point2f future_image_pos = project_to_image(future_pos);
 
-        RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                    future_pos.x, future_pos.y, future_pos.z,
-                    future_image_pos.x, future_image_pos.y);
+        // RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+        //             future_pos.x, future_pos.y, future_pos.z,
+        //             future_image_pos.x, future_image_pos.y);
 
         // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
         // Use the velocity components to determine arrow direction in image space
@@ -1632,8 +1632,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         velocity_direction.x = detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
         velocity_direction.y = -detection.velocity.x * 100; // Forward movement maps to vertical in image (negative because Y increases down)
 
-        RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
-                    velocity_direction.x, velocity_direction.y);
+        // RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
+        //             velocity_direction.x, velocity_direction.y);
 
         // Scale by speed for arrow length
         double arrow_scale = 50.0; // pixels per m/s
