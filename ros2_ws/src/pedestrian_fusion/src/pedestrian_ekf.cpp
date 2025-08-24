@@ -3,8 +3,8 @@
 
 PedestrianEKF::PedestrianEKF()
     : initialized_(false),
-      process_noise_pos_(0.1), // 10cm position noise
-      process_noise_vel_(0.5)  // 0.5 m/s velocity noise
+      process_noise_pos_(0.15), // 15cm position noise
+      process_noise_vel_(0.75)  // 0.75 m/s velocity noise
 {
     // Initialize state vector [x, y, z, vx, vy, vz]
     x_.setZero();
