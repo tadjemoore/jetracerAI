@@ -59,8 +59,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     input_width_ = 640; // YOLO standard input size
     input_height_ = 640;
 
-    confidence_threshold_ = 0.5f;
-    nms_threshold_ = 0.45f;
+    confidence_threshold_ = 0.3f;
+    nms_threshold_ = 0.4f;
 
     // LiDAR processing parameters
     leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
@@ -762,8 +762,8 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-        //RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-        //             leg_detections.size(), duration.count());
+        // RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+        //              leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
@@ -1552,58 +1552,58 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
                     detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
 
         // Skip if speed is too low (stationary) - temporarily disabled for testing
-        if (speed < 0.01)
-        { // Very low threshold for testing
-            //RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
+        // if (speed < 0.01)
+        // { // Very low threshold for testing
+        //     //RCLCPP_INFO(this->get_logger(), "Low speed detected (%.3f m/s), creating default arrow", speed);
 
-            // Create a default forward arrow for testing
-            geometry_msgs::msg::Point future_pos;
-            future_pos.x = detection.pose.position.x + 1.0; // 1 meter forward
-            future_pos.y = detection.pose.position.y;
-            future_pos.z = detection.pose.position.z;
+        //     // Create a default forward arrow for testing
+        //     geometry_msgs::msg::Point future_pos;
+        //     future_pos.x = detection.pose.position.x + 1.0; // 1 meter forward
+        //     future_pos.y = detection.pose.position.y;
+        //     future_pos.z = detection.pose.position.z;
 
-            // Project future position to image coordinates
-            cv::Point2f future_image_pos = project_to_image(future_pos);
+        //     // Project future position to image coordinates
+        //     cv::Point2f future_image_pos = project_to_image(future_pos);
 
-            // RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-            //             future_pos.x, future_pos.y, future_pos.z,
-            //             future_image_pos.x, future_image_pos.y);
+        //     // RCLCPP_INFO(this->get_logger(), "Default future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
+        //     //             future_pos.x, future_pos.y, future_pos.z,
+        //     //             future_image_pos.x, future_image_pos.y);
 
-            // Skip if future projection failed
-            if (future_image_pos.x < 0 || future_image_pos.y < 0)
-            {
-                RCLCPP_WARN(this->get_logger(), "Skipping default arrow - future projection failed");
-                continue;
-            }
+        //     // Skip if future projection failed
+        //     if (future_image_pos.x < 0 || future_image_pos.y < 0)
+        //     {
+        //         RCLCPP_WARN(this->get_logger(), "Skipping default arrow - future projection failed");
+        //         continue;
+        //     }
 
-            // Draw simple default arrow
-            cv::Point2f direction = future_image_pos - current_pos;
-            double length = sqrt(direction.x * direction.x + direction.y * direction.y);
+        //     // Draw simple default arrow
+        //     cv::Point2f direction = future_image_pos - current_pos;
+        //     double length = sqrt(direction.x * direction.x + direction.y * direction.y);
 
-            if (length < 20)
-            {
-                // Ensure minimum visible length
-                direction.x = 50; // Default horizontal arrow
-                direction.y = 0;
-            }
+        //     if (length < 20)
+        //     {
+        //         // Ensure minimum visible length
+        //         direction.x = 50; // Default horizontal arrow
+        //         direction.y = 0;
+        //     }
 
-            cv::Point2f arrow_end = current_pos + direction;
-            arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
-            arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
+        //     cv::Point2f arrow_end = current_pos + direction;
+        //     arrow_end.x = std::max(0.0f, std::min(arrow_end.x, static_cast<float>(image.cols - 1)));
+        //     arrow_end.y = std::max(0.0f, std::min(arrow_end.y, static_cast<float>(image.rows - 1)));
 
-            // Draw arrow line (red color for default arrow)
-            cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
+        //     // Draw arrow line (red color for default arrow)
+        //     cv::arrowedLine(image, current_pos, arrow_end, cv::Scalar(0, 0, 255), 3, 8, 0, 0.3);
 
-            // Draw text
-            std::string speed_text = "static";
-            cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
-            text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
-            text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
-            cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
+        //     // Draw text
+        //     std::string speed_text = "static";
+        //     cv::Point text_pos(static_cast<int>(current_pos.x + 10), static_cast<int>(current_pos.y - 10));
+        //     text_pos.x = std::max(0, std::min(text_pos.x, image.cols - 80));
+        //     text_pos.y = std::max(15, std::min(text_pos.y, image.rows - 5));
+        //     cv::putText(image, speed_text, text_pos, cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 0, 255), 2);
 
-            RCLCPP_INFO(this->get_logger(), "Drew default arrow for static detection");
-            continue;
-        }
+        //     RCLCPP_INFO(this->get_logger(), "Drew default arrow for static detection");
+        //     continue;
+        // }
 
         // Calculate future position based on velocity (1 second prediction)
         geometry_msgs::msg::Point future_pos;
