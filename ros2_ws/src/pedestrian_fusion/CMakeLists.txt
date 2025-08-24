@@ -129,8 +129,8 @@ install(DIRECTORY launch
 )
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic -Who-pedantic)
-ednif()
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
