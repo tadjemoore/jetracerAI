@@ -1665,12 +1665,12 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
     }
 }
 
-void PedestrianFusionNode::cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr msg)
+void PedestrianFusionNode::cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr& msg)
 {
-    desired_cmd_vel_ = *msg;  // Fixed: use member variable with underscore
+    desired_cmd_vel_ = *msg;  
 }
 
-void PedestrianFusionNode::vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg)
+void PedestrianFusionNode::vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr& msg)
 {
     // Update current vehicle state from the message
     current_vehicle_state_.position = msg->pose.pose.position;
