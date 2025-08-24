@@ -59,8 +59,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     input_width_ = 640; // YOLO standard input size
     input_height_ = 640;
 
-    confidence_threshold_ = this->declare_parameter("confidence_threshold", 0.25f);
-    nms_threshold_ = this->declare_parameter("nms_threshold", 0.45f);
+    confidence_threshold_ = 0.5f;
+    nms_threshold_ = 0.45f;
 
     // LiDAR processing parameters
     leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
