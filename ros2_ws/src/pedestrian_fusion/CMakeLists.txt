@@ -109,12 +109,15 @@ ament_target_dependencies(pedestrian_fusion_node_minimal
   OpenCV
   visualization_msgs
   nav_msgs
+  PCL
+  pcl_conversions
 )
 
 target_link_libraries(pedestrian_fusion_node_minimal
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
+  ${PCL_LIBRARIES}
   cudart
 )
 
@@ -124,6 +127,10 @@ install(TARGETS pedestrian_fusion_node pedestrian_fusion_node_minimal
 install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME}/
 )
+
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic -Who-pedantic)
+ednif()
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

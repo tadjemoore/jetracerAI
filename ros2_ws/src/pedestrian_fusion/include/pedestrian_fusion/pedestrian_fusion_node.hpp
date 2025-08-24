@@ -115,17 +115,14 @@ private:
     // Avoidance system
     std::unique_ptr<PedestrianAvoidance> avoidance_system_;
 
-    // Vehicle state
-    VehicleState current_vehicle_state_;
-    geometry_msgs::msg::Twist desired_cmd_vel_;
-
-
+    
+    
     // Subscribers
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
-
+    
     // Publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
@@ -134,6 +131,10 @@ private:
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
     rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
     rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
+    
+    // Vehicle state
+    VehicleState current_vehicle_state_;
+    geometry_msgs::msg::Twist desired_cmd_vel_;
 
     // Detection storage
     std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;

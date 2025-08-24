@@ -112,8 +112,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
         "/cmd_vel", 10,
         std::bind(&PedestrianFusionNode::cmd_vel_callback, this, std::placeholders::_1));
-    vehicle_state_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
-        "/vehicle_state", 10,
+    vehicle_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+        "/vehicle_pose", 10,
         std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
 
     // Detections publisher
@@ -1665,9 +1665,9 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
     }
 }
 
-void PedestrianFusionNode::cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr &msg)
+void PedestrianFusionNode::cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr msg)
 {
-    desired_cmd_vel = *msg;
+    desired_cmd_vel_ = *msg;  // Fixed: use member variable with underscore
 }
 
 void PedestrianFusionNode::vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg)
@@ -1712,34 +1712,34 @@ std::vector<AvoidanceZone> PedestrianFusionNode::createAvoidanceZones()
 }
 void PedestrianFusionNode::avoidance_timer_callback()
 {
-    if (!avoidance_enabled_)
-    {
-        safe_cmd_vel_pub_->publish(desired_cmd_vel); // If avoidance disabled, pass through command
+    if (!avoidance_enabled_) {
+        safe_cmd_vel_pub_->publish(desired_cmd_vel_); // Fixed: use member variable
         return;
     }
-
-    // Create avoidance zones from fused detections
+    
+    // Create avoidance zones from current detections
     auto avoidance_zones = createAvoidanceZones();
-
-    // Compute safe command velocity
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel, avoidance_zones);
-
-    // Check emergency stop
-    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
-
-    // Publish results
+    
+    // Compute safe command
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones);  // Fixed
+    
+    // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);
-
+    
+    // Check for emergency stop
+    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
+    
+    // Publish emergency status
     std_msgs::msg::Bool emergency_msg;
     emergency_msg.data = emergency;
     emergency_stop_pub_->publish(emergency_msg);
-
-    // Publish visualization markers for avoidance zones
+    
+    // Create and publish visualization
     auto predicted_trajectory = avoidance_system_->predictVehicleTrajectory(current_vehicle_state_, safe_cmd, 3.0); // 3 seconds ahead
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
-
-    RCLCPP_DEBUG(this->get_logger(), "Avoidance: %zu, emergency: %s, cmd: [%.2f, %.2f]",
+    
+    RCLCPP_DEBUG(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Linear: %.2f, Angular: %.2f",
                  avoidance_zones.size(), emergency ? "YES" : "NO", safe_cmd.linear.x, safe_cmd.angular.z);
 }
 

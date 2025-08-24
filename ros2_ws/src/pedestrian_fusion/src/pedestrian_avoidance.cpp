@@ -4,17 +4,17 @@
 #include <limits>
 
 PedestrianAvoidance::PedestrianAvoidance()
-    : safe_distance_(3.0) // Safe distance in meters
-      emergency_distance_(1.0) // Emergency distance in meters 
-      max_deceleration_(6.0) // Maximum deceleration in m/s^2
-      lateral_avoidance_gain_(0.5) // Gain for lateral avoidance
-      prediction_horizon_(3.0) // Prediction horizon in seconds
-      vehicle_width_(0.1922) // Vehicle width in meters
+    : safe_distance_(3.0), // Safe distance in meters
+      emergency_distance_(1.0), // Emergency distance in meters 
+      max_deceleration_(6.0), // Maximum deceleration in m/s^2
+      lateral_avoidance_gain_(0.5), // Gain for lateral avoidance
+      prediction_horizon_(3.0), // Prediction horizon in seconds
+      vehicle_width_(0.1922), // Vehicle width in meters
       vehicle_length_(0.2429) // Vehicle length in meters
 {
 }
 
-void PedestrianAvoidance::setParameters(double safe_distance, double emergency_distance, double emergency_distance,
+void PedestrianAvoidance::setParameters(double safe_distance, double emergency_distance,
                                         double max_deceleration, double lateral_gain)
 {
     safe_distance_ = safe_distance;
@@ -110,7 +110,7 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLateralAvoidance(
     const std::vector<AvoidanceZone>& zones)
 {
     geometry_msgs::msg::Twist avoidance_cmd = cmd;
-    double lateral_adjustment = 0.0;
+    double total_lateral_force = 0.0;
 
     // Calculate repulsive forces from all pedestrians
     for (const auto& zone : zones)
@@ -256,7 +256,7 @@ bool PedestrianAvoidance::checkTrajectoryCollision(
     const std::vector<AvoidanceZone>& pedestrian_zones,
     double& collision_time)
 {
-    collison_time = std::numeric_limits<double>::max();
+    collision_time = std::numeric_limits<double>::max();
 
     for(size_t i = 0; i < trajectory.size(); ++i)
     {
