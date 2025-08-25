@@ -6,6 +6,7 @@
 #include <geometry_msgs/msg/point.hpp>
 #include <opencv2/opencv.hpp>
 #include <vector>
+#include <iostream>
 
 struct FusedDetection;
 

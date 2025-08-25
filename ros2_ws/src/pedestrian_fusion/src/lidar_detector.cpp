@@ -3,7 +3,7 @@
 LidarDetector::LidarDetector()
     : dbscan_eps_(0.25), dbscan_min_points_(5),
       leg_diameter_min_(0.05), leg_diameter_max_(0.25),
-      leg_separation_(0.8)
+      leg_separation_max_(0.8)
 {
 }
 

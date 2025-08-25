@@ -1,5 +1,5 @@
 #include "pedestrian_fusion/visualizer.hpp"
-#include <rclcpp/rclcpp.hpp>
+#include <iostream>
 
 Visualizer::Visualizer()
     : fx_(615.0), fy_(615.0), cx_(320.0), cy_(240.0)
@@ -65,22 +65,16 @@ void PedestrianFusionNode::drawDetections(cv::Mat &image, const std::vector<visi
 
 void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
 {
-    // RCLCPP_INFO(this->get_logger(), "Drawing trajectory arrows for %zu fused detections", fused_detections_.size());
-
     for (const auto &detection : fused_detections_)
     {
         // Project current position to image coordinates
-        cv::Point2f current_pos = project_to_image(detection.pose.position);
-
-        // RCLCPP_INFO(this->get_logger(), "Detection position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-        //             detection.pose.position.x, detection.pose.position.y, detection.pose.position.z,
-        //             current_pos.x, current_pos.y);
+        cv::Point2f current_pos = projectToImage(detection.pose.position);
 
         // Skip if projection failed or point is outside image
         if (current_pos.x < 0 || current_pos.y < 0 ||
             current_pos.x >= image.cols || current_pos.y >= image.rows)
         {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
+            std::cout << "Skipping arrow - projection failed or outside image bounds" << std::endl;
             continue;
         }
 
@@ -96,11 +90,7 @@ void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
         future_pos.z = detection.pose.position.z + detection.velocity.z;
 
         // Project future position to image coordinates
-        cv::Point2f future_image_pos = project_to_image(future_pos);
-
-        // RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-        //             future_pos.x, future_pos.y, future_pos.z,
-        //             future_image_pos.x, future_image_pos.y);
+        cv::Point2f future_image_pos = projectToImage(future_pos);
 
         // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
         // Use the velocity components to determine arrow direction in image space
@@ -115,9 +105,6 @@ void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
         // Since we're looking at a person from the front/side, we mainly care about X (forward/back) and Y (left/right)
         velocity_direction.x = detection.velocity.y * 100;  // Left/right movement maps to horizontal in image
         velocity_direction.y = -detection.velocity.x * 100; // Forward movement maps to vertical in image (negative because Y increases down)
-
-        // RCLCPP_INFO(this->get_logger(), "Velocity direction in image: (%.1f, %.1f)",
-        //             velocity_direction.x, velocity_direction.y);
 
         // Scale by speed for arrow length
         double arrow_scale = 50.0; // pixels per m/s
@@ -137,16 +124,16 @@ void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
             if (proj_length > 5.0 && proj_length < 200.0)
             {
                 arrow_end = current_pos + proj_direction;
-                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+                std::cout<<"[Visualizer]Using projected future position for arrow" << std::endl;
             }
             else
             {
-                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+                std::cout<<"[Visualizer] Using direct velocity mapping for arrow" << std::endl;
             }
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Future projection failed, using direct velocity mapping");
+            std::cout<<"[Visualizer] Skipping aroow - projection failed or outside image bounds" << std::endl;
         }
 
         // Clamp arrow end to image bounds
@@ -176,7 +163,7 @@ void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
+            std::cout<<"Skipping arrow - too short"<<std::endl;
         }
     }
 }
@@ -210,12 +197,12 @@ cv::Point2f PedestrianFusionNode::projecToImage(const geometry_msgs::msg::Point 
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+            std::cout<<"Point behind camera or too close, cannot project"<<std::endl;
         }
     }
     catch (tf2::TransformException &ex)
     {
-        RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
+        std::cout<<"Transform error: "<<ex.what()<<std::endl;
     }
 
     return cv::Point2f(-1, -1); // Invalid point

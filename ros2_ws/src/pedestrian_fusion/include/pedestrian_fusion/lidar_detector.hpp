@@ -9,7 +9,7 @@ class LidarDetector
 {
 public:
     LidarDetector();
-    ~LidarDetector() = default
+    ~LidarDetector() = default;
 
     void setParameters(double eps, int min_points, double leg_min, double leg_max);
     std::vector<geometry_msgs::msg::Point> detectLegs(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
