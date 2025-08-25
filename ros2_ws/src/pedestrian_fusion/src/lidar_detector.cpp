@@ -67,7 +67,7 @@ std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanCluster(const std::v
     // Run DBSCAN clustering
     std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
 
-    RCLCPP_DEBUG(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
+    // RCLCPP_DEBUG(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
 
     // Process each cluster
     for (const auto &cluster_indices : clusters)
@@ -87,8 +87,8 @@ std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanCluster(const std::v
         {
             geometry_msgs::msg::Point centroid = clusterCentroid(cluster_points);
             leg_centroids.push_back(centroid);
-            RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
-                         centroid.x, centroid.y, cluster_points.size());
+            // RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
+            //              centroid.x, centroid.y, cluster_points.size());
         }
     }
 
