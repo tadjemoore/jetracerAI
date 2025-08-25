@@ -6,7 +6,6 @@
 #include <vision_msgs/msg/detection2_d.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include "pedestrian_fusion/pedestrian_ekf.hpp"
-#include <tf2/LinearMath/Quaternion.h>
 #include <vector>
 #include <memory>
 
