@@ -55,7 +55,7 @@ include_directories(${TENSORRT_INCLUDE_DIR})
 
 # Camera Detector Library
 add_library(camera_detector
-  src/detection/camera_detector.cpp
+  src/camera_detector.cpp
 )
 ament_target_dependencies(camera_detector
   rclcpp
@@ -72,7 +72,7 @@ target_link_libraries(camera_detector
 
 # LiDAR Detector Library
 add_library(lidar_detector
-  src/detection/lidar_detector.cpp
+  src/lidar_detector.cpp
 )
 ament_target_dependencies(lidar_detector
   rclcpp
@@ -82,7 +82,7 @@ ament_target_dependencies(lidar_detector
 
 # Fusion Tracker Library
 add_library(fusion_tracker
-  src/tracking/fusion_tracker.cpp
+  src/fusion_tracker.cpp
 )
 ament_target_dependencies(fusion_tracker
   rclcpp
@@ -97,7 +97,7 @@ target_link_libraries(fusion_tracker
 
 # Visualizer Library
 add_library(visualizer
-  src/visualization/visualizer.cpp
+  src/visualizer.cpp
 )
 ament_target_dependencies(visualizer
   rclcpp
