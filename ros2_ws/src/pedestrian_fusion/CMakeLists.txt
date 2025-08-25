@@ -52,64 +52,6 @@ include_directories(${TENSORRT_INCLUDE_DIR})
 
 # COMPONENT LIBRARIES
 
-
-# Camera Detector Library
-add_library(camera_detector
-  src/camera_detector.cpp
-)
-ament_target_dependencies(camera_detector
-  rclcpp
-  sensor_msgs
-  vision_msgs
-  OpenCV
-)
-target_link_libraries(camera_detector
-  ${OpenCV_LIBRARIES}
-  ${CUDA_LIBRARIES}
-  ${TENSORRT_LIBRARY}
-  cudart
-)
-
-# LiDAR Detector Library
-add_library(lidar_detector
-  src/lidar_detector.cpp
-)
-ament_target_dependencies(lidar_detector
-  rclcpp
-  sensor_msgs
-  geometry_msgs
-)
-
-# Fusion Tracker Library
-add_library(fusion_tracker
-  src/fusion_tracker.cpp
-)
-ament_target_dependencies(fusion_tracker
-  rclcpp
-  geometry_msgs
-  vision_msgs
-  tf2_ros
-  tf2_geometry_msgs
-)
-target_link_libraries(fusion_tracker
-  Eigen3::Eigen
-)
-
-# Visualizer Library
-add_library(visualizer
-  src/visualizer.cpp
-)
-ament_target_dependencies(visualizer
-  rclcpp
-  sensor_msgs
-  vision_msgs
-  geometry_msgs
-  OpenCV
-)
-target_link_libraries(visualizer
-  ${OpenCV_LIBRARIES}
-)
-
 # MAIN EXECUTABLES
 
 add_executable(pedestrian_fusion_node 
@@ -189,10 +131,6 @@ target_link_libraries(pedestrian_fusion_node_minimal
 install(TARGETS 
   pedestrian_fusion_node  
   pedestrian_fusion_node_minimal
-  camera_detector
-  lidar_detector
-  fusion_tracker
-  visualizer
   DESTINATION lib/${PROJECT_NAME}
 )
 
