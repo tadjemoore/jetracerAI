@@ -83,41 +83,43 @@ void PedestrianFusionNode::setupComponents()
    {
     if (camera_detector_->initialize(engine_path_))
     {
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine lodaded successfully");
+        RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully");
     }
     else
     {
-        RCLCPP_ERROR(this->get_logger(), "Failed to load engine -- runing without inference");
+        RCLCPP_ERROR(this->get_logger(), "Failed to load engine -- running without inference");
     }
    }
-   
-   camera_detector_->setThresholds(confidence_threshold_, nms_threshold);
-   lidar_detector_->setParameters(association_threshold_, track_timeout_, fx_, fy_, cx_, cy_);
+
+   camera_detector_->setThresholds(confidence_threshold_, nms_threshold_);
+   lidar_detector_->setParameters(dbscan_eps_, dbscan_min_points_, leg_diameter_min_, leg_diameter_max_);
+   tracker_->setParameters(association_threshold_, track_timeout_, fx_, fy_, cx_, cy_);
+
    visualizer_->setParameters(fx_, fy_, cx_, cy_);
    avoidance_system_->setParameters(safe_distance_, emergency_distance_, max_deceleration_, lateral_gain_);
 
    RCLCPP_INFO(this->get_logger(), "Components configured successfully");
 }
 
-void PedestrainFusionNode::setupPublishersAndSubscribers()
+void PedestrianFusionNode::setupPublishersAndSubscribers()
 {
     // Subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
         "/image_raw", 10,
-        std::bind(&PedestrianFusionNode::image_callback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::imageCallback, this, std::placeholders::_1));
 
     // Subscribe to LiDAR scans for leg detection
     lidar_scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", 10,
-        std::bind(&PedestrianFusionNode::lidar_scan_callback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::lidarScanCallback, this, std::placeholders::_1));
 
     // Pedestrian avoidance subscriptions
     cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
         "/cmd_vel", 10,
-        std::bind(&PedestrianFusionNode::cmd_vel_callback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::cmdVelCallback, this, std::placeholders::_1));
     vehicle_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
         "/vehicle_pose", 10,
-        std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::vehiclePoseCallback, this, std::placeholders::_1));
 
     // Detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
@@ -135,7 +137,7 @@ void PedestrainFusionNode::setupPublishersAndSubscribers()
     {
         auto timer_period = std::chrono::milliseconds(static_cast<int>(1000.0 / avoidance_update_rate_));
         avoidance_timer_ = this->create_wall_timer(
-            timer_period, std::bind(&PedestrianFusionNode::avoidance_timer_callback, this));
+            timer_period, std::bind(&PedestrianFusionNode::avoidanceTimerCallback, this));
     }
     else
     {
@@ -155,7 +157,7 @@ void PedestrianFusionNode::imageCallback(const sensor_msgs::msg::Image::ConstSha
 
         // Run inference
         std::vector<vision_msgs::msg::Detection2D> detections;
-        if (do_inference(image, detections))
+        if (camera_detector_->detect(image, detections))
         {
             // Store current camera detections for fusion
             current_camera_detections_ = detections;
@@ -168,7 +170,7 @@ void PedestrianFusionNode::imageCallback(const sensor_msgs::msg::Image::ConstSha
 
             // Create annotated image for visualization
             cv::Mat annotated_image = image.clone();
-            draw_detections(annotated_image, detections);
+            visualizer_->drawDetections(annotated_image, detections);
 
             // Convert back to ROS message and publish
             cv_bridge::CvImage annotated_cv_image;
@@ -177,10 +179,8 @@ void PedestrianFusionNode::imageCallback(const sensor_msgs::msg::Image::ConstSha
             annotated_cv_image.image = annotated_image;
             annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
 
-            // Trigger sensor fusion if we have both camera and LiDAR data
-            associate_detections();
-            update_pedestrian_tracks();
-            predict_trajectories();
+            // Process detections
+            processDetections();
 
             // RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
         }
@@ -236,28 +236,43 @@ void PedestrianFusionNode::lidarScanCallback(const sensor_msgs::msg::LaserScan::
 
     try
     {
-        auto start_time = std::chrono::high_resolution_clock::now();
-
-        // Detect legs from the laser scan using DBSCAN
-        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
-        current_lidar_detections_ = leg_detections;
-
-        auto end_time = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-
-        // RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-        //              leg_detections.size(), duration.count());
-
-        // Trigger sensor fusion if we have both camera and LiDAR data
-        associate_detections();
-        update_pedestrian_tracks();
-        predict_trajectories();
+        current_lidar_detections_ = lidar_detection_->detectLegs(scan_msgs);
+        processDetections();
     }
     catch (const std::exception &e)
     {
         RCLCPP_ERROR(this->get_logger(), "Exception in LiDAR callback: %s", e.what());
     }
 }
+
+void PedestrianFusionNode::processDetections()
+{
+    double current_time = this->now().seconds();
+    tracker_->updateTracks(current_camera_detections_, current_lidar_detections_, current_time);
+    tracker_->clearOldTracks(current_time);
+    publishResults();
+}
+
+void PedestrianFusionNode::publishResults()
+{
+    // Get tracks from component
+    const auto& tracks = tracker_->getTracks();
+
+    // Publish pedestrian tracks
+    geometry_msgs::msg::PoseArray tracks_msg;
+    tracks_msg.header.stamp = this->now();
+    tracks_msg.heaader.frame_id="base_link";
+
+    for(const auto& track : tracks)
+    {
+        tracks_msg.poses.push_back(track.pose);
+    }
+
+    // Store for avoidance
+    fused_detections_ = tracks;
+}
+
+
 void PedestrianFusionNode::cmdVelCallback(const geometry_msgs::msg::Twist::ConstSharedPtr& msg)
 {
     desired_cmd_vel_ = *msg;  
