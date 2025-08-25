@@ -2,60 +2,57 @@
 
 #include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include "pedestrian_fusion/pedestrian_avoidance.hpp"
-#include <std_msgs/msg/bool.hpp>
-#include <visualization_msgs/msg/marker_array.hpp>
+#include "pedestrian_fusion/camera_detector.hpp"
+#include "pedestrian_fusion/lidar_detector.hpp"
+#include "pedestrian_fusion/fusion_tracker.hpp"
+#include "pedestrian_fusion/visualizer.hpp"
+
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/point_cloud2.hpp>
-#include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
-#include <geometry_msgs/msg/pose_array.hpp>
-#include <vision_msgs/msg/detection2_d_array.hpp>
-
-#include <message_filters/subscriber.h>
-#include <message_filters/time_synchronizer.h>
-#include <message_filters/sync_policies/approximate_time.h>
-
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/transform_listener.h>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-#include <tf2/exceptions.h>
-#include <tf2/time.h>
-
-// LiDAR processing includes
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
-#include <pcl/segmentation/extract_clusters.h>
-#include <pcl/filters/extract_indices.h>
-#include <pcl/kdtree/kdtree.h>
-
+#include <sensor_msgs/msg/laser_scan.hpp>
+#include <vision/msgs/detection2_d.hpp>
+#include <geometry_msgs/msg/twist.hpp>
 #include <cv_bridge/cv_bridge.h>
-#include <opencv2/opencv.hpp>
-#include <memory>
-#include <vector>
-#include <eigen3/Eigen/Dense>
 
-// TensorRT includes (Step 1: Basic includes only)
-#include <NvInfer.h>
-#include <cuda_runtime_api.h>
-#include <fstream>
-#include <iostream>
+
+//#include <std_msgs/msg/bool.hpp>
+//#include <visualization_msgs/msg/marker_array.hpp>
+// #include <sensor_msgs/msg/point_cloud2.hpp>
+// #include <geometry_msgs/msg/pose_array.hpp>
+// #include <vision_msgs/msg/detection2_d_array.hpp>
+
+// #include <message_filters/subscriber.h>
+// #include <message_filters/time_synchronizer.h>
+// #include <message_filters/sync_policies/approximate_time.h>
+
+// #include <tf2_ros/buffer.h>
+// #include <tf2_ros/transform_listener.h>
+// #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+// #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+// #include <tf2/exceptions.h>
+// #include <tf2/time.h>
+
+// // LiDAR processing includes
+// #include <pcl/point_cloud.h>
+// #include <pcl/point_types.h>
+// #include <pcl/segmentation/extract_clusters.h>
+// #include <pcl/filters/extract_indices.h>
+// #include <pcl/kdtree/kdtree.h>
+
+// #include <opencv2/opencv.hpp>
+// #include <memory>
+// #include <vector>
+// #include <eigen3/Eigen/Dense>
+
+// // TensorRT includes (Step 1: Basic includes only)
+// #include <NvInfer.h>
+// #include <cuda_runtime_api.h>
+// #include <fstream>
+// #include <iostream>
 
 // #include "pedestrian_fusion/coco_classes.hpp"
 
 // Step 1: Add minimal TensorRT logger
-class TrtLogger : public nvinfer1::ILogger
-{
-public:
-    void log(Severity severity, const char *msg) noexcept override
-    {
-        // For testing, just ignore warnings/info to reduce noise
-        if (severity <= Severity::kWARNING)
-        {
-            std::cout << "[TensorRT] " << msg << std::endl;
-        }
-    }
-};
 
 class PedestrianFusionNode : public rclcpp::Node
 {
@@ -64,145 +61,172 @@ public:
     ~PedestrianFusionNode();
 
 private:
-    void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
-    void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
-    void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg);
-    void image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg);
-    void fuse_results();
+    // Callback methods
+    void imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr &msg);
+    void lidarCallback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &msg);
+    void cmdvelCallback(const geometry_msgs::msg::Twist::ConstSharedPtr &msg);
+    void vehicleStateCallback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg);
+    void avoidanceTimerCallback();
+
+    //Parameter loading
+    void loadParameters();
+    void setupPublishersAndSubscribers();
+
+    // Processing pipeline
+    void processDetections();
+    void publisherResults();
+
+    // Component instances
+    std::unique_ptr<CameraDetector> camera_detector_;
+    std::unique_ptr<LidarDetector> lidar_detector_;
+    std::unique_ptr<FusionTracker> tracker_;
+    std::unique_ptr<Visualizer> visualizer_;
+    std::unique_ptr<PedestrianAvoidance> avoidance_system_;
+    
+    // Publishers and Subscribers
+    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
+    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
+    
+    rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
+    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr tracks_pub_;
+    
+    // Current data
+    std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
+    std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
+    VehicleState current_vehicle_state_;
+    geometry_msgs::msg::Twist desired_cmd_vel_;
+    
+    //Parameters
+    bool avoidance_enabled_;
+    void avoidance_timer_callback();
+
+
+    // void camera_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
+    // void lidar_detections_callback(const vision_msgs::msg::Detection2DArray::ConstSharedPtr &detections_msg);
+    // void lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg);
+    // void fuse_results();
     
     // Pedestrian avoidance methods
-    void cmd_vel_callback(const geometry_msgs::msg::Twist::ConstSharedPtr &msg);
-    void vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg);
-    std::vector<AvoidanceZone> createAvoidanceZones();
-    void publishAvoidanceCommand(const geometry_msgs::msg::Twist &cmd);
+    //void vehicle_state_callback(const geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr &msg);
+    //std::vector<AvoidanceZone> createAvoidanceZones();
+    //void publishAvoidanceCommand(const geometry_msgs::msg::Twist &cmd);
 
     // LiDAR processing methods with DBSCAN
-    std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
-    std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points);
-    std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
-    std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
-    bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster);
-    geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
+    // std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
+    // std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points);
+    // std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
+    // std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
+    // bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster);
+    // geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
 
     // Sensor fusion methods
-    void associate_detections();
-    double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
-    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
-    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
-    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection);
+    //void associate_detections();
+    // double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
+    // geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
+    // geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
+    // double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection);
 
     // Trajectory prediction methods
-    void update_pedestrian_tracks();
-    void predict_trajectories();
+    // void update_pedestrian_tracks();
+    // void predict_trajectories();
 
     // TensorRT methods (Step 6: Add essential methods)
-    bool load_engine(const std::string &engine_path);
-    bool do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
-    void preprocess_image(const cv::Mat &image, float *input_data);
-    void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
-    void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
+    //bool load_engine(const std::string &engine_path);
+    //void preprocess_image(const cv::Mat &image, float *input_data);
+    //void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
+    // void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
 
     // Trajectory visualization methods
-    void draw_trajectory_arrows(cv::Mat &image);
-    cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
+    // void draw_trajectory_arrows(cv::Mat &image);
+    // cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
     // Camera intrinsics
-    double fx_, fy_, cx_, cy_;
+    // double fx_, fy_, cx_, cy_;
 
-    std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
-    std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+    // std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+    // std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-    // Avoidance system
-    std::unique_ptr<PedestrianAvoidance> avoidance_system_;
+    // // Avoidance system
+    // std::unique_ptr<PedestrianAvoidance> avoidance_system_;
 
     
     
     // Subscribers
-    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
-    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
-    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
-    rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
+    // rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
     
-    // Publishers
-    rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
-    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
-    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_tracks_pub_;
-    rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr predicted_trajectories_pub_;
-    rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
-    rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
-    rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
-    
+    // // Publishers
+    // rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr pedestrian_tracks_pub_;
+    // rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr predicted_trajectories_pub_;
+    // rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
+    // rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
+    // rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
+
     // Vehicle state
-    VehicleState current_vehicle_state_;
-    geometry_msgs::msg::Twist desired_cmd_vel_;
 
     // Detection storage
-    std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
-    std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
 
     // Fused detection structure
-    struct FusedDetection
-    {
-        geometry_msgs::msg::Pose pose;
-        geometry_msgs::msg::Vector3 velocity;
-        float confidence;
-        bool has_camera_detection;
-        bool has_lidar_detection;
-        rclcpp::Time timestamp;
-        std::vector<geometry_msgs::msg::Pose> trajectory;
+    // struct FusedDetection
+    // {
+    //     geometry_msgs::msg::Pose pose;
+    //     geometry_msgs::msg::Vector3 velocity;
+    //     float confidence;
+    //     bool has_camera_detection;
+    //     bool has_lidar_detection;
+    //     rclcpp::Time timestamp;
+    //     std::vector<geometry_msgs::msg::Pose> trajectory;
         
-        // Add EKF for state estimation
-        PedestrianEKF ekf;
-        int track_id;
-        double last_update_time;
-        bool ekf_initialized;
+    //     // Add EKF for state estimation
+    //     PedestrianEKF ekf;
+    //     int track_id;
+    //     double last_update_time;
+    //     bool ekf_initialized;
         
-        FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
-    };
-    std::vector<FusedDetection> fused_detections_;
+    //     FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
+    // };
+    //std::vector<FusedDetection> fused_detections_;
 
     // LiDAR processing parameters
-    double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
-    double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
-    double leg_separation_max_;    // Maximum distance between legs (meters)
-    double association_threshold_; // Max distance for camera-LiDAR association
+    // double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
+    // double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
+    // double leg_separation_max_;    // Maximum distance between legs (meters)
+    // double association_threshold_; // Max distance for camera-LiDAR association
 
     // Trajectory tracking
-    int next_track_id_;
-    double track_timeout_; // Time before track is considered lost
+    //int next_track_id_;
+    //double track_timeout_; // Time before track is considered lost
 
     // Step 6: Add essential TensorRT variables for inference
-    nvinfer1::IRuntime *runtime_;
-    nvinfer1::ICudaEngine *engine_;
-    nvinfer1::IExecutionContext *context_;
+    // nvinfer1::IRuntime *runtime_;
+    // nvinfer1::ICudaEngine *engine_;
+    // nvinfer1::IExecutionContext *context_;
 
     // Basic inference variables
-    std::string input_tensor_name_;
-    std::string output_tensor_name_;
+    // std::string input_tensor_name_;
+    // std::string output_tensor_name_;
 
-    void *gpu_input_buffer_;
-    void *gpu_output_buffer_;
-    float *cpu_input_buffer_;
-    float *cpu_output_buffer_;
+    // void *gpu_input_buffer_;
+    // void *gpu_output_buffer_;
+    // float *cpu_input_buffer_;
+    // float *cpu_output_buffer_;
 
-    int input_size_;
-    int output_size_;
-    int input_width_;
-    int input_height_;
+    // int input_size_;
+    // int output_size_;
+    // int input_width_;
+    // int input_height_;
 
     // Keep inference thresholds simple for now
-    float confidence_threshold_;
-    float nms_threshold_;
+    // float confidence_threshold_;
+    // float nms_threshold_;
 
     // DBSCAN parameters for LiDAR clustering
-    double dbscan_eps_;     // Maximum distance between points in a cluster
-    int dbscan_min_points_; // Minimum points required to form a cluster
+    // double dbscan_eps_;     // Maximum distance between points in a cluster
+    // int dbscan_min_points_; // Minimum points required to form a cluster
 
     // Avoidance Parameters
-    bool avoidance_enabled_;
-    double vehicle_max_speed_;
-    double avoidance_update_rate_;
-    rclcpp::TimerBase::SharedPtr avoidance_timer_;
-
-    void avoidance_timer_callback();
+    // double vehicle_max_speed_;
+    // double avoidance_update_rate_;
+    // rclcpp::TimerBase::SharedPtr avoidance_timer_;
 };
