@@ -1,4 +1,5 @@
 #include "pedestrian_fusion/visualizer.hpp"
+#include <rclcpp/rclcpp.hpp>
 
 Visualizer::Visualizer()
     : fx_(615.0), fy_(615.0), cx_(320.0), cy_(240.0)
