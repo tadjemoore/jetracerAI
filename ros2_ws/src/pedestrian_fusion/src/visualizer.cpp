@@ -14,7 +14,7 @@ void Visualizer::setParameters(double fx, double fy, double cx, double cy)
     cy_ = cy;
 }
 
-void PedestrianFusionNode::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections)
+void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections)
 {
     for (const auto &detection : detections)
     {
@@ -63,7 +63,7 @@ void PedestrianFusionNode::drawDetections(cv::Mat &image, const std::vector<visi
      draw_trajectory_arrows(image);
 }
 
-void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
+void Visualizer::drawTrajectoryArrows(cv::Mat &image)
 {
     for (const auto &detection : fused_detections_)
     {
@@ -168,7 +168,7 @@ void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
     }
 }
 
-cv::Point2f PedestrianFusionNode::projecToImage(const geometry_msgs::msg::Point &world_point)
+cv::Point2f Visualizer::projecToImage(const geometry_msgs::msg::Point &world_point)
 {
     // Transform from base_link to camera_link frame
     try

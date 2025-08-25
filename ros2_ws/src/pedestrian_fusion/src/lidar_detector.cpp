@@ -16,7 +16,7 @@ void LidarDetector::setParameters(double eps, int min_points, double leg_min, do
 }
 
 // Detect leg-like patterns from laser scan data
-std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::detectLegs(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan)
+std::vector<geometry_msgs::msg::Point> LidarDetector::detectLegs(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan)
 {
     std::vector<geometry_msgs::msg::Point> leg_positions;
     std::vector<geometry_msgs::msg::Point> valid_points;
@@ -55,7 +55,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::detectLegs(const se
     return clustered_points;
 }
 // DBSCAN clustering algorithm for leg detection
-std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscanClusterPoint(const std::vector<geometry_msgs::msg::Point> &points)
+std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanClusterPoint(const std::vector<geometry_msgs::msg::Point> &points)
 {
     std::vector<geometry_msgs::msg::Point> leg_centroids;
 
@@ -92,7 +92,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscanClusterPoint(
 }
 
 // DBSCAN algorithm implementation
-std::vector<std::vector<int>> PedestrianFusionNode::dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points)
+std::vector<std::vector<int>> LidarDetector::dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points)
 {
     std::vector<std::vector<int>> clusters;
     std::vector<bool> visited(points.size(), false);
@@ -156,7 +156,7 @@ std::vector<std::vector<int>> PedestrianFusionNode::dbscan(const std::vector<geo
 }
 
 // Find all points within eps distance of a given point
-std::vector<int> PedestrianFusionNode::regionQuery(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps)
+std::vector<int> LidarDetector::regionQuery(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps)
 {
     std::vector<int> neighbors;
 
@@ -176,7 +176,7 @@ std::vector<int> PedestrianFusionNode::regionQuery(const std::vector<geometry_ms
 }
 
 // Check if a cluster of points could represent a leg
-bool PedestrianFusionNode::isLegCluster(const std::vector<geometry_msgs::msg::Point> &cluster)
+bool LidarDetector::isLegCluster(const std::vector<geometry_msgs::msg::Point> &cluster)
 {
     if (cluster.size() < 2)
         return false; // Need at least 2 points
@@ -229,7 +229,7 @@ bool PedestrianFusionNode::isLegCluster(const std::vector<geometry_msgs::msg::Po
 }
 
 // Calculate centroid of a cluster
-geometry_msgs::msg::Point PedestrianFusionNode::clusterCentroid(const std::vector<geometry_msgs::msg::Point> &cluster)
+geometry_msgs::msg::Point LidarDetector::clusterCentroid(const std::vector<geometry_msgs::msg::Point> &cluster)
 {
     geometry_msgs::msg::Point centroid;
     centroid.x = centroid.y = centroid.z = 0.0;

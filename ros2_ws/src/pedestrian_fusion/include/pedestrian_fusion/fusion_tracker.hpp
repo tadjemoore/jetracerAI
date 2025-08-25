@@ -1,8 +1,8 @@
 #pragma once
-#include <vision_msgs/msg/detection2_d.hpp>
-#include <geometry_msgs/msg/point.hpp>
-#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include <rclcpp/rclcpp.hpp>
+#include <geometry_msgs/msg/point.hpp>
+#include <vision_msgs/msg/detection2_d.hpp>
+#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2/LinearMath/Quaternion.h>
 
@@ -36,7 +36,7 @@ private:
     double next_track_id_;
     double fx_, fy_, cx_, cy_;
     int next_track_id_;
-    
+
     std::vector<FusedDetection> tracks_;
 
     void associateDetections(const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
