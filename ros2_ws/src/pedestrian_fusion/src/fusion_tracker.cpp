@@ -136,9 +136,6 @@ void PedestrianFusionNode::associateDetections()
                 // Update EKF with LiDAR measurement
                 track.ekf.updateLidar(lidar_point, R_lidar);
                 track.has_lidar_detection = true;
-
-                RCLCPP_DEBUG(this->get_logger(), "Also associated LiDAR detection with track %d at distance %.2f m",
-                             track.track_id, min_lidar_distance);
             }
 
             // Update track with EKF estimates
@@ -151,9 +148,6 @@ void PedestrianFusionNode::associateDetections()
 
             camera_matched[cam_idx] = true;
             track_matched[best_track_idx] = true;
-
-            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection %zu with existing track %d at distance %.2f m",
-                         cam_idx, track.track_id, best_distance);
         }
     }
 
@@ -195,8 +189,6 @@ void PedestrianFusionNode::associateDetections()
                            return age > track_timeout_;
                        }),
         fused_detections_.end());
-
-    RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
 }
 
 // Transform camera detection to base_link coordinates using TF2
@@ -241,8 +233,6 @@ geometry_msgs::msg::Point PedestrianFusionNode::transformCameraToBaseLink(const 
     }
     catch (tf2::TransformException &ex)
     {
-        RCLCPP_WARN(this->get_logger(), "Could not transform camera to base_link: %s", ex.what());
-
         // Fallback to simple projection if transform fails
         double pixel_x = detection.bbox.center.position.x;
         double pixel_y = detection.bbox.center.position.y;
@@ -281,15 +271,9 @@ geometry_msgs::msg::Point PedestrianFusionNode::transformLidarToBaseLink(const g
         tf2::doTransform(laser_point, base_link_point, transform_stamped);
 
         point = base_link_point.point;
-
-        RCLCPP_DEBUG(this->get_logger(), "Transformed LiDAR point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
-                     lidar_point.x, lidar_point.y, lidar_point.z,
-                     point.x, point.y, point.z);
     }
     catch (tf2::TransformException &ex)
     {
-        RCLCPP_WARN(this->get_logger(), "Could not transform LiDAR to base_link: %s", ex.what());
-
         // Fallback - assume LiDAR is already in base_link frame
         point = lidar_point;
     }
@@ -307,8 +291,6 @@ double PedestrianFusionNode::estimateDistanceFromBbox(const vision_msgs::msg::De
 
     double bbox_height_pixels = detection.bbox.size_y;
 
-    // RCLCPP_INFO(this->get_logger(), "BBox height: %.1f pixels", bbox_height_pixels);
-
     if (bbox_height_pixels <= 0)
     {
         return 2.0; // fallback distance
@@ -320,9 +302,6 @@ double PedestrianFusionNode::estimateDistanceFromBbox(const vision_msgs::msg::De
     // Clamp to reasonable range
     estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
 
-    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
-                estimated_distance, bbox_height_pixels);
-
     return estimated_distance;
 }
 
@@ -333,71 +312,3 @@ double PedestrianFusionNode::calculateDistance2D(const geometry_msgs::msg::Point
     double dy = p1.y - p2.y;
     return sqrt(dx * dx + dy * dy);
 }
-
-// Update pedestrian tracks with current detections
-// void PedestrianFusionNode::updatePedestrianTracks()
-// {
-//     auto current_time = this->now();
-
-//     // Update trajectory history and calculate velocities for each fused detection
-//     for (auto &detection : fused_detections_)
-//     {
-//         // Add current position to trajectory history
-//         detection.trajectory.push_back(detection.pose);
-//         detection.timestamp = current_time;
-
-//         // Limit trajectory history to last 10 positions (for memory efficiency)
-//         if (detection.trajectory.size() > 10)
-//         {
-//             detection.trajectory.erase(detection.trajectory.begin());
-//         }
-
-//         // Calculate velocity if we have at least 2 positions
-//         if (detection.trajectory.size() >= 2)
-//         {
-//             auto &current_pos = detection.trajectory.back();
-//             auto &previous_pos = detection.trajectory[detection.trajectory.size() - 2];
-
-//             // Assume 100ms between trajectory points (adjust based on your update rate)
-//             double dt = 0.1; // seconds
-
-//             detection.velocity.x = (current_pos.position.x - previous_pos.position.x) / dt;
-//             detection.velocity.y = (current_pos.position.y - previous_pos.position.y) / dt;
-//             detection.velocity.z = 0.0;
-
-//             // Apply simple smoothing filter to reduce noise
-//             static const double alpha = 0.3; // Smoothing factor
-//             if (detection.trajectory.size() >= 3)
-//             {
-//                 auto &prev_prev_pos = detection.trajectory[detection.trajectory.size() - 3];
-//                 double prev_vx = (previous_pos.position.x - prev_prev_pos.position.x) / dt;
-//                 double prev_vy = (previous_pos.position.y - prev_prev_pos.position.y) / dt;
-//                 double prev_vz = 0.0;
-
-//                 detection.velocity.x = alpha * detection.velocity.x + (1.0 - alpha) * prev_vx;
-//                 detection.velocity.y = alpha * detection.velocity.y + (1.0 - alpha) * prev_vy;
-//                 detection.velocity.z = 0.0;
-//             }
-//         }
-//         else
-//         {
-//             // Initialize velocity to zero for new tracks
-//             detection.velocity.x = 0.0;
-//             detection.velocity.y = 0.0;
-//             detection.velocity.z = 0.0;
-//         }
-//     }
-
-//     // Publish current fused detections as tracks
-//     geometry_msgs::msg::PoseArray tracks_msg;
-//     tracks_msg.header.stamp = current_time;
-//     tracks_msg.header.frame_id = "base_link";
-
-//     for (const auto &detection : fused_detections_)
-//     {
-//         tracks_msg.poses.push_back(detection.pose);
-//     }
-
-//     pedestrian_tracks_pub_->publish(tracks_msg);
-//     RCLCPP_INFO(this->get_logger(), "Published %zu pedestrian tracks", tracks_msg.poses.size());
-// }
