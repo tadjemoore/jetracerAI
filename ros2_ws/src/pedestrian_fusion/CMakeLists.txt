@@ -46,7 +46,7 @@ link_directories(
 
 # TensorRT 10
 find_path(TENSORRT_INCLUDE_DIR NvInfer.h
-  PATHS /usr/lib/aarch64-linus-gnu
+  PATHS /usr/lib/aarch64-linux-gnu
 )
 find_library(TENSORRT_LIBRARY nvinfer
   PATHS /usr/lib/aarch64-linux-gnu
@@ -78,6 +78,10 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
+  camera_detector
+  lidar_detector
+  fusion_tracker
+  visualizer
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
@@ -121,8 +125,72 @@ target_link_libraries(pedestrian_fusion_node_minimal
   cudart
 )
 
-install(TARGETS pedestrian_fusion_node pedestrian_fusion_node_minimal
-  DESTINATION lib/${PROJECT_NAME})
+install(TARGETS 
+  pedestrian_fusion_node  
+  pedestrian_fusion_node_minimal
+  camera_detector
+  lidar_detector
+  fusion_tracker
+  visualizer
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+# Camera Detector Library
+add_library(camera_detector
+  src/detection/camera_detector.cpp
+)
+ament_target_dependencies(camera_detector
+  rclcpp
+  sensor_msgs
+  vision_msgs
+  OpenCV
+)
+target_link_libraries(camera_detector
+  ${OpenCV_LIBRARIES}
+  ${CUDA_LIBRARIES}
+  ${TENSORRT_LIBRARY}
+  cudart
+)
+
+# LiDAR Detector Library
+add_library(lidar_detector
+  src/detection/lidar_detector.cpp
+)
+ament_target_dependencies(lidar_detector
+  rclcpp
+  sensor_msgs
+  geometry_msgs
+)
+
+# Fusion Tracker Library
+add_library(fusion_tracker
+  src/tracking/fusion_tracker.cpp
+)
+ament_target_dependencies(fusion_tracker
+  rclcpp
+  geometry_msgs
+  vision_msgs
+  tf2_ros
+  tf2_geometry_msgs
+)
+target_link_libraries(fusion_tracker
+  Eigen3::Eigen
+)
+
+# Visualizer Library
+add_library(visualizer
+  src/visualization/visualizer.cpp
+)
+ament_target_dependencies(visualizer
+  rclcpp
+  sensor_msgs
+  vision_msgs
+  geometry_msgs
+  OpenCV
+)
+target_link_libraries(visualizer
+  ${OpenCV_LIBRARIES}
+)
 
 install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME}/
