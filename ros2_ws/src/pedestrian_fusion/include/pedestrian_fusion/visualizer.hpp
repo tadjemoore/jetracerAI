@@ -18,7 +18,7 @@ public:
 
     void setParameters(double fx, double fy, double cx, double cy);
     void drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
-    void drawFusedDetections(cv::Mat &image, const std::vector<FusedDetection> &tracks);
+    void drawTrajectoryArrows(cv::Mat &image, const std::vector<FusedDetection> &tracks);
 
 private:
     double fx_, fy_, cx_, cy_;

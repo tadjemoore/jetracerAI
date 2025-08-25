@@ -1,4 +1,7 @@
 #include "pedestrian_fusion/lidar_detector.hpp"
+#include <iostream>
+#include <cmath>
+#include <limits>
 
 LidarDetector::LidarDetector()
     : dbscan_eps_(0.25), dbscan_min_points_(5),
@@ -254,5 +257,5 @@ geometry_msgs::msg::Point LidarDetector::clusterCentroid(const std::vector<geome
 
 double LidarDetector::calculateDistance(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2)
 {
-    retrun sqrt(pow(p1.x - p2.x, 2) + pow(p1.y - p2.y),2);
+    return sqrt(pow(p1.x - p2.x, 2) + pow(p1.y - p2.y, 2));
 }

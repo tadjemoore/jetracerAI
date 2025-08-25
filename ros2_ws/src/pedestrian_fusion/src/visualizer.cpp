@@ -1,4 +1,5 @@
 #include "pedestrian_fusion/visualizer.hpp"
+#include "pedestrian_fusion/fusion_tracker.hpp"
 #include <iostream>
 
 Visualizer::Visualizer()

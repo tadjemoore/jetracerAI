@@ -1,10 +1,14 @@
 #pragma once
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/point.hpp>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/vector3.hpp>
 #include <vision_msgs/msg/detection2_d.hpp>
-#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include <tf2/LinearMath/Quaternion.h>
+#include <vector>
+#include <memory>
 
 struct FusedDetection
 {
@@ -33,7 +37,6 @@ public:
 private:
     double association_threshold_;
     double track_timeout_;
-    double next_track_id_;
     double fx_, fy_, cx_, cy_;
     int next_track_id_;
 
