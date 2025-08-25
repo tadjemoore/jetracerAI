@@ -50,12 +50,13 @@ std::vector<geometry_msgs::msg::Point> LidarDetector::detectLegs(const sensor_ms
     }
 
     // Cluster nearby points using DBSCAN
-    std::vector<geometry_msgs::msg::Point> clustered_points = dbscanClusterPoint(valid_points);
+    std::vector<geometry_msgs::msg::Point> clustered_points = dbscanCluster(valid_points);
 
     return clustered_points;
 }
+
 // DBSCAN clustering algorithm for leg detection
-std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanClusterPoint(const std::vector<geometry_msgs::msg::Point> &points)
+std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanCluster(const std::vector<geometry_msgs::msg::Point> &points)
 {
     std::vector<geometry_msgs::msg::Point> leg_centroids;
 
@@ -81,7 +82,7 @@ std::vector<geometry_msgs::msg::Point> LidarDetector::dbscanClusterPoint(const s
         }
 
         // Check if cluster could represent a leg
-        if (is_leg_cluster(cluster_points))
+        if (isLegCluster(cluster_points))
         {
             geometry_msgs::msg::Point centroid = clusterCentroid(cluster_points);
             leg_centroids.push_back(centroid);
@@ -165,7 +166,7 @@ std::vector<int> LidarDetector::regionQuery(const std::vector<geometry_msgs::msg
         if (i == static_cast<size_t>(point_idx))
             continue;
 
-        double dist = calculate_distance_2d(points[point_idx], points[i]);
+        double dist = calculateDistance(points[point_idx], points[i]);
         if (dist <= eps)
         {
             neighbors.push_back(i);
@@ -198,7 +199,7 @@ bool LidarDetector::isLegCluster(const std::vector<geometry_msgs::msg::Point> &c
 
         for (size_t j = i + 1; j < cluster.size(); ++j)
         {
-            double dist = calculate_distance_2d(cluster[i], cluster[j]);
+            double dist = calculateDistance(cluster[i], cluster[j]);
             max_dist = std::max(max_dist, dist);
         }
     }
@@ -249,4 +250,9 @@ geometry_msgs::msg::Point LidarDetector::clusterCentroid(const std::vector<geome
     }
 
     return centroid;
+}
+
+double LidarDetector::calculateDistance(const geometry_msgs::msg::Point& p1, const geometry_msgs::msg::Point& p2)
+{
+    retrun sqrt(pow(p1.x - p2.x, 2) + pow(p1.y - p2.y),2);
 }

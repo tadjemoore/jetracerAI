@@ -58,9 +58,6 @@ void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::m
                     cv::Point(x1, y1 - 5),
                     cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(255, 255, 255), 2);
     }
-
-    // Draw trajectory arrows for fused detections (once, after all bounding boxes)
-     draw_trajectory_arrows(image);
 }
 
 void Visualizer::drawTrajectoryArrows(cv::Mat &image)
@@ -168,7 +165,7 @@ void Visualizer::drawTrajectoryArrows(cv::Mat &image)
     }
 }
 
-cv::Point2f Visualizer::projecToImage(const geometry_msgs::msg::Point &world_point)
+cv::Point2f Visualizer::projectToImage(const geometry_msgs::msg::Point &world_point)
 {
     // Transform from base_link to camera_link frame
     try
