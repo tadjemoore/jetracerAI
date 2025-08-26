@@ -51,9 +51,9 @@ link_directories(
 # Component Libraries
 # =====================
 
-add_library(trt_inference_engine src/trt_inference_engine.cpp)
-target_link_libraries(trt_inference_engine ${TENSORRT_LIBRARY} ${CUDA_LIBRARIES})
-target_compile_features(trt_inference_engine PUBLIC cxx_std_17)
+add_library(trt_inference src/trt_inference.cpp)
+target_link_libraries(trt_inference ${TENSORRT_LIBRARY} ${CUDA_LIBRARIES})
+target_compile_features(trt_inference PUBLIC cxx_std_17)
 
 add_library(lidar_processor src/lidar_processor.cpp)
 target_compile_features(lidar_processor PUBLIC cxx_std_17)
@@ -143,7 +143,7 @@ target_link_libraries(pedestrian_fusion_node_minimal
 install(TARGETS
   pedestrian_fusion_node
   pedestrian_fusion_node_minimal
-  trt_inference_engine
+  trt_inference
   lidar_processor
   sensor_fusion
   visualizer
