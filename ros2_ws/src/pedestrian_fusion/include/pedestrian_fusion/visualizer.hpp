@@ -1,0 +1,27 @@
+#pragma once
+
+#include <opencv2/opencv.hpp>
+#include <vision_msgs/msg/detection2_d_array.hpp>
+#include <geometry_msgs/msg/point.hpp>
+#include <geometry_msgs/msg/vecotr3.hpp>
+#include <memory>
+#include <vector>
+#include "pedestrian_fusion_node.hpp"
+
+class Visualizer
+{
+public:
+    Visualizer(int img_width, int img_height);
+
+    cv::Mat render(const cv::Mat& image,
+                   const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
+                   const std::vector<geometry_msgs::msg::Point> &lidar_detections,
+                   const std::vector<FusedDetection> &fused_detections);
+private:
+    void drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
+    void drawTrajectoryArrows(cv::Mat &image, const std::vector<FusedDetection> &fused_detections);
+    cv::Point2f projectToImage(const geometry_msgs::msg::Point &world_point);
+    int img_width_;
+    int img_height_;
+    double fx_, fy_, cx_, cy_; // Camera intrinsics
+};

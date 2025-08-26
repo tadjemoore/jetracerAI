@@ -30,32 +30,32 @@
 #include <pcl/kdtree/kdtree.h>
 
 #include <cv_bridge/cv_bridge.h>
-#include <opencv2/opencv.hpp>
+//#include <opencv2/opencv.hpp>
 #include <memory>
-#include <vector>
+//#include <vector>
 #include <eigen3/Eigen/Dense>
 
 // TensorRT includes (Step 1: Basic includes only)
-#include <NvInfer.h>
-#include <cuda_runtime_api.h>
-#include <fstream>
-#include <iostream>
+//#include <NvInfer.h>
+//#include <cuda_runtime_api.h>
+//#include <fstream>
+//#include <iostream>
 
 // #include "pedestrian_fusion/coco_classes.hpp"
 
 // Step 1: Add minimal TensorRT logger
-class TrtLogger : public nvinfer1::ILogger
-{
-public:
-    void log(Severity severity, const char *msg) noexcept override
-    {
-        // For testing, just ignore warnings/info to reduce noise
-        if (severity <= Severity::kWARNING)
-        {
-            std::cout << "[TensorRT] " << msg << std::endl;
-        }
-    }
-};
+// class TrtLogger : public nvinfer1::ILogger
+// {
+// public:
+//     void log(Severity severity, const char *msg) noexcept override
+//     {
+//         // For testing, just ignore warnings/info to reduce noise
+//         if (severity <= Severity::kWARNING)
+//         {
+//             std::cout << "[TensorRT] " << msg << std::endl;
+//         }
+//     }
+// };
 
 class PedestrianFusionNode : public rclcpp::Node
 {
@@ -77,12 +77,12 @@ private:
     void publishAvoidanceCommand(const geometry_msgs::msg::Twist &cmd);
 
     // LiDAR processing methods with DBSCAN
-    std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
-    std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points);
-    std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
-    std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
-    bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster);
-    geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
+    //std::vector<geometry_msgs::msg::Point> detect_legs_from_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
+    //std::vector<geometry_msgs::msg::Point> dbscan_cluster_points(const std::vector<geometry_msgs::msg::Point> &points);
+    //std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
+    //std::vector<int> region_query(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
+    //bool is_leg_cluster(const std::vector<geometry_msgs::msg::Point> &cluster);
+    //geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
 
     // Sensor fusion methods
     void associate_detections();
@@ -96,10 +96,10 @@ private:
     void predict_trajectories();
 
     // TensorRT methods (Step 6: Add essential methods)
-    bool load_engine(const std::string &engine_path);
-    bool do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
-    void preprocess_image(const cv::Mat &image, float *input_data);
-    void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
+    //bool load_engine(const std::string &engine_path);
+    //bool do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
+    //void preprocess_image(const cv::Mat &image, float *input_data);
+    //void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
     void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
 
     // Trajectory visualization methods
@@ -160,41 +160,41 @@ private:
     std::vector<FusedDetection> fused_detections_;
 
     // LiDAR processing parameters
-    double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
-    double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
-    double leg_separation_max_;    // Maximum distance between legs (meters)
-    double association_threshold_; // Max distance for camera-LiDAR association
+    // double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
+    // double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
+    // double leg_separation_max_;    // Maximum distance between legs (meters)
+    // double association_threshold_; // Max distance for camera-LiDAR association
 
     // Trajectory tracking
     int next_track_id_;
     double track_timeout_; // Time before track is considered lost
 
     // Step 6: Add essential TensorRT variables for inference
-    nvinfer1::IRuntime *runtime_;
-    nvinfer1::ICudaEngine *engine_;
-    nvinfer1::IExecutionContext *context_;
+    // nvinfer1::IRuntime *runtime_;
+    // nvinfer1::ICudaEngine *engine_;
+    // nvinfer1::IExecutionContext *context_;
 
     // Basic inference variables
-    std::string input_tensor_name_;
-    std::string output_tensor_name_;
+    // std::string input_tensor_name_;
+    // std::string output_tensor_name_;
 
-    void *gpu_input_buffer_;
-    void *gpu_output_buffer_;
-    float *cpu_input_buffer_;
-    float *cpu_output_buffer_;
+    // void *gpu_input_buffer_;
+    // void *gpu_output_buffer_;
+    // float *cpu_input_buffer_;
+    // float *cpu_output_buffer_;
 
-    int input_size_;
-    int output_size_;
-    int input_width_;
-    int input_height_;
+    // int input_size_;
+    // int output_size_;
+    // int input_width_;
+    // int input_height_;
 
     // Keep inference thresholds simple for now
-    float confidence_threshold_;
-    float nms_threshold_;
+    // float confidence_threshold_;
+    // float nms_threshold_;
 
     // DBSCAN parameters for LiDAR clustering
-    double dbscan_eps_;     // Maximum distance between points in a cluster
-    int dbscan_min_points_; // Minimum points required to form a cluster
+    // double dbscan_eps_;     // Maximum distance between points in a cluster
+    // int dbscan_min_points_; // Minimum points required to form a cluster
 
     // Avoidance Parameters
     bool avoidance_enabled_;

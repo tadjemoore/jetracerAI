@@ -5,7 +5,9 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
+# =====================
+# Dependencies
+# =====================
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
@@ -25,11 +27,16 @@ find_package(Eigen3 REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 
+# TensorRT
+find_path(TENSORRT_INCLUDE_DIR NvInfer.h PATHS /usr/include /usr/lib/aarch64-linux-gnu)
+find_library(TENSORRT_LIBRARY nvinfer PATHS /usr/lib/aarch64-linux-gnu)
+
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
   ${CUDA_INCLUDE_DIRS}
+  ${TENSORRT_INCLUDE_DIR}
   /usr/local/include
   /usr/local/cuda/include
   /usr/include/aarch64-linux-gnu
@@ -40,23 +47,34 @@ link_directories(
   /usr/local/cuda/lib64
 )
 
-# TensorRT 10
-find_path(TENSORRT_INCLUDE_DIR NvInfer.h
-  PATHS /usr/lib/aarch64-linux-gnu
-)
-find_library(TENSORRT_LIBRARY nvinfer
-  PATHS /usr/lib/aarch64-linux-gnu
-)
-include_directories(${TENSORRT_INCLUDE_DIR})
+# =====================
+# Component Libraries
+# =====================
 
+add_library(trt_inference_engine src/trt_inference_engine.cpp)
+target_link_libraries(trt_inference_engine ${TENSORRT_LIBRARY} ${CUDA_LIBRARIES})
+target_compile_features(trt_inference_engine PUBLIC cxx_std_17)
 
-# COMPONENT LIBRARIES
+add_library(lidar_processor src/lidar_processor.cpp)
+target_compile_features(lidar_processor PUBLIC cxx_std_17)
 
-# MAIN EXECUTABLES
+add_library(sensor_fusion src/sensor_fusion.cpp)
+target_compile_features(sensor_fusion PUBLIC cxx_std_17)
+
+add_library(visualizer src/visualizer.cpp)
+target_link_libraries(visualizer ${OpenCV_LIBRARIES})
+target_compile_features(visualizer PUBLIC cxx_std_17)
+
+add_library(pedestrian_ekf src/pedestrian_ekf.cpp)
+target_link_libraries(pedestrian_ekf Eigen3::Eigen)
+target_compile_features(pedestrian_ekf PUBLIC cxx_std_17)
+
+# =====================
+# Main Executables
+# =====================
 
 add_executable(pedestrian_fusion_node 
   src/pedestrian_fusion_node.cpp
-  src/pedestrian_ekf.cpp
   src/pedestrian_avoidance.cpp
 )
 
@@ -79,25 +97,19 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
-  camera_detector
-  lidar_detector
-  fusion_tracker
+  trt_inference_engine
+  lidar_processor
+  sensor_fusion
   visualizer
+  pedestrian_ekf
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
-  jetson-inference
-  jetson-utils
   cudart
-  Eigen3::Eigen
 )
 
-# Add minimal version for testing
+# Minimal version (for quick tests without all modules)
 add_executable(pedestrian_fusion_node_minimal src/pedestrian_fusion_node_minimal.cpp)
-target_include_directories(pedestrian_fusion_node_minimal PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>)
-target_compile_features(pedestrian_fusion_node_minimal PUBLIC c_std_99 cxx_std_17)
 
 ament_target_dependencies(pedestrian_fusion_node_minimal
   rclcpp
@@ -125,18 +137,21 @@ target_link_libraries(pedestrian_fusion_node_minimal
   cudart
 )
 
-
-# INSTALLATION
-
-install(TARGETS 
-  pedestrian_fusion_node  
+# =====================
+# Installation
+# =====================
+install(TARGETS
+  pedestrian_fusion_node
   pedestrian_fusion_node_minimal
+  trt_inference_engine
+  lidar_processor
+  sensor_fusion
+  visualizer
+  pedestrian_ekf
   DESTINATION lib/${PROJECT_NAME}
 )
 
-install(DIRECTORY launch
-  DESTINATION share/${PROJECT_NAME}/
-)
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME}/)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
