@@ -11,14 +11,14 @@ public:
     LidarProcessor(double eps = 0.25, int min_points = 5,
                    double leg_diameter_min = 0.05,
                    double leg_diameter_max = 0.25);
-    std::vector<geometry_msgs::msg::Point> detectLegs(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan);
+    std::vector<geometry_msgs::msg::Point> detectLegs(const sensor_msgs::msg::LaserScan &scan);
 private:
     std::vector<geometry_msgs::msg::Point> dbscanClusterPoints(const std::vector<geometry_msgs::msg::Point> &points);
     std::vector<std::vector<int>> dbscan(const std::vector<geometry_msgs::msg::Point> &points, double eps, int min_points);
     std::vector<int> regionQuery(const std::vector<geometry_msgs::msg::Point> &points, int point_idx, double eps);
     bool isLegCluster(const std::vector<geometry_msgs::msg::Point> &cluster);
     geometry_msgs::msg::Point clusterCentroid(const std::vector<geometry_msgs::msg::Point> &cluster);
-    
+
     double calculateDistance(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
 
     double dbscan_eps_;
