@@ -5,16 +5,16 @@ SensorFusion::SensorFusion(double association_threshold)
 {
 }
 
-void SensorFusion::update(const std::vector<vision_msgs::msg::Detection2D> &current_camera_detections,
-                          const std::vector<geometry_msgs::msg::Point> &current_lidar_detections,
+void SensorFusion::update(const std::vector<vision_msgs::msg::Detection2D> &current_camera_detections_,
+                          const std::vector<geometry_msgs::msg::Point> &current_lidar_detections_,
                           const rclcpp::Time &stamp)
 {
     fused_detections_.clear();
-    associateDetections(current_camera_detections, current_lidar_detections, stamp);
+    associateDetections(current_camera_detections_, current_lidar_detections_, stamp);
 }
 
-void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detection2D> &current_camera_detections,
-                                        const std::vector<geometry_msgs::msg::Point> &current_lidar_detections,
+void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detection2D> &current_camera_detections_,
+                                        const std::vector<geometry_msgs::msg::Point> &current_lidar_detections_,
                                         const rclcpp::Time &stamp)
 {
     double current_time = this->now().seconds();
@@ -159,7 +159,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
         new_track.timestamp = this->now();
         new_track.last_update_time = current_time;
 
-        double estimated_distance = estimateDistanceFromBbox(cam_detection);
+        double estimated_distance = estimateDistanceFromBBox(cam_detection);
         geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance);
         cam_point.z = 0.0;
 
