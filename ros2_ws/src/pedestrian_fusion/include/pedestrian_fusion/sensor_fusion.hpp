@@ -14,7 +14,8 @@
 class SensorFusion
 {
 public:
-    SensorFusion(tf2_ros::Buffer &tf_buffer, double association_threshold = 0.75);
+    SensorFusion(tf2_ros::Buffer &tf_buffer, double association_threshold,
+                 double fx, double fy, double cx, double cy);
 
     void update(const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
                 const std::vector<geometry_msgs::msg::Point> &lidar_detections,

@@ -1,7 +1,7 @@
 #include <pedestrian_fusion/visualizer.hpp>
 
-Visualizer::Visualizer(int img_width, int img_height)
-    : img_width_(img_width), img_height_(img_height)
+Visualizer::Visualizer(int img_width, int img_height, tf2_ros::Buffer &tf_buffer)
+    : img_width_(img_width), img_height_(img_height), tf_buffer_(tf_buffer)
 {
     // Example camera intrinsics (to be replaced with actual calibration data)
     fx_ = 615.0; // Focal length in pixels
