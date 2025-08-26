@@ -311,7 +311,7 @@ std::vector<vision_msgs::msg::Detection2D> TrtInference::infer(const cv::Mat &im
         bindings[0] = gpu_input_buffer_;  // input tensor
         bindings[1] = gpu_output_buffer_; // output tensor
 
-        bool status = context_->executeV3(bindings);
+        bool status = context_->executeV2(bindings);
 
         if (!status)
         {
@@ -343,7 +343,7 @@ std::vector<vision_msgs::msg::Detection2D> TrtInference::infer(const cv::Mat &im
         // Step 8h: Post-process detections
         postprocessDetections(cpu_output_buffer_, detections, image.cols, image.rows);
         std::cout << "[TRTInference] === INFERENCE DEBUG: Completed successfully, found " << detections.size() << " person detections ===" << std::endl;
-        return true;
+        return detections;
     }
     catch (const std::exception &e)
     {
