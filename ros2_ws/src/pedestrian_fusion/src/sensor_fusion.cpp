@@ -1,7 +1,7 @@
 #include "pedestrian_fusion/sensor_fusion.hpp"
 
-SensorFusion::SensorFusion(double association_threshold)
-    : association_threshold_(association_threshold)
+SensorFusion::SensorFusion(tf2_ros::Buffer &tf_buffer, double association_threshold)
+    : tf_buffer_(tf_buffer), association_threshold_(association_threshold)
 {
 }
 
@@ -185,7 +185,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
     std::cout << "EKF tracking: " << fused_detections_.size() << " active tracks" << std::endl;
 }
 
-geometry_msgs::msg::Point SensorFusion::transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance)
+geometry_msgs::msg::Point SensorFusion::transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance, const rclcpp::Time &stamp)
 {
     geometry_msgs::msg::Point point;
 
@@ -242,7 +242,7 @@ geometry_msgs::msg::Point SensorFusion::transformCameraToBaseLink(const vision_m
 
     return point;
 }
-geometry_msgs::msg::Point SensorFusion::transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point)
+geometry_msgs::msg::Point SensorFusion::transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point, const rclcpp::Time &stamp)
 {
     geometry_msgs::msg::Point point;
 
