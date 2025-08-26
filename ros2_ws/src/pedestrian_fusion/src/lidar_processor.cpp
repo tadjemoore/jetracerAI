@@ -1,10 +1,10 @@
 #include "pedestrian_fusion/lidar_processor.hpp"
 
-LidarProcessor::LidarProcessor(double eps, int min_points,
-                               double leg_diameter_min,
-                               double leg_diameter_max)
-    : dbscan_eps_(eps), dbscan_min_points_(min_points),
-      leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max) {}
+// LidarProcessor::LidarProcessor(double eps, int min_points,
+//                                double leg_diameter_min,
+//                                double leg_diameter_max)
+//     : dbscan_eps_(eps), dbscan_min_points_(min_points),
+//       leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max) {}
 
 std::vector<geometry_msgs::msg::Point> LidarProcessor::detectLegs(const sensor_msgs::msg::LaserScan& scan)
 {
