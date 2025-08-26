@@ -3,7 +3,7 @@
 #include <vision_msgs/msg/detection2_d_array.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <fused_detection.hpp>
+#include "pedestrian_fusion/fused_detection.hpp"
 #include <vector>
 #include <cmath>
 
