@@ -1,4 +1,6 @@
-#pragma once
+#ifndef PEDESTRIAN_FUSION__LIDAR_PROCESSOR_HPP_
+#define PEDESTRIAN_FUSION__LIDAR_PROCESSOR_HPP_
+
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <vector>
@@ -30,3 +32,5 @@ private:
     double leg_diameter_min_;
     double leg_diameter_max_;
 };
+
+#endif // PEDESTRIAN_FUSION__LIDAR_PROCESSOR_HPP_

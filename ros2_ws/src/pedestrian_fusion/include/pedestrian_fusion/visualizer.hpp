@@ -1,4 +1,5 @@
-#pragma once
+#ifndef PEDESTRIAN_FUSION__VISUALIZER_HPP_
+#define PEDESTRIAN_FUSION__VISUALIZER_HPP_
 
 #include <opencv2/opencv.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
@@ -25,3 +26,5 @@ private:
     int img_height_;
     double fx_, fy_, cx_, cy_; // Camera intrinsics
 };
+
+#endif // PEDESTRIAN_FUSION__VISUALIZER_HPP_

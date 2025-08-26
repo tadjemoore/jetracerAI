@@ -1,4 +1,6 @@
-#pragma once
+#ifndef PEDESTRIAN_FUSION__TRT_INFERENCE_HPP_
+#define PEDESTRIAN_FUSION__TRT_INFERENCE_HPP_
+
 #include <vision_msgs/msg/detection2_d_array.hpp>
 #include <opencv2/opencv.hpp>
 #include <cuda_runtime_api.h>
@@ -68,4 +70,6 @@ private:
     float nms_threshold_;
 
     bool initialized_;
-}
+};
+
+#endif // PEDESTRIAN_FUSION__TRT_INFERENCE_HPP_

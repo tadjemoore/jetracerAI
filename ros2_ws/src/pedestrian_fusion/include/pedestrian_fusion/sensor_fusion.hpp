@@ -1,4 +1,5 @@
-#pragma once
+#ifndef PEDESTRIAN_FUSION__SENSOR_FUSION_HPP_
+#define PEDESTRIAN_FUSION__SENSOR_FUSION_HPP_
 
 #include <vision_msgs/msg/detection2_d_array.hpp>
 #include <geometry_msgs/msg/point.hpp>
@@ -31,3 +32,5 @@ private:
     std::vector<FusedDetection> fused_detections_;
     double association_threshold_;
 };
+
+#endif // PEDESTRIAN_FUSION__SENSOR_FUSION_HPP_
