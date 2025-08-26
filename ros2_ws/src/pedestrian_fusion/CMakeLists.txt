@@ -79,10 +79,6 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
-  camera_detector
-  lidar_detector
-  fusion_tracker
-  visualizer
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
