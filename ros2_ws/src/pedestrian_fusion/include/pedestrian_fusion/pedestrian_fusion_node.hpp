@@ -6,6 +6,8 @@
 #include "pedestrian_fusion/trt_inference.hpp"
 #include "pedestrian_fusion/lidar_processor.hpp"
 #include "pedestrian_fusion/visualizer.hpp"
+#include "pedestrian_fusion/fused_detection.hpp"
+
 #include <std_msgs/msg/bool.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -142,25 +144,25 @@ private:
     std::vector<vision_msgs::msg::Detection2D> current_camera_detections_;
     std::vector<geometry_msgs::msg::Point> current_lidar_detections_;
 
-    // Fused detection structure
-    struct FusedDetection
-    {
-        geometry_msgs::msg::Pose pose;
-        geometry_msgs::msg::Vector3 velocity;
-        float confidence;
-        bool has_camera_detection;
-        bool has_lidar_detection;
-        rclcpp::Time timestamp;
-        std::vector<geometry_msgs::msg::Pose> trajectory;
+    // // Fused detection structure
+    // struct FusedDetection
+    // {
+    //     geometry_msgs::msg::Pose pose;
+    //     geometry_msgs::msg::Vector3 velocity;
+    //     float confidence;
+    //     bool has_camera_detection;
+    //     bool has_lidar_detection;
+    //     rclcpp::Time timestamp;
+    //     std::vector<geometry_msgs::msg::Pose> trajectory;
 
-        // Add EKF for state estimation
-        PedestrianEKF ekf;
-        int track_id;
-        double last_update_time;
-        bool ekf_initialized;
+    //     // Add EKF for state estimation
+    //     PedestrianEKF ekf;
+    //     int track_id;
+    //     double last_update_time;
+    //     bool ekf_initialized;
 
-        FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
-    };
+    //     FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
+    // };
     std::vector<FusedDetection> fused_detections_;
 
     // LiDAR processing parameters
