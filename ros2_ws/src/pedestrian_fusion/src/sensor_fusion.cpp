@@ -33,7 +33,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
 
         const auto &cam_detection = current_camera_detections_[cam_idx];
         double estimated_distance = estimateDistanceFromBbox(cam_detection);
-        geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance);
+        geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance, stamp);
         cam_point.z = 0.0;
 
         double best_distance = association_threshold;
@@ -102,7 +102,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
                 geometry_msgs::msg::Point lidar_point = transformLidarToBaseLink(current_lidar_detections_[lidar_idx]);
                 lidar_point.z = 0.0;
 
-                double lidar_distance = calculateDistance2D(track.ekf.getPosition(), lidar_point);
+                double lidar_distance = calculateDistance2D(track.ekf.getPosition(), lidar_point, stamp);
                 if (lidar_distance < min_lidar_distance)
                 {
                     min_lidar_distance = lidar_distance;
@@ -193,7 +193,7 @@ geometry_msgs::msg::Point SensorFusion::transformCameraToBaseLink(const vision_m
     {
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_.lookupTransform("base_link", "camera_link", tf2::TimePointZero);
+        transform_stamped = tf_buffer_.lookupTransform("base_link", "camera_link", stamp);
 
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
@@ -250,7 +250,7 @@ geometry_msgs::msg::Point SensorFusion::transformLidarToBaseLink(const geometry_
     {
         // Get transform from laser frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_.lookupTransform("base_link", "laser", tf2::TimePointZero);
+        transform_stamped = tf_buffer_.lookupTransform("base_link", "laser", stamp);
 
         // Create a point in laser frame
         geometry_msgs::msg::PointStamped laser_point;
