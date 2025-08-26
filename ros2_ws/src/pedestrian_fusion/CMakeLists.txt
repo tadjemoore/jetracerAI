@@ -58,10 +58,6 @@ add_executable(pedestrian_fusion_node
   src/pedestrian_fusion_node.cpp
   src/pedestrian_ekf.cpp
   src/pedestrian_avoidance.cpp
-  src/lidar_processor.cpp
-  src/trt_inference.cpp
-  src/visualizer.cpp
-  src/sensor_fusion.cpp
 )
 
 ament_target_dependencies(pedestrian_fusion_node
@@ -83,6 +79,10 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
+  camera_detector
+  lidar_detector
+  fusion_tracker
+  visualizer
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
@@ -90,6 +90,13 @@ target_link_libraries(pedestrian_fusion_node
   jetson-utils
   cudart
   Eigen3::Eigen
+)
+
+# INSTALLATION
+
+install(TARGETS 
+  pedestrian_fusion_node  
+  DESTINATION lib/${PROJECT_NAME}
 )
 
 install(DIRECTORY launch
