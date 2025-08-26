@@ -20,14 +20,14 @@ public:
     const std::vector<FusedDetection> & get_tracks() const { return fused_detections_; }
 
 private:
-    void associate_detections(const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
+    void associateDetections(const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
                               const std::vector<geometry_msgs::msg::Point> &lidar_detections,
                               const rclcpp::Time &stamp);
     
-    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
-    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
-    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection);
-    double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
+    geometry_msgs::msg::Point transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
+    geometry_msgs::msg::Point transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point);
+    double estimateDistanceFromBBox(const vision_msgs::msg::Detection2D &detection);
+    double calculateDistance2D(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
 
     std::vector<FusedDetection> fused_detections_;
     double association_threshold_;
