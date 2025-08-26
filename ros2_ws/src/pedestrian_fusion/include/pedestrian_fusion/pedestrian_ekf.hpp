@@ -2,6 +2,7 @@
 #define PEDESTRIAN_EKF_HPP
 
 #include <Eigen/Dense>
+#include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
 
