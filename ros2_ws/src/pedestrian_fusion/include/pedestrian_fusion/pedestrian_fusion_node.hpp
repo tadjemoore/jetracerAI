@@ -2,6 +2,10 @@
 
 #include "pedestrian_fusion/pedestrian_ekf.hpp"
 #include "pedestrian_fusion/pedestrian_avoidance.hpp"
+#include "pedestrian_fusion/sensor_fusion.hpp"
+#include "pedestrian_fusion/trt_inference.hpp"
+#include "pedestrian_fusion/lidar_processor.hpp"
+#include "pedestrian_fusion/visualizer.hpp"
 #include <std_msgs/msg/bool.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 #include <rclcpp/rclcpp.hpp>
