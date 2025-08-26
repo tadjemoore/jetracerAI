@@ -1,7 +1,9 @@
 #include "pedestrian_fusion/sensor_fusion.hpp"
 
-SensorFusion::SensorFusion(tf2_ros::Buffer &tf_buffer, double association_threshold)
-    : tf_buffer_(tf_buffer), association_threshold_(association_threshold)
+SensorFusion::SensorFusion(tf2_ros::Buffer &tf_buffer, double association_threshold,
+                            double fx, double fy, double cx, double cy)
+    : tf_buffer_(tf_buffer), association_threshold_(association_threshold),
+      fx_(fx), fy_(fy), cx_(cx), cy_(cy)
 {
 }
 
