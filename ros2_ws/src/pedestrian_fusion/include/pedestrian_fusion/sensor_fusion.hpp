@@ -25,6 +25,10 @@ public:
 
 private:
     tf2_ros::Buffer &tf_buffer_;
+    double fx_, fy_, cx_, cy_; // Camera intrinsics (to be set externally)
+    double association_threshold_;
+    int next_track_id_ = 0;
+    double track_timeout_ = 1.5; // seconds
 
     void associateDetections(const std::vector<vision_msgs::msg::Detection2D> &camera_detections,
                               const std::vector<geometry_msgs::msg::Point> &lidar_detections,
@@ -35,13 +39,7 @@ private:
     double estimateDistanceFromBbox(const vision_msgs::msg::Detection2D &detection);
     double calculateDistance2D(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
 
-    int next_track_id_ = 0;
-    double track_timeout_ = 1.5; // seconds
-
-    double fx_, fy_, cx_, cy_; // Camera intrinsics (to be set externally)
-
     std::vector<FusedDetection> fused_detections_;
-    double association_threshold_;
 };
 
 #endif // PEDESTRIAN_FUSION__SENSOR_FUSION_HPP_
