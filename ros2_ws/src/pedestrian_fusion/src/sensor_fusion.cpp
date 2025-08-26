@@ -17,7 +17,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
                                         const std::vector<geometry_msgs::msg::Point> &current_lidar_detections_,
                                         const rclcpp::Time &stamp)
 {
-    double current_time = this->now().seconds();
+    double current_time = stamp.seconds();
 
     // Association threshold for existing tracks
     const double association_threshold = .75; // meters
@@ -159,7 +159,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
         new_track.timestamp = this->now();
         new_track.last_update_time = current_time;
 
-        double estimated_distance = estimateDistanceFromBBox(cam_detection);
+        double estimated_distance = estimateDistanceFromBbox(cam_detection);
         geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance);
         cam_point.z = 0.0;
 

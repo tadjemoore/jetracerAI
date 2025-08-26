@@ -26,8 +26,11 @@ private:
     
     geometry_msgs::msg::Point transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
     geometry_msgs::msg::Point transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point);
-    double estimateDistanceFromBBox(const vision_msgs::msg::Detection2D &detection);
+    double estimateDistanceFromBbox(const vision_msgs::msg::Detection2D &detection);
     double calculateDistance2D(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
+
+    int next_track_id_ = 0;
+    double track_timeout_ = 1.5; // seconds
 
     std::vector<FusedDetection> fused_detections_;
     double association_threshold_;
