@@ -5,9 +5,7 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# =====================
-# Dependencies
-# =====================
+# find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
@@ -27,16 +25,11 @@ find_package(Eigen3 REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 
-# TensorRT
-find_path(TENSORRT_INCLUDE_DIR NvInfer.h PATHS /usr/include /usr/lib/aarch64-linux-gnu)
-find_library(TENSORRT_LIBRARY nvinfer PATHS /usr/lib/aarch64-linux-gnu)
-
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
   ${CUDA_INCLUDE_DIRS}
-  ${TENSORRT_INCLUDE_DIR}
   /usr/local/include
   /usr/local/cuda/include
   /usr/include/aarch64-linux-gnu
@@ -47,82 +40,29 @@ link_directories(
   /usr/local/cuda/lib64
 )
 
-# =====================
-# Component Libraries
-# =====================
+# TensorRT 10
+find_path(TENSORRT_INCLUDE_DIR NvInfer.h
+  PATHS /usr/lib/aarch64-linux-gnu
+)
+find_library(TENSORRT_LIBRARY nvinfer
+  PATHS /usr/lib/aarch64-linux-gnu
+)
+include_directories(${TENSORRT_INCLUDE_DIR})
 
-add_library(trt_inference src/trt_inference.cpp)
-target_link_libraries(trt_inference 
-  ${TENSORRT_LIBRARY}
-  ${TENSORRT_PLUGIN}
-  ${TENSORRT_ONNXPARSER}
-  ${CUDA_LIBRARIES}
-  cudart
-)
-ament_target_dependencies(trt_inference
-  vision_msgs
-  OpenCV
-)
-target_compile_features(trt_inference 
-  PUBLIC cxx_std_17
-)
 
-add_library(lidar_processor 
-  src/lidar_processor.cpp
-)
-ament_target_dependencies(lidar_processor
-  sensor_msgs
-  geometry_msgs
-  rclcpp
-)
-target_compile_features(
-  lidar_processor PUBLIC cxx_std_17
-)
+# COMPONENT LIBRARIES
 
-add_library(sensor_fusion 
-  src/sensor_fusion.cpp
-)
-ament_target_dependencies(sensor_fusion
-  vision_msgs
-  geometry_msgs
-  rclcpp
-)
-target_compile_features(sensor_fusion
-  PUBLIC cxx_std_17
-)
-
-add_library(visualizer 
-  src/visualizer.cpp
-)
-target_link_libraries(visualizer
-  ${OpenCV_LIBRARIES}
-)
-ament_target_dependencies(visualizer
-  vision_msgs
-  geometry_msgs
-  OpenCV
-)
-target_compile_features(visualizer
-  PUBLIC cxx_std_17
-)
-
-add_library(pedestrian_ekf
-  src/pedestrian_ekf.cpp
-)
-target_link_libraries(pedestrian_ekf
-  Eigen3::Eigen
-)
-target_compile_features(pedestrian_ekf
-  PUBLIC cxx_std_17
-)
-
-# =====================
-# Main Executables
-# =====================
+# MAIN EXECUTABLES
 
 add_executable(pedestrian_fusion_node 
   src/pedestrian_fusion_node.cpp
+  src/pedestrian_ekf.cpp
   src/pedestrian_avoidance.cpp
+  src/lidar_processor.cpp
+  src/trt_inference.cpp
+  src/visualizer.cpp
+  src/sensor_fusion.cpp
+  
 )
 
 ament_target_dependencies(pedestrian_fusion_node
@@ -144,19 +84,25 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
-  trt_inference
-  lidar_processor
-  sensor_fusion
+  camera_detector
+  lidar_detector
+  fusion_tracker
   visualizer
-  pedestrian_ekf
   ${OpenCV_LIBRARIES}
   ${CUDA_LIBRARIES}
   ${TENSORRT_LIBRARY}
+  jetson-inference
+  jetson-utils
   cudart
+  Eigen3::Eigen
 )
 
-# Minimal version (for quick tests without all modules)
+# Add minimal version for testing
 add_executable(pedestrian_fusion_node_minimal src/pedestrian_fusion_node_minimal.cpp)
+target_include_directories(pedestrian_fusion_node_minimal PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+target_compile_features(pedestrian_fusion_node_minimal PUBLIC c_std_99 cxx_std_17)
 
 ament_target_dependencies(pedestrian_fusion_node_minimal
   rclcpp
@@ -184,21 +130,18 @@ target_link_libraries(pedestrian_fusion_node_minimal
   cudart
 )
 
-# =====================
-# Installation
-# =====================
-install(TARGETS
-  pedestrian_fusion_node
+
+# INSTALLATION
+
+install(TARGETS 
+  pedestrian_fusion_node  
   pedestrian_fusion_node_minimal
-  trt_inference
-  lidar_processor
-  sensor_fusion
-  visualizer
-  pedestrian_ekf
   DESTINATION lib/${PROJECT_NAME}
 )
 
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME}/)
+install(DIRECTORY launch
+  DESTINATION share/${PROJECT_NAME}/
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
