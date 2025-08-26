@@ -250,9 +250,9 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
 
             // Trigger sensor fusion if we have both camera and LiDAR data
-            associate_detections();
-            update_pedestrian_tracks();
-            predict_trajectories();
+            associateDetections();
+            updatePedestrianTracks();
+            predictTrajectories();
 
             // RCLCPP_INFO(this->get_logger(), "Published %zu detections with annotations", detections.size());
         }
@@ -278,12 +278,12 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
 
     try
     {
-        auto legs = lidar_processor_.detect_legs_from_scan(*scan_msg);
+        auto legs = lidar_processor_.detectLegsFromScan(*scan_msg);
         current_lidar_detections_ = legs;
 
-        associate_detections();
-        update_pedestrian_tracks();
-        predict_trajectories();
+        associateDetections();
+        updatePedestrianTracks();
+        predictTrajectories();
     }
     catch (const std::exception &e)
     {
