@@ -4,9 +4,7 @@ LidarProcessor::LidarProcessor(double eps, int min_points,
                                double leg_diameter_min,
                                double leg_diameter_max)
     : dbscan_eps_(eps), dbscan_min_points_(min_points),
-      leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max)
-{
-}
+      leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max) {}
 
 std::vector<geometry_msgs::msg::Point> LidarProcessor::detectLegs(const sensor_msgs::msg::LaserScan& scan)
 {
@@ -69,9 +67,9 @@ std::vector<geometry_msgs::msg::Point> LidarProcessor::dbscanClusterPoints(const
         }
 
         // Check if cluster could represent a leg
-        if (is_leg_cluster(cluster_points))
+        if (isLegCluster(cluster_points))
         {
-            geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
+            geometry_msgs::msg::Point centroid = clusterCentroid(cluster_points);
             leg_centroids.push_back(centroid);
 
             std::cout << "Valid leg cluster found at (" << centroid.x << ", " << centroid.y << ") with " << cluster_points.size() << " points" << std::endl;
