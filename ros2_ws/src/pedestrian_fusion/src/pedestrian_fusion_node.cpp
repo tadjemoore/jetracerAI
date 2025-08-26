@@ -16,6 +16,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // gpu_output_buffer_ = nullptr;
     // cpu_input_buffer_ = nullptr;
     // cpu_output_buffer_ = nullptr;
+    std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
@@ -76,7 +77,6 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // RCLCPP_INFO(this->get_logger(), "TensorRT variables initialized");
 
     // Load TensorRT engine using our working method
-    std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     if (inference_engine_->isInitialized())
     {
         RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully from: %s", engine_path.c_str());
@@ -270,7 +270,7 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
 
     try
     {
-        auto legs = lidar_processor_->detectLegsFromScan(*scan_msg);
+        auto legs = lidar_processor_->detectLegs(*scan_msg);
         current_lidar_detections_ = legs;
 
         associateDetections();
@@ -282,7 +282,7 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
         RCLCPP_ERROR(this->get_logger(), "Exception in LiDAR callback: %s", e.what());
     }
 }
-void PedestrianFusionNode::update_pedestrian_tracks()
+void PedestrianFusionNode::updatePedestrianTracks()
 {
     auto current_time = this->now();
 
@@ -350,7 +350,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 }
 
 // Predict pedestrian trajectories
-void PedestrianFusionNode::predict_trajectories()
+void PedestrianFusionNode::predictTrajectories()
 {
     // Use calculated velocities for trajectory prediction
     geometry_msgs::msg::PoseArray trajectories_msg;
