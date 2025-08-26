@@ -38,10 +38,10 @@ public:
     bool isInitialized() const { return initialized_; }
 
     std::vector<vision_msgs::msg::Detection2D> infer(const cv::Mat &image);
+    bool doInference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
 
 private:
     bool loadEngine(const std::string &engine_path);
-    bool doInference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
     void preprocessImage(const cv::Mat &image, float *input_data);
     void postprocessDetections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
 

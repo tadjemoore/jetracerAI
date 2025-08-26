@@ -16,19 +16,17 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // gpu_output_buffer_ = nullptr;
     // cpu_input_buffer_ = nullptr;
     // cpu_output_buffer_ = nullptr;
-
-    std::unique_ptr<TrtInference> inference_engine_;
-    std::unique_ptr<LidarProcessor> lidar_processor_;
-    std::unique_ptr<SensorFusion> sensor_fusion_;
-    std::unique_ptr<PedestrianAvoidance> avoidance_system_;
-    std::unique_ptr<Visualizer> visualizer_;
-
+    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
     // Intialize avoidance system
     avoidance_system_ = std::make_unique<PedestrianAvoidance>();
     lidar_processor_ = std::make_unique<LidarProcessor>();
-    sensor_fusion_ = std::make_unique<SensorFusion>(association_threshold_);
-    visualizer_ = std::make_unique<Visualizer>(fx_, fy_, cx_, cy_);
+    sensor_fusion_ = std::make_unique<SensorFusion>(*tf_buffer_, 1.0, 615.0, 615.0, 320.0, 240.0);
+    visualizer_ = std::make_unique<Visualizer>(640, 480, *tf_buffer_, this->get_clock());
+    inference_engine_ = std::make_unique<TrtInference>(engine_path);
+    lidar_processor_ = std::make_unique<LidarProcessor>();
+    
     
 
     // Avoidance parameters
@@ -79,7 +77,6 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // Load TensorRT engine using our working method
     std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
-    inference_engine_ = std::make_unique<TrtInference>(engine_path);
     if (inference_engine_->isInitialized())
     {
         RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully from: %s", engine_path.c_str());
@@ -102,11 +99,6 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // fy_ = 615.0;
     // cx_ = 320.0; // Half of 640 (image width)
     // cy_ = 240.0; // Half of 480 (image height)
-
-    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
-    visualizer_ = std::make_shared<Visualizer>(640, 480, *tf_buffer_, this->get_clock());
-
 
 
     // Subscribe to camera images for inference
@@ -278,7 +270,7 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
 
     try
     {
-        auto legs = lidar_processor_.detectLegsFromScan(*scan_msg);
+        auto legs = lidar_processor_->detectLegsFromScan(*scan_msg);
         current_lidar_detections_ = legs;
 
         associateDetections();
