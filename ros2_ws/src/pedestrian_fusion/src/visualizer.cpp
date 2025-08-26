@@ -18,7 +18,7 @@ cv::Mat Visualizer::render(const cv::Mat& image,
     cv::Mat annotated_image = image.clone();
 
     // Draw camera detections
-    drawDetections(annotated_image, camera_detections);
+    drawDetections(annotated_image, camera_detections, fused_detections);
 
     // Draw LiDAR detections as circles
     for (const auto &point : lidar_detections)
@@ -37,7 +37,7 @@ cv::Mat Visualizer::render(const cv::Mat& image,
 }
 
 // Draw bounding boxes and scores on image
-void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections const std::vector<FusedDetection> &fused_detections)
+void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections, const std::vector<FusedDetection> &fused_detections)
 {
     for (const auto &detection : detections)
     {

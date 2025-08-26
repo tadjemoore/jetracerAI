@@ -95,7 +95,7 @@ private:
     double calculateDistance2D(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
     geometry_msgs::msg::Point transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
     geometry_msgs::msg::Point transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point);
-    double estimateDistanceFromBBox(const vision_msgs::msg::Detection2D &detection);
+    double estimateDistanceFromBbox(const vision_msgs::msg::Detection2D &detection);
 
     // Trajectory prediction methods
     void updatePedestrianTracks();

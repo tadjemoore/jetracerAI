@@ -26,8 +26,8 @@ private:
     void drawTrajectoryArrows(cv::Mat &image, const std::vector<FusedDetection> &fused_detections);
     cv::Point2f projectToImage(const geometry_msgs::msg::Point &world_point);
     int img_width_;
-    tf2_ros::Buffer &tf_buffer_;
     int img_height_;
+    tf2_ros::Buffer &tf_buffer_;
     rclcpp::Clock::SharedPtr clock_;
 
     double fx_, fy_, cx_, cy_; // Camera intrinsics
