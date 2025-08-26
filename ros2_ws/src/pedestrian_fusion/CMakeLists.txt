@@ -52,22 +52,71 @@ link_directories(
 # =====================
 
 add_library(trt_inference src/trt_inference.cpp)
-target_link_libraries(trt_inference ${TENSORRT_LIBRARY} ${CUDA_LIBRARIES})
-target_compile_features(trt_inference PUBLIC cxx_std_17)
+target_link_libraries(trt_inference 
+  ${TENSORRT_LIBRARY} 
+  ${CUDA_LIBRARIES}
+)
+ament_target_dependencies(trt_inference
+  vision_msgs
+  OpenCV
+  cudart
+  vector
+)
+target_compile_features(trt_inference 
+  PUBLIC cxx_std_17
+)
 
-add_library(lidar_processor src/lidar_processor.cpp)
-target_compile_features(lidar_processor PUBLIC cxx_std_17)
+add_library(lidar_processor 
+  src/lidar_processor.cpp
+)
+ament_target_dependencies(lidar_processor
+  sensor_msgs
+  geometry_msgs
+  rclcpp
+)
+target_compile_features(
+  lidar_processor PUBLIC cxx_std_17
+)
 
-add_library(sensor_fusion src/sensor_fusion.cpp)
-target_compile_features(sensor_fusion PUBLIC cxx_std_17)
+add_library(sensor_fusion 
+  src/sensor_fusion.cpp
+)
+ament_target_dependencies(sensor_fusion
+  vision_msgs
+  geometry_msgs
+  rclcpp
+  vector
+  cmath
+)
+target_compile_features(sensor_fusion
+  PUBLIC cxx_std_17
+)
 
-add_library(visualizer src/visualizer.cpp)
-target_link_libraries(visualizer ${OpenCV_LIBRARIES})
-target_compile_features(visualizer PUBLIC cxx_std_17)
+add_library(visualizer 
+  src/visualizer.cpp
+)
+target_link_libraries(visualizer
+  ${OpenCV_LIBRARIES}
+)
+ament_target_dependencies(visualizer
+  OpenCV
+  vision_msgs
+  geometry_msgs
+  vector
+)
+target_compile_features(visualizer
+  PUBLIC cxx_std_17
+)
 
-add_library(pedestrian_ekf src/pedestrian_ekf.cpp)
-target_link_libraries(pedestrian_ekf Eigen3::Eigen)
-target_compile_features(pedestrian_ekf PUBLIC cxx_std_17)
+add_library(pedestrian_ekf
+  src/pedestrian_ekf.cpp
+)
+target_link_libraries(pedestrian_ekf
+  Eigen3::Eigen
+)
+target_compile_features(pedestrian_ekf
+  PUBLIC cxx_std_17
+)
 
 # =====================
 # Main Executables

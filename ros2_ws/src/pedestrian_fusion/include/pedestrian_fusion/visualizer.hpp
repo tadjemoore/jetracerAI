@@ -1,9 +1,9 @@
 #pragma once
 
 #include <opencv2/opencv.hpp>
-#include <vision_msgs/msg/detection2_d_array.hpp>
+#include <vision_msgs/msg/Detection2DArray.hpp>
 #include <geometry_msgs/msg/point.hpp>
-#include <geometry_msgs/msg/vecotr3.hpp>
+#include <geometry_msgs/msg/vector3.hpp>
 #include <memory>
 #include <vector>
 #include "pedestrian_fusion_node.hpp"
