@@ -13,7 +13,8 @@ public:
                    double leg_diameter_min = 0.05,
                    double leg_diameter_max = 0.25)
                    : dbscan_eps_(eps), dbscan_min_points_(min_points),
-                     leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max);
+                     leg_diameter_min_(leg_diameter_min), leg_diameter_max_(leg_diameter_max)
+    {}
     std::vector<geometry_msgs::msg::Point> detectLegs(const sensor_msgs::msg::LaserScan &scan);
 private:
     std::vector<geometry_msgs::msg::Point> dbscanClusterPoints(const std::vector<geometry_msgs::msg::Point> &points);
