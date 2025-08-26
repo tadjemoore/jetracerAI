@@ -25,8 +25,8 @@ public:
 
 private:
     tf2_ros::Buffer &tf_buffer_;
-    double fx_, fy_, cx_, cy_; // Camera intrinsics (to be set externally)
     double association_threshold_;
+    double fx_, fy_, cx_, cy_; // Camera intrinsics (to be set externally)
     int next_track_id_ = 0;
     double track_timeout_ = 1.5; // seconds
 

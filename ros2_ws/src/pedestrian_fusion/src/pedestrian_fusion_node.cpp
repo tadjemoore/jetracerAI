@@ -227,7 +227,7 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
 
         // Run inference
         std::vector<vision_msgs::msg::Detection2D> detections;
-        if (do_inference(image, detections))
+        if (inference_engine_->doInference(image, detections))
         {
             // Store current camera detections for fusion
             current_camera_detections_ = detections;

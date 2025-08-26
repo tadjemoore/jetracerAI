@@ -83,11 +83,11 @@ void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::m
     }
 
     // Draw trajectory arrows for fused detections (once, after all bounding boxes)
-    drawTrajectoryArrows(image);
+    drawTrajectoryArrows(image, fused_detections_);
 }
 
 // Project 3D world point to 2D image coordinates
-cv::Point2f PedestrianFusionNode::projectToImage(const geometry_msgs::msg::Point &world_point)
+cv::Point2f Visualizer::projectToImage(const geometry_msgs::msg::Point &world_point)
 {
     // Transform from base_link to camera_link frame
     try
@@ -116,12 +116,12 @@ cv::Point2f PedestrianFusionNode::projectToImage(const geometry_msgs::msg::Point
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
+            std::cout << "Point behind camera: x=" << camera_point.point.x << std::endl;
         }
     }
     catch (tf2::TransformException &ex)
     {
-        RCLCPP_WARN(this->get_logger(), "Transform exception in project_to_image: %s", ex.what());
+        std::cout << "Transform exception in project_to_image: " << ex.what() << std::endl;
     }
 
     return cv::Point2f(-1, -1); // Invalid point
