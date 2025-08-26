@@ -91,7 +91,7 @@ private:
     //geometry_msgs::msg::Point cluster_centroid(const std::vector<geometry_msgs::msg::Point> &cluster);
 
     // Sensor fusion methods
-    void associate_detections();
+    void associateDetections();
     double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
     geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
     geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
@@ -123,7 +123,7 @@ private:
     std::unique_ptr<SensorFusion> sensor_fusion_;
     std::unique_ptr<TrtInference> inference_engine_;
     std::unique_ptr<LidarProcessor> lidar_processor_;
-    std::shared_ptr<Visualizer> visualizer_;
+    std::unique_ptr<Visualizer> visualizer_;
 
     // Subscribers
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
@@ -170,10 +170,10 @@ private:
     std::vector<FusedDetection> fused_detections_;
 
     // LiDAR processing parameters
-    // double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
-    // double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
-    // double leg_separation_max_;    // Maximum distance between legs (meters)
-    // double association_threshold_; // Max distance for camera-LiDAR association
+    double leg_diameter_min_;      // Minimum leg cluster diameter (meters)
+    double leg_diameter_max_;      // Maximum leg cluster diameter (meters)
+    double leg_separation_max_;    // Maximum distance between legs (meters)
+    double association_threshold_; // Max distance for camera-LiDAR association
 
     // Trajectory tracking
     int next_track_id_;

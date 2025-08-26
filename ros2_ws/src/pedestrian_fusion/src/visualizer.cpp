@@ -128,7 +128,7 @@ cv::Point2f Visualizer::projectToImage(const geometry_msgs::msg::Point &world_po
 }
 
 // Draw trajectory arrows showing predicted movement direction and speed
-void PedestrianFusionNode::drawTrajectoryArrows(cv::Mat &image)
+void Visualizer::drawTrajectoryArrows(cv::Mat &image)
 {
     for (const auto &detection : fused_detections_)
     {
