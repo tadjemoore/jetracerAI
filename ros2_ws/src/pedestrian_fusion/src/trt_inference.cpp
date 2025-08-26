@@ -217,6 +217,12 @@ bool TrtInference::loadEngine(const std::string &engine_path)
     }
 }
 
+bool TrtInference::doInference(const cv::Mat&image, std::vector<vision_msgs::msg::Detection2D> &detections)
+{
+    detections = infer(image);
+    return !detections.empty();
+}
+
 std::vector<vision_msgs::msg::Detection2D> TrtInference::infer(const cv::Mat &image)
 {
     std::vector<vision_msgs::msg::Detection2D> detections;
