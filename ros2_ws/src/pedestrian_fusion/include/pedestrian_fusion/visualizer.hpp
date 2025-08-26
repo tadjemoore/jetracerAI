@@ -7,7 +7,7 @@
 #include <geometry_msgs/msg/vector3.hpp>
 #include <memory>
 #include <vector>
-#include "pedestrian_fusion_node.hpp"
+#include "pedestrian_fusion/pedestrian_fusion_node.hpp"
 
 class Visualizer
 {
