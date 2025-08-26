@@ -105,7 +105,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
-    visualizer_ = std::make_shared<Visualizer>(640, 480, *tf_buffer_);
+    visualizer_ = std::make_shared<Visualizer>(640, 480, *tf_buffer_, this->get_clock());
 
 
 

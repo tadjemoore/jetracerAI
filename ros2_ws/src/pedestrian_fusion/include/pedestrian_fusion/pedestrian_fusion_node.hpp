@@ -123,7 +123,7 @@ private:
     std::unique_ptr<SensorFusion> sensor_fusion_;
     std::unique_ptr<TrtInference> inference_engine_;
     std::unique_ptr<LidarProcessor> lidar_processor_;
-    std::unique_ptr<Visualizer> visualizer_;
+    std::shared_ptr<Visualizer> visualizer_;
 
     // Subscribers
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
