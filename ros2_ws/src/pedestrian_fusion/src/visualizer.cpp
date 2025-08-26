@@ -8,10 +8,6 @@ Visualizer::Visualizer(int img_width, int img_height, tf2_ros::Buffer &tf_buffer
     fy_ = 615.0;
     cx_ = img_width_ / 2.0; // Principal point (image center)
     cy_ = img_height_ / 2.0;
-
-    // Initialize tf2 buffer and listener
-    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 }
 
 cv::Mat Visualizer::render(const cv::Mat& image,
@@ -96,7 +92,7 @@ cv::Point2f PedestrianFusionNode::projectToImage(const geometry_msgs::msg::Point
     // Transform from base_link to camera_link frame
     try
     {
-        geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
+        geometry_msgs::msg::TransformStamped transform = tf_buffer_.lookupTransform(
             "camera_link", "base_link", tf2::TimePointZero);
 
         // Create a point in base_link frame

@@ -103,8 +103,11 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // cx_ = 320.0; // Half of 640 (image width)
     // cy_ = 240.0; // Half of 480 (image height)
 
-    auto tf_buffer = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-    auto tf_listener = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+    tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+    visualizer_ = std::make_shared<Visualizer>(640, 480, *tf_buffer_);
+
+
 
     // Subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(

@@ -8,6 +8,9 @@
 #include <memory>
 #include <vector>
 #include "pedestrian_fusion/fused_detection.hpp"
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 class Visualizer
 {
