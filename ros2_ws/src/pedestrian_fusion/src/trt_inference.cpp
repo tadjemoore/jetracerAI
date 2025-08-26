@@ -83,7 +83,7 @@ bool TrtInference::loadEngine(const std::string &engine_path)
         runtime_ = nvinfer1::createInferRuntime(trt_logger);
         if (!runtime_)
         {
-            RCLCPP_ERROR(this->get_logger(), "Failed to create TensorRT runtime");
+            std::cerr << "Failed to create TensorRT runtime" << std::endl;
             return false;
         }
 
@@ -91,7 +91,7 @@ bool TrtInference::loadEngine(const std::string &engine_path)
         std::ifstream file(engine_path, std::ios::binary);
         if (!file.good())
         {
-            RCLCPP_ERROR(this->get_logger(), "Cannot read engine file: %s", engine_path.c_str());
+            std::cerr << "Cannot read engine file: " << engine_path << std::endl;
             return false;
         }
 
