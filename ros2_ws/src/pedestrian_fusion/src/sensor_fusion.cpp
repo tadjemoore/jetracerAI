@@ -133,7 +133,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
             track.velocity = track.ekf.getVelocity();
             track.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
             track.has_camera_detection = true;
-            track.timestamp = this->now();
+            track.timestamp = stamp;
             track.last_update_time = current_time;
 
             camera_matched[cam_idx] = true;
@@ -156,7 +156,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
         new_track.has_camera_detection = true;
         new_track.has_lidar_detection = false;
         new_track.confidence = cam_detection.results.empty() ? 0.5f : cam_detection.results[0].hypothesis.score;
-        new_track.timestamp = this->now();
+        new_track.timestamp = stamp;
         new_track.last_update_time = current_time;
 
         double estimated_distance = estimateDistanceFromBbox(cam_detection);
@@ -172,7 +172,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
     }
 
     // Remove old tracks that haven't been updated
-    auto current_ros_time = this->now();
+    auto current_ros_time = stamp;
     fused_detections_.erase(
         std::remove_if(fused_detections_.begin(), fused_detections_.end(),
                        [this, current_ros_time](const FusedDetection &detection)
@@ -193,12 +193,12 @@ geometry_msgs::msg::Point SensorFusions::transformCameraToBaseLink(const vision_
     {
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
+        transform_stamped = tf_buffer_.lookupTransform("base_link", "camera_link", tf2::TimePointZero);
 
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
         camera_point.header.frame_id = "camera_link";
-        camera_point.header.stamp = this->now();
+        camera_point.header.stamp = stamp;
 
         // Convert pixel coordinates to camera coordinates
         double pixel_x = detection.bbox.center.position.x;
@@ -250,12 +250,12 @@ geometry_msgs::msg::Point SensorFusion::transformLidarToBaseLink(const geometry_
     {
         // Get transform from laser frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser", tf2::TimePointZero);
+        transform_stamped = tf_buffer_.lookupTransform("base_link", "laser", tf2::TimePointZero);
 
         // Create a point in laser frame
         geometry_msgs::msg::PointStamped laser_point;
         laser_point.header.frame_id = "laser";
-        laser_point.header.stamp = this->now();
+        laser_point.header.stamp = stamp;
         laser_point.point = lidar_point;
 
         // Transform to base_link frame
