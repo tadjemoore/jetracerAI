@@ -1,7 +1,7 @@
 #include <pedestrian_fusion/visualizer.hpp>
 
-Visualizer::Visualizer(int img_width, int img_height, tf2_ros::Buffer &tf_buffer)
-    : img_width_(img_width), img_height_(img_height), tf_buffer_(tf_buffer)
+Visualizer::Visualizer(int img_width, int img_height, tf2_ros::Buffer &tf_buffer, rclcpp::Clock::SharedPtr clock)
+    : img_width_(img_width), img_height_(img_height), tf_buffer_(tf_buffer), clock_(clock)
 {
     // Example camera intrinsics (to be replaced with actual calibration data)
     fx_ = 615.0; // Focal length in pixels
@@ -37,7 +37,7 @@ cv::Mat Visualizer::render(const cv::Mat& image,
 }
 
 // Draw bounding boxes and scores on image
-void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections)
+void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections const std::vector<FusedDetection> &fused_detections)
 {
     for (const auto &detection : detections)
     {
@@ -98,7 +98,7 @@ cv::Point2f Visualizer::projectToImage(const geometry_msgs::msg::Point &world_po
         // Create a point in base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         base_link_point.header.frame_id = "base_link";
-        base_link_point.header.stamp = this->now();
+        base_link_point.header.stamp = clock_->now();
         base_link_point.point = world_point;
 
         // Transform to camera_link frame using tf2
@@ -128,9 +128,9 @@ cv::Point2f Visualizer::projectToImage(const geometry_msgs::msg::Point &world_po
 }
 
 // Draw trajectory arrows showing predicted movement direction and speed
-void Visualizer::drawTrajectoryArrows(cv::Mat &image)
+void Visualizer::drawTrajectoryArrows(cv::Mat &image, const std::vector<FusedDetection> &fused_detections)
 {
-    for (const auto &detection : fused_detections_)
+    for (const auto &detection : fused_detections)
     {
         // Project current position to image coordinates
         cv::Point2f current_pos = projectToImage(detection.pose.position);
