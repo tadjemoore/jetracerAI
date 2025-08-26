@@ -47,7 +47,7 @@ std::vector<geometry_msgs::msg::Point> LidarProcessor::detectLegs(const sensor_m
     return dbscanClusterPoints(valid_points);
 }
 
-std::vector<geometry_msgs::msg::Point> LidarProcesssor::dbscanClusterPoints(const std::vector<geometry_msgs::msg::Point> &points)
+std::vector<geometry_msgs::msg::Point> LidarProcessor::dbscanClusterPoints(const std::vector<geometry_msgs::msg::Point> &points)
 {
     std::vector<geometry_msgs::msg::Point> leg_centroids;
 
