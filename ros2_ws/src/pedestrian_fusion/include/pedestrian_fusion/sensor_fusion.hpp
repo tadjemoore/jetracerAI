@@ -6,7 +6,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include "pedestrian_fusion/fused_detection.hpp"
 #include <tf2_ros/buffer.h>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2/exceptions.h>
 #include <vector>
 #include <cmath>
