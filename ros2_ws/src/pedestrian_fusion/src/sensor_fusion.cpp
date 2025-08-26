@@ -99,10 +99,10 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
 
             for (size_t lidar_idx = 0; lidar_idx < current_lidar_detections_.size(); ++lidar_idx)
             {
-                geometry_msgs::msg::Point lidar_point = transformLidarToBaseLink(current_lidar_detections_[lidar_idx]);
+                geometry_msgs::msg::Point lidar_point = transformLidarToBaseLink(current_lidar_detections_[lidar_idx], stamp);
                 lidar_point.z = 0.0;
 
-                double lidar_distance = calculateDistance2D(track.ekf.getPosition(), lidar_point, stamp);
+                double lidar_distance = calculateDistance2D(track.ekf.getPosition(), lidar_point);
                 if (lidar_distance < min_lidar_distance)
                 {
                     min_lidar_distance = lidar_distance;
@@ -113,7 +113,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
             if (best_lidar_idx >= 0)
             {
                 // Update with LiDAR measurement, more accurate
-                geometry_msgs::msg::Point lidar_point = transformLidarToBaseLink(current_lidar_detections_[best_lidar_idx]);
+                geometry_msgs::msg::Point lidar_point = transformLidarToBaseLink(current_lidar_detections_[best_lidar_idx], stamp);
                 lidar_point.z = 0.0;
 
                 Eigen::Matrix2d R_lidar;
@@ -160,7 +160,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
         new_track.last_update_time = current_time;
 
         double estimated_distance = estimateDistanceFromBbox(cam_detection);
-        geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance);
+        geometry_msgs::msg::Point cam_point = transformCameraToBaseLink(cam_detection, estimated_distance, stamp);
         cam_point.z = 0.0;
 
         new_track.ekf.initialize(cam_point, current_time);
