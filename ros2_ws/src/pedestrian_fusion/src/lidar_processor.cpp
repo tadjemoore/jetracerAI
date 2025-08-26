@@ -14,14 +14,14 @@ std::vector<geometry_msgs::msg::Point> LidarProcessor::detectLegs(const sensor_m
     std::vector<geometry_msgs::msg::Point> valid_points;
 
     // Convert laser scan to Cartesian points
-    for (size_t i = 0; i < scan->ranges.size(); ++i)
+    for (size_t i = 0; i < scan.ranges.size(); ++i)
     {
-        float range = scan->ranges[i];
+        float range = scan.ranges[i];
 
         // Filter out invalid readings
-        if (range >= scan->range_min && range <= scan->range_max && std::isfinite(range))
+        if (range >= scan.range_min && range <= scan.range_max && std::isfinite(range))
         {
-            float angle = scan->angle_min + i * scan->angle_increment;
+            float angle = scan.angle_min + i * scan.angle_increment;
 
             geometry_msgs::msg::Point point;
             point.x = range * cos(angle);
@@ -94,7 +94,7 @@ std::vector<std::vector<int>> LidarProcessor::dbscan(const std::vector<geometry_
 
         visited[i] = true;
 
-        auto neighbors = region_query(points, i, eps);
+        auto neighbors = regionQuery(points, i, eps);
         if ((int)neighbors.size() < min_points)
         {
             continue; // Point is noise
@@ -112,7 +112,7 @@ std::vector<std::vector<int>> LidarProcessor::dbscan(const std::vector<geometry_
             if (!visited[neighbor_idx])
             {
                 visited[neighbor_idx] = true;
-                auto neighbor_neighbors = region_query(points, neighbor_idx, eps);
+                auto neighbor_neighbors = regionQuery(points, neighbor_idx, eps);
                 if ((int)neighbor_neighbors.size() >= min_points)
                 {
                     neighbors.insert(neighbors.end(), neighbor_neighbors.begin(), neighbor_neighbors.end());
