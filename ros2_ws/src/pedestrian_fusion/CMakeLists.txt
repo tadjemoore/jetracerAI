@@ -62,7 +62,6 @@ add_executable(pedestrian_fusion_node
   src/trt_inference.cpp
   src/visualizer.cpp
   src/sensor_fusion.cpp
-
 )
 
 ament_target_dependencies(pedestrian_fusion_node
