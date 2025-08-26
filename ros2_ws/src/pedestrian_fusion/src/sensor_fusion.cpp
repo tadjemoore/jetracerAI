@@ -185,7 +185,7 @@ void SensorFusion::associateDetections(const std::vector<vision_msgs::msg::Detec
     std::cout << "EKF tracking: " << fused_detections_.size() << " active tracks" << std::endl;
 }
 
-geometry_msgs::msg::Point SensorFusions::transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance)
+geometry_msgs::msg::Point SensorFusion::transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance)
 {
     geometry_msgs::msg::Point point;
 
