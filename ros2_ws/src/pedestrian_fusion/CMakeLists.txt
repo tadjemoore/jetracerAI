@@ -53,14 +53,15 @@ link_directories(
 
 add_library(trt_inference src/trt_inference.cpp)
 target_link_libraries(trt_inference 
-  ${TENSORRT_LIBRARY} 
+  ${TENSORRT_LIBRARY}
+  ${TENSORRT_PLUGIN}
+  ${TENSORRT_ONNXPARSER}
   ${CUDA_LIBRARIES}
+  cudart
 )
 ament_target_dependencies(trt_inference
   vision_msgs
   OpenCV
-  cudart
-  vector
 )
 target_compile_features(trt_inference 
   PUBLIC cxx_std_17
@@ -85,8 +86,6 @@ ament_target_dependencies(sensor_fusion
   vision_msgs
   geometry_msgs
   rclcpp
-  vector
-  cmath
 )
 target_compile_features(sensor_fusion
   PUBLIC cxx_std_17
@@ -99,10 +98,9 @@ target_link_libraries(visualizer
   ${OpenCV_LIBRARIES}
 )
 ament_target_dependencies(visualizer
-  OpenCV
   vision_msgs
   geometry_msgs
-  vector
+  OpenCV
 )
 target_compile_features(visualizer
   PUBLIC cxx_std_17
@@ -146,7 +144,7 @@ ament_target_dependencies(pedestrian_fusion_node
 )
 
 target_link_libraries(pedestrian_fusion_node
-  trt_inference_engine
+  trt_inference
   lidar_processor
   sensor_fusion
   visualizer
