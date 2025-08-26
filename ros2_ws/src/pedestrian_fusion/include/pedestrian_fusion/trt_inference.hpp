@@ -1,5 +1,5 @@
 #pragma once
-#include <vision_msgs/msg/Detection2DArray.hpp>
+#include <vision_msgs/msg/detection2_d_array.hpp>
 #include <opencv2/opencv.hpp>
 #include <cuda_runtime_api.h>
 #include <NvInfer.h>

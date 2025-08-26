@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vision_msgs/msg/Detection2DArray.hpp>
+#include <vision_msgs/msg/detection2_d_array.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <fused_detection.hpp>
