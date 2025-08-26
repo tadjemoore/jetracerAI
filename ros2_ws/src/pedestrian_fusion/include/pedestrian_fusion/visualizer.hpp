@@ -22,12 +22,12 @@ public:
                    const std::vector<geometry_msgs::msg::Point> &lidar_detections,
                    const std::vector<FusedDetection> &fused_detections);
 private:
-    tf2_ros::Buffer &tf_buffer_;
     void drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
     void drawTrajectoryArrows(cv::Mat &image, const std::vector<FusedDetection> &fused_detections);
     cv::Point2f projectToImage(const geometry_msgs::msg::Point &world_point);
     int img_width_;
     int img_height_;
+    tf2_ros::Buffer &tf_buffer_;
     double fx_, fy_, cx_, cy_; // Camera intrinsics
 };
 
