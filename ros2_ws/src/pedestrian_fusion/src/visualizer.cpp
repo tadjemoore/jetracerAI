@@ -83,7 +83,7 @@ void Visualizer::drawDetections(cv::Mat &image, const std::vector<vision_msgs::m
     }
 
     // Draw trajectory arrows for fused detections (once, after all bounding boxes)
-    drawTrajectoryArrows(image, fused_detections_);
+    drawTrajectoryArrows(image, fused_detections);
 }
 
 // Project 3D world point to 2D image coordinates

@@ -80,7 +80,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // Load TensorRT engine using our working method
     std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     inference_engine_ = std::make_unique<TrtInference>(engine_path);
-    if (inference_engine_->is_initialized())
+    if (inference_engine_->isInitialized())
     {
         RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully from: %s", engine_path.c_str());
     }
@@ -240,7 +240,7 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
 
             // Create annotated image for visualization
             cv::Mat annotated_image = image.clone();
-            draw_detections(annotated_image, detections);
+            drawDetections(annotated_image, detections);
 
             // Convert back to ROS message and publish
             cv_bridge::CvImage annotated_cv_image;
