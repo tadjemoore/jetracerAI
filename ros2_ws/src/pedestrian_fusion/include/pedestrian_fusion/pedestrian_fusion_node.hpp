@@ -92,25 +92,25 @@ private:
 
     // Sensor fusion methods
     void associateDetections();
-    double calculate_distance_2d(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
-    geometry_msgs::msg::Point transform_camera_to_base_link(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
-    geometry_msgs::msg::Point transform_lidar_to_base_link(const geometry_msgs::msg::Point &lidar_point);
-    double estimate_distance_from_bbox(const vision_msgs::msg::Detection2D &detection);
+    double calculateDistance2D(const geometry_msgs::msg::Point &p1, const geometry_msgs::msg::Point &p2);
+    geometry_msgs::msg::Point transformCameraToBaseLink(const vision_msgs::msg::Detection2D &detection, double estimated_distance);
+    geometry_msgs::msg::Point transformLidarToBaseLink(const geometry_msgs::msg::Point &lidar_point);
+    double estimateDistanceFromBBox(const vision_msgs::msg::Detection2D &detection);
 
     // Trajectory prediction methods
-    void update_pedestrian_tracks();
-    void predict_trajectories();
+    void updatePedestrianTracks();
+    void predictTrajectories();
 
     // TensorRT methods (Step 6: Add essential methods)
     //bool load_engine(const std::string &engine_path);
     //bool do_inference(const cv::Mat &image, std::vector<vision_msgs::msg::Detection2D> &detections);
     //void preprocess_image(const cv::Mat &image, float *input_data);
     //void postprocess_detections(float *output_data, std::vector<vision_msgs::msg::Detection2D> &detections, int img_width, int img_height);
-    void draw_detections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
+    void drawDetections(cv::Mat &image, const std::vector<vision_msgs::msg::Detection2D> &detections);
 
     // Trajectory visualization methods
-    void draw_trajectory_arrows(cv::Mat &image);
-    cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
+    void drawTrajectoryArrows(cv::Mat &image);
+    cv::Point2f projectToImage(const geometry_msgs::msg::Point &world_point);
 
     // Camera intrinsics
     double fx_, fy_, cx_, cy_;
