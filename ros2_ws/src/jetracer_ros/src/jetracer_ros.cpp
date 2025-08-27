@@ -380,7 +380,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         q.setRPY(0, 0, odom_list[2]);
         odom_quat.x = q.x();
         odom_quat.y = q.y();
-        odom_quat.z = q.y();
+        odom_quat.z = q.z();
         odom_quat.w = q.w();
         odom_trans.transform.rotation = odom_quat;
         odom_msg.pose.pose.orientation = odom_quat;
