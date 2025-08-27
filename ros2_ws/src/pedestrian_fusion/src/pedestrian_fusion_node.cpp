@@ -2,18 +2,6 @@
 #include <chrono>
 
 using namespace std::chrono_literals;
-class SimpleLogger : public nvinfer1::ILogger
-{
-public:
-    void log(Severity severity, const char *msg) noexcept override
-    {
-        // For testing, just ignore warnings/info to reduce noise
-        if (severity <= Severity::kINFO)
-        {
-            std::cout << "[TensorRT] " << msg << std::endl;
-        }
-    }
-} glogger;
 
 PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 {

@@ -44,7 +44,7 @@ def generate_launch_description():
             executable="bringup_launch.py",
             name="nav2_bringup",
             output="screen",
-            parameters=["/ros2_ws/src/jetracer_ros/config/nav2_params.yaml"]
+            parameters=["/ros2_ws/src/jetracer_navigation/config/nav2_params.yaml"]
         ),
         Node(
             package="tf2_ros",
