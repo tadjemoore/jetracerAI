@@ -1,0 +1,97 @@
+services:
+  jetson_dev:
+    # TODO: Look at moving add-user and setup-dev to the jetson-containers build process.
+    # image: ros-humble-base2:r36.4.tegra-aarch64-cu126-22.04
+    build:
+      context: ./.devcontainer/jetson
+      dockerfile: Dockerfile
+      args:
+        BASE_IMAGE: "ros_base:r36.4.tegra-aarch64-cu126-22.04"
+        USER_NAME_ARG: ${DOCKER_HOST_USER_NAME:-jetson}
+        UID_ARG: ${DOCKER_HOST_UID:-1000}
+        GID_ARG: ${DOCKER_HOST_GID:-1000}
+    container_name: jetson_container_dev
+    runtime: nvidia
+    network_mode: host
+    shm_size: "8g"
+    cap_add: 
+      - "SYS_PTRACE"
+    pid: "host"
+    ipc: "host"
+    privileged: "true"
+    security_opt:
+      - "seccomp:unconfined"
+    environment:
+      # GPU Access
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+
+      # Audio / Pulse
+      PULSE_SERVER: unix:/run/user/1000/pulse/native
+
+      # ROS2
+      ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+      ROS_DOMAIN_ID: 0
+
+      # Visualization
+      # DISPLAY: ${HOST_DISPLAY}
+      DISPLAY: ":0"
+
+    user: "${ENV_USER_NAME:-jetson}"
+
+    volumes:
+      # Jetson system files
+      - /tmp/argus_socket:/tmp/argus_socket
+      - /etc/enctune.conf:/etc/enctune.conf
+      - /etc/nv_tegra_release:/etc/nv_tegra_release
+      - /tmp/nv_jetson_model:/tmp/nv_jetson_model
+
+      # D-Bus
+      - /var/run/avahi-daemon/socket:/var/run/avahi-daemon/socket
+      - /var/run/dbus:/var/run/dbus
+
+      # Docker socket
+      - /var/run/docker.sock:/var/run/docker.sock
+
+      # Time
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+
+      # Audio
+      - /run/user/1000/pulse:/run/user/1000/pulse
+
+      # Udev for hotplug
+      - /run/udev:/run/udev:ro
+      
+      # Data
+      - /home/jetson/jetson-containers/data:/data
+
+      # Project workspace
+      # - ${HOST_PROJECT_PATH}:${CONTAINER_WORKSPACE}
+      - /home/jetson/Car:/home/jetson/Car
+
+      # Others
+      - /tmp/.X11-unix:/tmp/.X11-unix:cached
+      - /dev/dri:/dev/dri:cached
+
+    devices:
+      - /dev/snd
+      - /dev/bus/usb
+      - /dev/i2c-0
+      - /dev/i2c-1
+      - /dev/i2c-2
+      - /dev/i2c-4
+      - /dev/i2c-5
+      - /dev/i2c-7
+      - /dev/i2c-9
+      - /dev/hidraw2
+      - /dev/hidraw1
+      - /dev/hidraw0
+      # Camera devices (hotplug handled by udev)
+      - /dev/video0
+      - /dev/video1
+      - /dev/ACM0
+      - /dev/ttyUSB0
+      - /dev/ACM1
+      
+    # entrypoint: ["/usr/local/bin/dev-entrypoint.sh"]

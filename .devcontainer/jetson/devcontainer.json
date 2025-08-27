@@ -1,0 +1,38 @@
+{
+    "name": "Jetson Container Dev",
+    "dockerComposeFile": "../../docker-compose.jetson.yml",
+    "service": "jetson_dev",
+    "remoteUser": "jetson",
+    "workspaceFolder": "/home/jetson/Car",
+    "remoteEnv": {
+        "HOST_PROJECT_PATH": "${localWorkspaceFolder}",
+        "CONTAINER_WORKSPACE": "${workspaceFolder}",
+        "HOST_DISPLAY": "${env:DISPLAY}"
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.cpptools-themes",
+                "Ranch-Hand-Robotics.rde-pack",
+                "ms-azuretools.vscode-docker",
+                "ms-python.python",
+                "ms-vscode.cmake-tools",
+                "yzhang.markdown-all-in-one"
+            ]
+        }
+    },
+    // Optional: name the container
+    // TODO: Review this.  it's causing problems with the build.
+    "overrideCommand": true,
+    // TODO: Run a script here that creates the .env file
+    // Look at dockerComopseFile to where it should be located
+    // it should update the three values needed for user creation if they exist
+    // otherwise it should add it.
+    // Also should it look at the remoteUser and use that versus the running user
+    // "initializeCommand": "",
+    // "postCreateCommand": "sudo rosdep update && sudo rosdep install --from-paths src --ignore-src -y && sudo chown -R $(whoami) /home/ws/"
+    "postCreateCommand": "echo $(whoami) && sudo chown -R $(whoami) /home/jetson/Car/ && /ros_entrypoint.sh && sudo rosdep update",
+    // "postStartCommand": "/ros_entrypoint.sh"
+    "postStartCommand": "/tmp/device-summary.sh $(whoami)"
+}
