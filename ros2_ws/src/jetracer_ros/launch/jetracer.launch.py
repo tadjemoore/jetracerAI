@@ -63,13 +63,13 @@ def generate_launch_description():
             }],
             output="screen",
         ),
-        Node(
-            package="teleop_twist_keyboard",
-            executable="teleop_twist_keyboard",
-            name="teleop_twist_keyboard",
-            output="screen",
-            prefix="xterm -e"
-        ),
+        # Node(
+        #     package="teleop_twist_keyboard",
+        #     executable="teleop_twist_keyboard",
+        #     name="teleop_twist_keyboard",
+        #     output="screen",
+        #     prefix="xterm -e"
+        # ),
         # Node(
         #     package="nav2_bringup",
         #     executable="bringup_launch.py",
