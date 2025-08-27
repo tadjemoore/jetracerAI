@@ -59,7 +59,8 @@ def generate_launch_description():
                 'scan_topic': 'scan',
                 'resolution': 0.05,
                 'max_laser_range': 12.0,
-                'solver_plugin': 'solver_plugins::CeresSolver'
+                'solver_plugin': 'solver_plugins::CeresSolver',
+                'use_scan_matching_odom': True
             }],
             output="screen",
         ),
