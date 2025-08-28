@@ -28,7 +28,7 @@ public:
       yaw_(0.0)
     {
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
-        this->declare_parameter<bool>("publish_odom_transform", true);
+        this->declare_parameter<bool>("publish_odom_transform", false);
         
         this->get_parameter("port_name", port_name_);
         this->get_parameter("publish_odom_transform", publish_odom_transform_);
