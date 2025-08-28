@@ -94,10 +94,10 @@ def generate_launch_description():
         #     ],
         #     output="screen"
         # ),
-        Node(
-            package="pedestrian_fusion",
-            executable="pedestrian_fusion_node",
-            name="pedestrian_fusion",
-            output="screen"
-        ),
+        # Node(
+        #     package="pedestrian_fusion",
+        #     executable="pedestrian_fusion_node",
+        #     name="pedestrian_fusion",
+        #     output="screen"
+        # ),
     ])
