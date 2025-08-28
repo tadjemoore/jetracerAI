@@ -74,10 +74,24 @@ def generate_launch_description():
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
                 'serial_baudrate': 115200,
-                'frame_id': 'laser_frame',
+                'frame_id': 'laser',
                 'inverted': False,
                 'angle_compensate': True
             }],
+            output="screen"
+        ),
+
+        # Temporary: Static map -> odom transform (remove once SLAM is working)
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="temp_map_to_odom",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "map",
+                "--child-frame-id", "odom"
+            ],
             output="screen"
         ),
 
