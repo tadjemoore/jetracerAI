@@ -36,7 +36,9 @@ def generate_launch_description():
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
                 'frame_id': 'laser',
-                'serial_baudrate': 115200
+                'serial_baudrate': 115200,
+                'inverted': False,
+                'angle_compensate': True
             }],
             output="screen"
         ),
@@ -44,7 +46,7 @@ def generate_launch_description():
             package="tf2_ros",
             executable="static_transform_publisher",
             name="laser_broadcaster",
-            arguments=["0","0","0.15","0","0","0","base_footprint","laser"],
+            arguments=["0","0","0.15","3.14","0","0","/base_footprint","/laser"],
             output="screen"
         ),
         Node(
