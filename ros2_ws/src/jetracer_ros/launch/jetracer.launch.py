@@ -81,34 +81,6 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # Temporary: Static map -> odom transform (remove once SLAM is working)
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="temp_map_to_odom",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0",
-                "--roll", "0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "map",
-                "--child-frame-id", "odom"
-            ],
-            output="screen"
-        ),
-
-        # Static TF: base_footprint -> base_link
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_footprint_to_base_link",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0",
-                "--roll", "0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_footprint",
-                "--child-frame-id", "base_link"
-            ],
-            output="screen"
-        ),
-
         # Static TF: base_link -> laser_frame (UPDATED)
         Node(
             package="tf2_ros",
