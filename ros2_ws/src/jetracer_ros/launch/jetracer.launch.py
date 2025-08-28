@@ -141,19 +141,19 @@ def generate_launch_description():
                 
                 # Map settings
                 'resolution': 0.05,
-                'max_laser_range': 12.0,
-                'minimum_travel_distance': 0.2,  # Minimum distance to travel before update
-                'minimum_travel_heading': 0.2,   # Minimum heading change before update
-                'scan_buffer_size': 10,
-                'scan_buffer_maximum_scan_distance': 10.0,
-                'link_match_minimum_response_fine': 0.1,
-                'link_scan_maximum_distance': 1.5,
-                'loop_search_maximum_distance': 3.0,
+                'max_laser_range': 8.0,
+                'minimum_travel_distance': 0.1,  # Minimum distance to travel before update
+                'minimum_travel_heading': 0.1,   # Minimum heading change before update
+                'scan_buffer_size': 20,
+                'scan_buffer_maximum_scan_distance': 8.0,
+                'link_match_minimum_response_fine': 0.15,
+                'link_scan_maximum_distance': 1.0,
+                'loop_search_maximum_distance': 2.0,
                 'do_loop_closing': True,
-                'loop_match_minimum_chain_size': 10,
-                'loop_match_maximum_variance_coarse': 3.0,
-                'loop_match_minimum_response_coarse': 0.35,
-                'loop_match_minimum_response_fine': 0.45,
+                'loop_match_minimum_chain_size': 15,
+                'loop_match_maximum_variance_coarse': 2.0,
+                'loop_match_minimum_response_coarse': 0.4,
+                'loop_match_minimum_response_fine': 0.5,
                 
                 # Solver settings
                 'solver_plugin': 'solver_plugins::CeresSolver',
@@ -161,20 +161,20 @@ def generate_launch_description():
                 'ceres_preconditioner': 'SCHUR_JACOBI',
                 'ceres_trust_strategy': 'LEVENBERG_MARQUARDT',
                 'ceres_dogleg_type': 'TRADITIONAL_DOGLEG',
-                'ceres_loss_function': 'None',
+                'ceres_loss_function': 'Huberloss',
                 
                 # Scan matcher settings
                 'use_scan_matching': True,
                 'use_scan_barycenter': True,
-                'minimum_angle_penalty': 0.9,
-                'minimum_distance_penalty': 0.5,
+                'minimum_angle_penalty': 0.95,
+                'minimum_distance_penalty': 0.3,
                 'use_response_expansion': True,
                 'transform_publish_period': 0.02,  # 50Hz transform publishing
                 
                 # Performance settings
-                'max_laser_range': 12.0,
+                'max_laser_range': 8.0,
                 'throttle_scans': 1,
-                'transform_timeout': 0.2,
+                'transform_timeout': 0.1,
                 'tf_buffer_duration': 30.0,
                 'stack_size_to_use': 40000000,  # 40MB stack size
                 'enable_interactive_mode': True
