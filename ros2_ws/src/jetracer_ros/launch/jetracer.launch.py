@@ -60,7 +60,7 @@ def generate_launch_description():
                 'odom0_queue_size': 10,
                 'imu0_queue_size': 10,
                 'odom0_differential': False,
-                'imu0_differential': False,
+                'imu0_differential': True,
                 'print_diagnostics': True
             }],
             output="screen"
