@@ -81,7 +81,21 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # Static TF: base_link -> laser_frame (UPDATED)
+        # Static TF: base_footprint -> base_link (ADDED - This was missing!)
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_footprint_to_base_link",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "base_link"
+            ],
+            output="screen"
+        ),
+
+        # Static TF: base_link -> laser_frame
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
@@ -90,7 +104,7 @@ def generate_launch_description():
                 "--x", "0", "--y", "0", "--z", "0.15",
                 "--roll", "0", "--pitch", "0", "--yaw", "0",
                 "--frame-id", "base_link",
-                "--child-frame-id", "laser_frame"  # Changed from 'laser' to 'laser_frame'
+                "--child-frame-id", "laser_frame"
             ],
             output="screen"
         ),
