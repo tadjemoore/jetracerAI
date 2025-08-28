@@ -121,7 +121,7 @@ def generate_launch_description():
                 'base_frame': 'base_link',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
                 'map_frame': 'map',
-                'scan_topic': '/scan',
+                'scan_topic': 'scan',
                 
                 # Map settings
                 'resolution': 0.05,
