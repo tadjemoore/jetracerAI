@@ -87,7 +87,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "0", "0", "0.15",     # x,y,z
-                "3.14159", "0", "0",  # roll,pitch,yaw (pi radians = 180 degrees)
+                "0", "0", "0",  # roll,pitch,yaw (pi radians = 180 degrees)
                 "base_footprint",
                 "laser"
             ],
@@ -135,7 +135,7 @@ def generate_launch_description():
                 'base_frame': 'base_footprint',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
                 'map_frame': 'map',
-                'scan_topic': '/scan',
+                'scan_topic': 'scan',
                 
                 # Map settings
                 'resolution': 0.05,
