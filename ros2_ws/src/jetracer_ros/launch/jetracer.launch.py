@@ -102,6 +102,18 @@ def generate_launch_description():
             output="screen"
         ),
 
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_link_to_base_footprint",
+            arguments=[
+                "0", "0", "0",  # x,y,z
+                "0", "0", "0",     # roll,pitch,yaw
+                "base_link",
+                "base_footprint"
+            ],
+        )
+
         # SLAM Toolbox
         Node(
             package="slam_toolbox",
@@ -113,7 +125,7 @@ def generate_launch_description():
                 'base_frame': 'base_footprint',
                 'odom_frame': 'odometry/filtered',
                 'map_frame': 'map',
-                'scan_topic': '/scan',
+                'scan_topic': 'scan',
                 'resolution': 0.05,
                 'max_laser_range': 12.0,
                 'solver_plugin': 'solver_plugins::CeresSolver',
