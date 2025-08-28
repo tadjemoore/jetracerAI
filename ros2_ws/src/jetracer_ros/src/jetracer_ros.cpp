@@ -386,25 +386,27 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_trans.transform.rotation = odom_quat;
         odom_msg.pose.pose.orientation = odom_quat;
 
+        // Always publish raw odometry for EKF (remove the if condition)
         odom_raw_pub_->publish(odom_msg);
 
-        if(publish_odom_transform_)
-        {
-            geometry_msgs::msg::TransformStamped odom_tf;
-            odom_tf.header.stamp = now_time;
-            odom_tf.header.frame_id = "odom";
-            odom_tf.child_frame_id = "base_footprint";  // Changed from "base_link"
-            odom_tf.transform.translation.x = odom_list[0];
-            odom_tf.transform.translation.y = odom_list[1];
-            odom_tf.transform.translation.z = 0.0;
-
-            odom_tf.transform.rotation.x = q.x();
-            odom_tf.transform.rotation.y = q.y();
-            odom_tf.transform.rotation.z = q.z();
-            odom_tf.transform.rotation.w = q.w();
-
-            tf_broadcaster_->sendTransform(odom_tf);
-        }
+        // Remove this entire transform publishing block since EKF should handle it
+        // if(publish_odom_transform_)
+        // {
+        //     geometry_msgs::msg::TransformStamped odom_tf;
+        //     odom_tf.header.stamp = now_time;
+        //     odom_tf.header.frame_id = "odom";
+        //     odom_tf.child_frame_id = "base_footprint";
+        //     odom_tf.transform.translation.x = odom_list[0];
+        //     odom_tf.transform.translation.y = odom_list[1];
+        //     odom_tf.transform.translation.z = 0.0;
+        //
+        //     odom_tf.transform.rotation.x = q.x();
+        //     odom_tf.transform.rotation.y = q.y();
+        //     odom_tf.transform.rotation.z = q.z();
+        //     odom_tf.transform.rotation.w = q.w();
+        //
+        //     tf_broadcaster_->sendTransform(odom_tf);
+        // }
 
         std_msgs::msg::Int32 lvel_msg, rvel_msg, lset_msg, rset_msg;
         lvel_msg.data = static_cast<int16_t>((data[34] << 8 | data[35]));
