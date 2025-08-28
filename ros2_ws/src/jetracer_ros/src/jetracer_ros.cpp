@@ -337,18 +337,18 @@ uint8_t checksum(uint8_t *buf, size_t len)
 
         tf2::Quaternion q_odom;
         q_odom.setRPY(0, 0, odom_list[2]);
-        odom_trans.transform.rotation.x = q_odom.x();
-        odom_trans.transform.rotation.y = q_odom.y();
-        odom_trans.transform.rotation.z = q_odom.z();
-        odom_trans.transform.rotation.w = q_odom.w();
+        odom_msg.transform.rotation.x = q_odom.x();
+        odom_msg.transform.rotation.y = q_odom.y();
+        odom_msg.transform.rotation.z = q_odom.z();
+        odom_msg.transform.rotation.w = q_odom.w();
 
-        double dt = (now_time - last_time).seconds();
-            if (dt <= 0.0)
-                dt = 0.01;
+        // double dt = (now_time - last_time).seconds();
+        //     if (dt <= 0.0)
+        //         dt = 0.01;
 
-        odom_msg.twist.twist.linear.x = odom_list[3] / dt;
-        odom_msg.twist.twist.linear.y = odom_list[4] / dt;
-        odom_msg.twist.twist.angular.z = odom_list[5] / dt;
+        odom_msg.twist.twist.linear.x = odom_list[3] // dt;
+        odom_msg.twist.twist.linear.y = odom_list[4] // dt;
+        odom_msg.twist.twist.angular.z = odom_list[5] // dt;
 
         odom_msg.twist.covariance = {
             1e-9, 0, 0, 0, 0, 0,
@@ -370,11 +370,11 @@ uint8_t checksum(uint8_t *buf, size_t len)
 
         // Always publish raw odometry for EKF
         odom_raw_pub_->publish(odom_msg);
-        
-        if (publish_odom_transform_)
-        {
-            odom_pub_->publish(odom_msg);
-        }
+
+        // if (publish_odom_transform_)
+        // {
+        //     odom_pub_->publish(odom_msg);
+        // }
 
 
         // Remove all this transform setup code since EKF handles transforms
