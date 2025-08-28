@@ -39,7 +39,7 @@ def generate_launch_description():
             name="ekf_filter_node",
             parameters=[{
                 'frequency': 30.0,
-                'sensor_timeout': 0.5,
+                'sensor_timeout': 0.1,
                 'two_d_mode': True,
                 'odom_frame': 'odom',
                 'base_link_frame': 'base_footprint',
