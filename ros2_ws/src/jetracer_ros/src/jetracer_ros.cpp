@@ -22,7 +22,7 @@ public:
     : Node("jetracer"),
       io_(),
       serial_(io_),
-      publish_odom_transform_(true),
+      publish_odom_transform_(false),
       x_(0.0),
       y_(0.0),
       yaw_(0.0)
@@ -368,13 +368,14 @@ uint8_t checksum(uint8_t *buf, size_t len)
             0, 0, 0, 0, 0, 1e3
         };
 
+        // Always publish raw odometry for EKF
+        odom_raw_pub_->publish(odom_msg);
+        
         if (publish_odom_transform_)
         {
             odom_pub_->publish(odom_msg);
         }
 
-        // Always publish raw odometry for EKF
-        odom_raw_pub_->publish(odom_msg);
 
         // Remove all this transform setup code since EKF handles transforms
         // odom_trans.transform.translation.x = odom_list[0];
