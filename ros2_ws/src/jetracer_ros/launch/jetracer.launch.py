@@ -22,7 +22,7 @@ def generate_launch_description():
             remappings=[("/odom", "/odom_raw")]
         ),
 
-        # robot_localization EKF Node
+        # EKF Node (robot_localization)
         Node(
             package="robot_localization",
             executable="ekf_node",
@@ -31,9 +31,9 @@ def generate_launch_description():
                 'frequency': 30.0,
                 'sensor_timeout': 0.5,
                 'two_d_mode': True,
-                'odom_frame': 'odom_raw',
+                'odom_frame': 'odom_combined',
                 'base_link_frame': 'base_footprint',
-                'world_frame': 'odom_combined',
+                'world_frame': 'map',
                 'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,  # x, y, z
                                  False, False, True,  # roll, pitch, yaw
@@ -45,19 +45,6 @@ def generate_launch_description():
                 'odom0_queue_size': 10,
                 'imu0_queue_size': 10,
                 'use_control': False
-            }],
-            output="screen"
-        ),
-
-        # USB camera
-        Node(
-            package="v4l2_camera",
-            executable="v4l2_camera_node",
-            name="usb_camera",
-            parameters=[{
-                'video_device': '/dev/video0',
-                'image_size': [640, 480],
-                'frame_rate': 30.0
             }],
             output="screen"
         ),
@@ -77,38 +64,30 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # Static transform for laser
+        # Static TF: base_footprint -> laser_frame
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_to_laser",
             arguments=[
-                "--x", "0",
-                "--y", "0",
-                "--z", "0.15",
-                "--roll", "3.14",
-                "--pitch", "0",
-                "--yaw", "0",
-                "--frame-id", "base_footprint",
-                "--child-frame-id", "laser_frame"
+                "0", "0", "0.15",  # x,y,z
+                "0", "0", "0",     # roll,pitch,yaw
+                "base_footprint",
+                "laser_frame"
             ],
             output="screen"
         ),
 
-        # Static transform for IMU
+        # Static TF: base_footprint -> base_imu_link
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_to_imu",
             arguments=[
-                "--x", "0",
-                "--y", "0",
-                "--z", "0.02",
-                "--roll", "0",
-                "--pitch", "0",
-                "--yaw", "0",
-                "--frame-id", "base_footprint",
-                "--child-frame-id", "base_imu_link"
+                "0", "0", "0.02",  # x,y,z
+                "0", "0", "0",     # roll,pitch,yaw
+                "base_footprint",
+                "base_imu_link"
             ],
             output="screen"
         ),
@@ -122,7 +101,7 @@ def generate_launch_description():
                 'use_sim_time': False,
                 'slam_mode': True,
                 'base_frame': 'base_footprint',
-                'odom_frame': 'odom_combined',
+                'odom_frame': 'odometry/filtered',
                 'map_frame': 'map',
                 'scan_topic': '/scan',
                 'resolution': 0.05,
@@ -132,22 +111,5 @@ def generate_launch_description():
             }],
             output="screen"
         ),
-
-        # Teleop keyboard (optional)
-        # Node(
-        #     package="teleop_twist_keyboard",
-        #     executable="teleop_twist_keyboard",
-        #     name="teleop_twist_keyboard",
-        #     output="screen",
-        #     prefix="xterm -e"
-        # ),
-
-        # Pedestrian fusion (optional)
-        # Node(
-        #     package="pedestrian_fusion",
-        #     executable="pedestrian_fusion_node",
-        #     name="pedestrian_fusion",
-        #     output="screen"
-        # ),
 
     ])
