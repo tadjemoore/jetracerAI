@@ -3,21 +3,53 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
+
+        # JetRacer Node
         Node(
             package="jetracer_ros",
             executable="jetracer_node",
             name="jetracer",
             parameters=[{
                 'port_name': '/dev/ttyACM0',
-                'publish_odom_transform': True,
+                'publish_odom_transform': False,
                 'linear_correction': 1.0,
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
                 'coefficient_c': -23.428084,
                 'coefficient_d': 1500.0
             }],
+            output="screen",
+            remappings=[("/odom", "/odom_raw")]
+        ),
+
+        # robot_localization EKF Node
+        Node(
+            package="robot_localization",
+            executable="ekf_node",
+            name="ekf_filter_node",
+            parameters=[{
+                'frequency': 30.0,
+                'sensor_timeout': 0.5,
+                'two_d_mode': True,
+                'odom_frame': 'odom_raw',
+                'base_link_frame': 'base_footprint',
+                'world_frame': 'odom_combined',
+                'odom0': '/odom_raw',
+                'odom0_config': [True, True, False,  # x, y, z
+                                 False, False, True,  # roll, pitch, yaw
+                                 False, False, False], # linear velocities
+                'imu0': '/imu/data_raw',
+                'imu0_config': [False, False, False,
+                                True, True, True,
+                                False, False, False],
+                'odom0_queue_size': 10,
+                'imu0_queue_size': 10,
+                'use_control': False
+            }],
             output="screen"
         ),
+
+        # USB camera
         Node(
             package="v4l2_camera",
             executable="v4l2_camera_node",
@@ -29,26 +61,59 @@ def generate_launch_description():
             }],
             output="screen"
         ),
+
+        # RPLidar Node
         Node(
             package="rplidar_ros",
             executable="rplidar_node",
             name="rplidar",
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
-                'frame_id': 'laser',
                 'serial_baudrate': 115200,
+                'frame_id': 'laser_frame',
                 'inverted': False,
                 'angle_compensate': True
             }],
             output="screen"
         ),
+
+        # Static transform for laser
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
-            name="laser_broadcaster",
-            arguments=["0","0","0.15","3.14","0","0","/base_footprint","/laser"],
+            name="base_to_laser",
+            arguments=[
+                "--x", "0",
+                "--y", "0",
+                "--z", "0.15",
+                "--roll", "3.14",
+                "--pitch", "0",
+                "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "laser_frame"
+            ],
             output="screen"
         ),
+
+        # Static transform for IMU
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_imu",
+            arguments=[
+                "--x", "0",
+                "--y", "0",
+                "--z", "0.02",
+                "--roll", "0",
+                "--pitch", "0",
+                "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "base_imu_link"
+            ],
+            output="screen"
+        ),
+
+        # SLAM Toolbox
         Node(
             package="slam_toolbox",
             executable="async_slam_toolbox_node",
@@ -57,7 +122,7 @@ def generate_launch_description():
                 'use_sim_time': False,
                 'slam_mode': True,
                 'base_frame': 'base_footprint',
-                'odom_frame': 'odom',
+                'odom_frame': 'odom_combined',
                 'map_frame': 'map',
                 'scan_topic': '/scan',
                 'resolution': 0.05,
@@ -65,8 +130,10 @@ def generate_launch_description():
                 'solver_plugin': 'solver_plugins::CeresSolver',
                 'use_scan_matching_odom': True
             }],
-            output="screen",
+            output="screen"
         ),
+
+        # Teleop keyboard (optional)
         # Node(
         #     package="teleop_twist_keyboard",
         #     executable="teleop_twist_keyboard",
@@ -74,32 +141,13 @@ def generate_launch_description():
         #     output="screen",
         #     prefix="xterm -e"
         # ),
-        # Node(
-        #     package="nav2_bringup",
-        #     executable="bringup_launch.py",
-        #     name="nav2_bringup",
-        #     output="screen",
-        #     parameters=["/ros2_ws/src/jetracer_navigation/config/nav2_params.yaml"]
-        # ),
-        # Node(
-        #     package="laser_geometry",
-        #     executable="laser_scan_to_pointcloud",
-        #     name="laser_scan_to_pointcloud",
-        #     parameters=[{
-        #         'target_frame': 'laser_frame',
-        #         'timeout': 0.1,
-        #         'max_range': 12.0
-        #     }],
-        #     remappings=[
-        #         ('scan', '/scan'),
-        #         ('cloud', '/points'),
-        #     ],
-        #     output="screen"
-        # ),
+
+        # Pedestrian fusion (optional)
         # Node(
         #     package="pedestrian_fusion",
         #     executable="pedestrian_fusion_node",
         #     name="pedestrian_fusion",
         #     output="screen"
         # ),
+
     ])
