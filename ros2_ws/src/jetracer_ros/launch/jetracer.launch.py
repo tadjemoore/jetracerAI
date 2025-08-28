@@ -66,7 +66,7 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # RPLidar Node
+        # RPLidar Node - FIXED frame_id
         Node(
             package="rplidar_ros",
             executable="rplidar_node",
@@ -74,7 +74,7 @@ def generate_launch_description():
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
                 'serial_baudrate': 115200,
-                'frame_id': 'laser',
+                'frame_id': 'laser_frame',  # Changed from 'laser' to 'laser_frame'
                 'inverted': False,
                 'angle_compensate': True
             }],
@@ -109,7 +109,7 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # Static TF: base_link -> laser
+        # Static TF: base_link -> laser_frame (UPDATED)
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
@@ -118,7 +118,7 @@ def generate_launch_description():
                 "--x", "0", "--y", "0", "--z", "0.15",
                 "--roll", "0", "--pitch", "0", "--yaw", "0",
                 "--frame-id", "base_link",
-                "--child-frame-id", "laser"
+                "--child-frame-id", "laser_frame"  # Changed from 'laser' to 'laser_frame'
             ],
             output="screen"
         ),
