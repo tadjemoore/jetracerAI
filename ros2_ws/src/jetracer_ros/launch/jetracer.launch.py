@@ -38,8 +38,8 @@ def generate_launch_description():
             executable="ekf_node",
             name="ekf_filter_node",
             parameters=[{
-                'frequency': 50.0,
-                'sensor_timeout': 0.2,
+                'frequency': 100.0,
+                'sensor_timeout': 0.1,
                 'two_d_mode': True,
                 'odom_frame': 'odom',
                 'base_link_frame': 'base_footprint',
@@ -49,7 +49,7 @@ def generate_launch_description():
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
-                                False, False, False,   # vroll, vpitch, vyaw  
+                                False, False, True,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
                   'imu0': '/imu/data_raw',
                   'imu0_config': [False, False, False,   # x, y, z
@@ -57,8 +57,8 @@ def generate_launch_description():
                                  False, False, False,    # vx, vy, vz
                                  False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
                                  False, False, False],   # ax, ay, az - DISABLE IMU accel
-                'odom0_queue_size': 20,
-                'imu0_queue_size': 20,
+                'odom0_queue_size': 10,
+                'imu0_queue_size': 10,
                 'odom0_differential': False,
                 'imu0_differential': True,
                 'print_diagnostics': True
@@ -126,7 +126,7 @@ def generate_launch_description():
         # SLAM Toolbox - Fixed configuration
         Node(
             package="slam_toolbox",
-            executable="async_slam_toolbox_node",  # Changed to sync for better real-time performance
+            executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
             name="slam_toolbox",
             parameters=[{
                 'use_sim_time': False,
@@ -141,19 +141,23 @@ def generate_launch_description():
                 
                 # Map settings
                 'resolution': 0.05,
-                'max_laser_range': 8.0,
-                'minimum_travel_distance': 0.02,  # Minimum distance to travel before update
-                'minimum_travel_heading': 0.02,   # Minimum heading change before update
-                'scan_buffer_size': 20,
-                'scan_buffer_maximum_scan_distance': 8.0,
-                'link_match_minimum_response_fine': 0.20,
-                'link_scan_maximum_distance': 1.0,
-                'loop_search_maximum_distance': 3.0,
+                'max_laser_range': 6.0,
+                'minimum_travel_distance': 0.01,  # Minimum distance to travel before update
+                'minimum_travel_heading': 0.01,   # Minimum heading change before update
+                'scan_buffer_size': 10,
+                'scan_buffer_maximum_scan_distance': 6.0,
+                'link_match_minimum_response_fine': 0.15,
+                'link_scan_maximum_distance': 0.5,
+                'loop_search_maximum_distance': 2.0,
                 'do_loop_closing': True,
-                'loop_match_minimum_chain_size': 15,
-                'loop_match_maximum_variance_coarse': 1.5,
-                'loop_match_minimum_response_coarse': 0.5,
-                'loop_match_minimum_response_fine': 0.6,
+                'loop_match_minimum_chain_size': 10,
+                'loop_match_maximum_variance_coarse': 2.0,
+                'loop_match_minimum_response_coarse': 0.4,
+                'loop_match_minimum_response_fine': 0.5,
+                'scan_matching_min_response': 0.1,
+                'correlation_search_space_dimension': 0.3,
+                'correlation_search_space_resolution': 0.01,
+                'correlation_search_space_smear_deviation': 0.1,
                 
                 # Solver settings
                 'solver_plugin': 'solver_plugins::CeresSolver',
@@ -166,16 +170,16 @@ def generate_launch_description():
                 # Scan matcher settings
                 'use_scan_matching': True,
                 'use_scan_barycenter': True,
-                'minimum_angle_penalty': 0.95,
-                'minimum_distance_penalty': 0.5,
+                'minimum_angle_penalty': 0.9,
+                'minimum_distance_penalty': 0.3,
                 'use_response_expansion': True,
-                'transform_publish_period': 0.02,  # 50Hz transform publishing
+                'transform_publish_period': 0.01,  # 50Hz transform publishing
                 
                 # Performance settings
-                'max_laser_range': 8.0,
+                'max_laser_range': 6.0,
                 'throttle_scans': 1,
-                'transform_timeout': 0.1,
-                'tf_buffer_duration': 30.0,
+                'transform_timeout': 0.05,
+                'tf_buffer_duration': 10.0,
                 'stack_size_to_use': 40000000,  # 40MB stack size
                 'enable_interactive_mode': True
             }],
