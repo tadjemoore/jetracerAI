@@ -35,7 +35,8 @@ def generate_launch_description():
             name="rplidar",
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
-                'frame_id': 'laser'
+                'frame_id': 'laser',
+                'serial_baudrate': 115200
             }],
             output="screen"
         ),
