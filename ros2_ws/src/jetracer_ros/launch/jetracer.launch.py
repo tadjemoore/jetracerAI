@@ -81,7 +81,7 @@ def generate_launch_description():
             output="screen"
         ),
 
-        # Static TF: base_footprint -> base_link (ADDED - This was missing!)
+        # Static TF: base_footprint -> base_link
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
