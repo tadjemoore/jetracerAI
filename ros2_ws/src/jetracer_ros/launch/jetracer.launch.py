@@ -56,7 +56,7 @@ def generate_launch_description():
                                  False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
                                  False, False, False,    # vx, vy, vz
                                  False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
-                                 False, False, False],   # ax, ay, az - DISABLE IMU accel
+                                 True, False, False],   # ax, ay, az - DISABLE IMU accel
                 'odom0_queue_size': 20,
                 'imu0_queue_size': 20,
                 'odom0_differential': False,
