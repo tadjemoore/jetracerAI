@@ -123,7 +123,7 @@ def generate_launch_description():
                 'use_sim_time': False,
                 'slam_mode': True,
                 'base_frame': 'base_footprint',
-                'odom_frame': 'odometry/filtered',
+                'odom_frame': 'odom_combined',
                 'map_frame': 'map',
                 'scan_topic': 'scan',
                 'resolution': 0.05,
