@@ -48,8 +48,8 @@ def generate_launch_description():
                 'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
-                                False, False, False,   # vx, vy, vz - DISABLE velocities to fix spinning
-                                False, False, False,   # vroll, vpitch, vyaw  
+                                True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
+                                False, False, True,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
                 # 'imu0': '/imu/data_raw',
                 # 'imu0_config': [False, False, False,   # x, y, z
