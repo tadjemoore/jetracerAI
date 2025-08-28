@@ -38,8 +38,8 @@ def generate_launch_description():
             executable="ekf_node",
             name="ekf_filter_node",
             parameters=[{
-                'frequency': 30.0,
-                'sensor_timeout': 0.1,
+                'frequency': 50.0,
+                'sensor_timeout': 0.2,
                 'two_d_mode': True,
                 'odom_frame': 'odom',
                 'base_link_frame': 'base_footprint',
@@ -51,16 +51,16 @@ def generate_launch_description():
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
                                 False, False, True,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
-                # 'imu0': '/imu/data_raw',
-                # 'imu0_config': [False, False, False,   # x, y, z
-                #                False, False, False,     # roll, pitch, yaw - ONLY use yaw from IMU
-                #                False, False, False,    # vx, vy, vz
-                #                False, False, False,     # vroll, vpitch, vyaw - ONLY angular vel Z
-                #                False, False, False],   # ax, ay, az - DISABLE IMU accel
-                'odom0_queue_size': 10,
-                # 'imu0_queue_size': 10,
+                 'imu0': '/imu/data_raw',
+                 'imu0_config': [False, False, False,   # x, y, z
+                                False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
+                                False, False, False,    # vx, vy, vz
+                                False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
+                                True, False, False],   # ax, ay, az - DISABLE IMU accel
+                'odom0_queue_size': 20,
+                'imu0_queue_size': 20,
                 'odom0_differential': False,
-                # 'imu0_differential': True,
+                'imu0_differential': True,
                 'print_diagnostics': True
             }],
             output="screen"
