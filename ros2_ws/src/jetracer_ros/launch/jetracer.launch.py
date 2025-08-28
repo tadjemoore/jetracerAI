@@ -125,7 +125,7 @@ def generate_launch_description():
                 'base_frame': 'base_footprint',
                 'odom_frame': 'odom_combined',
                 'map_frame': 'map',
-                'scan_topic': 'scan',
+                'scan_topic': '/scan',
                 'resolution': 0.05,
                 'max_laser_range': 12.0,
                 'solver_plugin': 'solver_plugins::CeresSolver',
