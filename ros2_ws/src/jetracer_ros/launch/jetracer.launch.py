@@ -51,16 +51,16 @@ def generate_launch_description():
                                 False, False, False,   # vx, vy, vz - DISABLE velocities to fix spinning
                                 False, False, False,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
-                # 'imu0': '/imu/data_raw',
-                # 'imu0_config': [False, False, False,   # x, y, z
-                #                False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
-                #                False, False, False,    # vx, vy, vz
-                #                False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
-                #                False, False, False],   # ax, ay, az - DISABLE IMU accel
+                'imu0': '/imu/data_raw',
+                'imu0_config': [False, False, False,   # x, y, z
+                               False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
+                               False, False, False,    # vx, vy, vz
+                               False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
+                               False, False, False],   # ax, ay, az - DISABLE IMU accel
                 'odom0_queue_size': 10,
-                # 'imu0_queue_size': 10,
+                'imu0_queue_size': 10,
                 'odom0_differential': False,
-                # 'imu0_differential': True,
+                'imu0_differential': True,
                 'print_diagnostics': True
             }],
             output="screen"
