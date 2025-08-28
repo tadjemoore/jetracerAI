@@ -74,7 +74,7 @@ def generate_launch_description():
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
                 'serial_baudrate': 115200,
-                'frame_id': 'laser',
+                'frame_id': 'laser_frame',
                 'inverted': False,
                 'angle_compensate': True
             }],
