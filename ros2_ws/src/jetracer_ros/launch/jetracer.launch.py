@@ -32,7 +32,7 @@ def generate_launch_description():
             }]
         ),
 
-        # EKF Node (robot_localization)
+        # EKF Node (robot_localization) - Fixed configuration
         Node(
             package="robot_localization",
             executable="ekf_node",
@@ -41,20 +41,26 @@ def generate_launch_description():
                 'frequency': 30.0,
                 'sensor_timeout': 0.5,
                 'two_d_mode': True,
-                'odom_frame': 'odom_combined',
+                'odom_frame': 'odom',  # Changed from 'odom_combined'
                 'base_link_frame': 'base_footprint',
-                'world_frame': 'map',
+                'world_frame': 'odom',  # Changed from 'map'
+                'publish_tf': True,
                 'odom0': '/odom_raw',
-                'odom0_config': [True, True, False,  # x, y, z
-                                 False, False, True,  # roll, pitch, yaw
-                                 False, False, False], # linear velocities
+                'odom0_config': [True, True, False,    # x, y, z
+                                False, False, True,    # roll, pitch, yaw
+                                True, True, False,     # vx, vy, vz - ENABLE velocities
+                                False, False, True,    # vroll, vpitch, vyaw
+                                False, False, False],  # ax, ay, az
                 'imu0': '/imu/data_raw',
-                'imu0_config': [False, False, False,
-                                True, True, True,
-                                False, False, False],
+                'imu0_config': [False, False, False,   # x, y, z
+                               True, True, True,       # roll, pitch, yaw
+                               False, False, False,    # vx, vy, vz
+                               True, True, True,       # vroll, vpitch, vyaw
+                               True, True, True],      # ax, ay, az
                 'odom0_queue_size': 10,
                 'imu0_queue_size': 10,
-                'use_control': False
+                'use_control': False,
+                'print_diagnostics': True
             }],
             output="screen"
         ),
@@ -80,8 +86,8 @@ def generate_launch_description():
             executable="static_transform_publisher",
             name="base_to_laser",
             arguments=[
-                "0", "0", "0.15",  # x,y,z
-                "3.14", "0", "0",     # roll,pitch,yaw
+                "0", "0", "0.15",     # x,y,z
+                "3.14159", "0", "0",  # roll,pitch,yaw (pi radians = 180 degrees)
                 "base_footprint",
                 "laser"
             ],
@@ -102,37 +108,84 @@ def generate_launch_description():
             output="screen"
         ),
 
+        # Static TF: base_link -> base_footprint
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_link_to_base_footprint",
             arguments=[
                 "0", "0", "0",  # x,y,z
-                "0", "0", "0",     # roll,pitch,yaw
+                "0", "0", "0",  # roll,pitch,yaw
                 "base_link",
                 "base_footprint"
             ],
-        ),
-
-        # SLAM Toolbox
-        Node(
-            package="slam_toolbox",
-            executable="async_slam_toolbox_node",
-            name="slam_toolbox",
-            parameters=[{
-                'use_sim_time': False,
-                'slam_mode': True,
-                'base_frame': 'base_footprint',
-                'odom_frame': 'odom_combined',
-                'map_frame': 'map',
-                'scan_topic': '/scan',
-                'resolution': 0.05,
-                'max_laser_range': 12.0,
-                'solver_plugin': 'solver_plugins::CeresSolver',
-                'use_scan_matching_odom': True,
-                'scan_queue_size': 50
-            }],
             output="screen"
         ),
 
+        # SLAM Toolbox - Fixed configuration
+        Node(
+            package="slam_toolbox",
+            executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
+            name="slam_toolbox",
+            parameters=[{
+                'use_sim_time': False,
+                
+                # Core SLAM settings
+                'slam_mode': True,
+                'base_frame': 'base_footprint',
+                'odom_frame': 'odom',  # Changed from 'odom_combined'
+                'map_frame': 'map',
+                'scan_topic': '/scan',
+                
+                # Map settings
+                'resolution': 0.05,
+                'max_laser_range': 12.0,
+                'minimum_travel_distance': 0.2,  # Minimum distance to travel before update
+                'minimum_travel_heading': 0.2,   # Minimum heading change before update
+                'scan_buffer_size': 10,
+                'scan_buffer_maximum_scan_distance': 10.0,
+                'link_match_minimum_response_fine': 0.1,
+                'link_scan_maximum_distance': 1.5,
+                'loop_search_maximum_distance': 3.0,
+                'do_loop_closing': True,
+                'loop_match_minimum_chain_size': 10,
+                'loop_match_maximum_variance_coarse': 3.0,
+                'loop_match_minimum_response_coarse': 0.35,
+                'loop_match_minimum_response_fine': 0.45,
+                
+                # Solver settings
+                'solver_plugin': 'solver_plugins::CeresSolver',
+                'ceres_linear_solver': 'SPARSE_NORMAL_CHOLESKY',
+                'ceres_preconditioner': 'SCHUR_JACOBI',
+                'ceres_trust_strategy': 'LEVENBERG_MARQUARDT',
+                'ceres_dogleg_type': 'TRADITIONAL_DOGLEG',
+                'ceres_loss_function': 'None',
+                
+                # Scan matcher settings
+                'use_scan_matching': True,
+                'use_scan_barycenter': True,
+                'minimum_angle_penalty': 0.9,
+                'minimum_distance_penalty': 0.5,
+                'use_response_expansion': True,
+                'transform_publish_period': 0.02,  # 50Hz transform publishing
+                
+                # Performance settings
+                'max_laser_range': 12.0,
+                'throttle_scans': 1,
+                'transform_timeout': 0.2,
+                'tf_buffer_duration': 30.0,
+                'stack_size_to_use': 40000000,  # 40MB stack size
+                'enable_interactive_mode': True
+            }],
+            output="screen",
+            respawn=True
+        ),
+
+        # # Add pedestrian fusion node
+        # Node(
+        #     package="pedestrian_fusion",
+        #     executable="pedestrian_fusion_node",
+        #     name="pedestrian_fusion",
+        #     output="screen"
+        # ),
     ])
