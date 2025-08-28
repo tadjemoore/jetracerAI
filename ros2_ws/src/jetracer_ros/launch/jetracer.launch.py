@@ -112,7 +112,7 @@ def generate_launch_description():
                 "base_link",
                 "base_footprint"
             ],
-        )
+        ),
 
         # SLAM Toolbox
         Node(
