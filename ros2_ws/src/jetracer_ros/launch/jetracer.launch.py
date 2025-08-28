@@ -43,7 +43,7 @@ def generate_launch_description():
                 'two_d_mode': True,
                 'odom_frame': 'odom',
                 'base_link_frame': 'base_footprint',
-                'world_frame': 'map',
+                'world_frame': 'odom',
                 'publish_tf': True,
                 'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
