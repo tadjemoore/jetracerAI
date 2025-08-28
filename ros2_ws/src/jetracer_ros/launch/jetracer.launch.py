@@ -42,7 +42,7 @@ def generate_launch_description():
                 'sensor_timeout': 0.5,
                 'two_d_mode': True,
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
-                'base_link_frame': 'base_footprint',
+                'base_link_frame': 'base_link',
                 'world_frame': 'odom',  # Changed from 'map'
                 'publish_tf': True,
                 'odom0': '/odom_raw',
@@ -88,7 +88,7 @@ def generate_launch_description():
             arguments=[
                 "0", "0", "0.15",     # x,y,z
                 "0", "0", "0",  # roll,pitch,yaw (pi radians = 180 degrees)
-                "base_footprint",
+                "base_link",
                 "laser"
             ],
             output="screen"
@@ -102,22 +102,8 @@ def generate_launch_description():
             arguments=[
                 "0", "0", "0.02",  # x,y,z
                 "0", "0", "0",     # roll,pitch,yaw
-                "base_footprint",
-                "base_imu_link"
-            ],
-            output="screen"
-        ),
-
-        # Static TF: base_link -> base_footprint
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_link_to_base_footprint",
-            arguments=[
-                "0", "0", "0",  # x,y,z
-                "0", "0", "0",  # roll,pitch,yaw
                 "base_link",
-                "base_footprint"
+                "base_imu_link"
             ],
             output="screen"
         ),
@@ -132,7 +118,7 @@ def generate_launch_description():
                 
                 # Core SLAM settings
                 'slam_mode': True,
-                'base_frame': 'base_footprint',
+                'base_frame': 'base_link',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
                 'map_frame': 'map',
                 'scan_topic': '/scan',
