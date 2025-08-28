@@ -135,7 +135,7 @@ def generate_launch_description():
                 'slam_mode': True,
                 'base_frame': 'base_footprint',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
-                'map_frame': 'map',
+                'map_frame': 'odom',
                 'scan_topic': '/scan',
                 'mode': 'mapping',
                 
