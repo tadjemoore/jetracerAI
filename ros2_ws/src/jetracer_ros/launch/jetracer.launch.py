@@ -117,7 +117,7 @@ def generate_launch_description():
                 'resolution': 0.05,
                 'max_laser_range': 12.0,
                 'solver_plugin': 'solver_plugins::CeresSolver',
-                'use_scan_matching_odom': True
+                'use_scan_matching_odom': True,
                 'scan_queue_size': 50
             }],
             output="screen"
