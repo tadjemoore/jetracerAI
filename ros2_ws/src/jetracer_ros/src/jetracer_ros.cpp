@@ -293,6 +293,15 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_list[7] = ((int16_t)(data[18] << 8 | data[19])) / 10.0;
         imu_list[8] = ((int16_t)(data[20] << 8 | data[21])) / 10.0;
 
+        // MOVED: Declare odom_list before using it in debug output
+        double odom_list[6];
+        odom_list[0] = static_cast<double>(static_cast<int16_t>(data[22] << 8 | data[23])) / 1000.0;
+        odom_list[1] = static_cast<double>(static_cast<int16_t>(data[24] << 8 | data[25])) / 1000.0;
+        odom_list[2] = static_cast<double>(static_cast<int16_t>(data[26] << 8 | data[27])) / 1000.0;
+        odom_list[3] = static_cast<double>(static_cast<int16_t>(data[28] << 8 | data[29])) / 1000.0;
+        odom_list[4] = static_cast<double>(static_cast<int16_t>(data[30] << 8 | data[31])) / 1000.0;
+        odom_list[5] = static_cast<double>(static_cast<int16_t>(data[32] << 8 | data[33])) / 1000.0;
+
         sensor_msgs::msg::Imu imu_msg;
         imu_msg.header.stamp = now_time;
         imu_msg.header.frame_id = "base_imu_link";
@@ -328,6 +337,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         // Apply bias correction
         imu_msg.angular_velocity.z = imu_list[2] - imu_z_bias;
 
+        // Continue with the rest of the IMU processing...
         imu_msg.linear_acceleration.x = imu_list[3];
         imu_msg.linear_acceleration.y = imu_list[4];
         imu_msg.linear_acceleration.z = imu_list[5];
@@ -344,19 +354,11 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_msg.linear_acceleration_covariance = {1e-2, 0, 0, 0, 0, 0, 0, 0, 0};
         imu_pub_->publish(imu_msg);
 
-        double odom_list[6];
-        odom_list[0] = static_cast<double>(static_cast<int16_t>(data[22] << 8 | data[23])) / 1000.0;
-        odom_list[1] = static_cast<double>(static_cast<int16_t>(data[24] << 8 | data[25])) / 1000.0;
-        odom_list[2] = static_cast<double>(static_cast<int16_t>(data[26] << 8 | data[27])) / 1000.0;
-
-        odom_list[3] = static_cast<double>(static_cast<int16_t>(data[28] << 8 | data[29])) / 1000.0;
-        odom_list[4] = static_cast<double>(static_cast<int16_t>(data[30] << 8 | data[31])) / 1000.0;
-        odom_list[5] = static_cast<double>(static_cast<int16_t>(data[32] << 8 | data[33])) / 1000.0;
-
+        // Create odometry message (odom_list already declared above)
         nav_msgs::msg::Odometry odom_msg;
         odom_msg.header.stamp = now_time;
         odom_msg.header.frame_id = "odom";
-        odom_msg.child_frame_id = "base_footprint";  // Changed from "base_link"
+        odom_msg.child_frame_id = "base_footprint";
 
         odom_msg.pose.pose.position.x = odom_list[0];
         odom_msg.pose.pose.position.y = odom_list[1];
@@ -369,13 +371,9 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_msg.pose.pose.orientation.z = q_odom.z();
         odom_msg.pose.pose.orientation.w = q_odom.w();
 
-        // double dt = (now_time - last_time).seconds();
-        //     if (dt <= 0.0)
-        //         dt = 0.01;
-
-        odom_msg.twist.twist.linear.x = odom_list[3]; // dt;
-        odom_msg.twist.twist.linear.y = odom_list[4]; // dt;
-        odom_msg.twist.twist.angular.z = odom_list[5]; // dt;
+        odom_msg.twist.twist.linear.x = odom_list[3];
+        odom_msg.twist.twist.linear.y = odom_list[4];
+        odom_msg.twist.twist.angular.z = odom_list[5];
 
         odom_msg.twist.covariance = {
             1e-9, 0, 0, 0, 0, 0,
@@ -398,26 +396,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         // Always publish raw odometry for EKF
         odom_raw_pub_->publish(odom_msg);
 
-        // if (publish_odom_transform_)
-        // {
-        //     odom_pub_->publish(odom_msg);
-        // }
-
-
-        // Remove all this transform setup code since EKF handles transforms
-        // odom_trans.transform.translation.x = odom_list[0];
-        // odom_trans.transform.translation.y = odom_list[1];
-        // odom_trans.transform.translation.z = 0.0;
-        //
-        // tf2::Quaternion q;
-        // q.setRPY(0, 0, odom_list[2]);
-        // odom_quat.x = q.x();
-        // odom_quat.y = q.y();
-        // odom_quat.z = q.z();
-        // odom_quat.w = q.w();
-        // odom_trans.transform.rotation = odom_quat;
-        // odom_msg.pose.pose.orientation = odom_quat;
-
+        // Continue with motor data...
         std_msgs::msg::Int32 lvel_msg, rvel_msg, lset_msg, rset_msg;
         lvel_msg.data = static_cast<int16_t>((data[34] << 8 | data[35]));
         rvel_msg.data = static_cast<int16_t>((data[36] << 8 | data[37]));
