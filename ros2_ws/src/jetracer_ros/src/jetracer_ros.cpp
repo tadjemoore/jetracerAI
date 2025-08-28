@@ -341,17 +341,21 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_msg.linear_acceleration.x = imu_list[3];
         imu_msg.linear_acceleration.y = imu_list[4];
         imu_msg.linear_acceleration.z = imu_list[5];
+        
+        double imu_heading = imu_list[8];
+        imu_heading = imu_heading * M_PI / 180.0; // Convert to radians
 
         tf2::Quaternion q_imu;
-        q_imu.setRPY(0, 0, imu_list[8]);
+        q_imu.setRPY(0, 0, imu_heading);
+        q_imu.normalize();
         imu_msg.orientation.x = q_imu.x();
         imu_msg.orientation.y = q_imu.y();
         imu_msg.orientation.z = q_imu.z();
         imu_msg.orientation.w = q_imu.w();
 
-        imu_msg.orientation_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 0.05};
-        imu_msg.angular_velocity_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 1e6};
-        imu_msg.linear_acceleration_covariance = {1e-2, 0, 0, 0, 0, 0, 0, 0, 0};
+        imu_msg.orientation_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 0.01};
+        imu_msg.angular_velocity_covariance = {1e6, 0, 0, 0, 1e6, 0, 0, 0, 1e-4};
+        imu_msg.linear_acceleration_covariance = {0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1};
         imu_pub_->publish(imu_msg);
 
         // Create odometry message (odom_list already declared above)
