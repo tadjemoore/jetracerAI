@@ -44,7 +44,7 @@ def generate_launch_description():
             package="tf2_ros",
             executable="static_transform_publisher",
             name="laser_broadcaster",
-            arguments=["0","0","0.15","0","0","0","base_link","laser"],
+            arguments=["0","0","0.15","0","0","0","base_footprint","laser"],
             output="screen"
         ),
         Node(
@@ -54,7 +54,7 @@ def generate_launch_description():
             parameters=[{
                 'use_sim_time': False,
                 'slam_mode': True,
-                'base_frame': 'base_link',
+                'base_frame': 'base_footprint',
                 'odom_frame': 'odom',
                 'map_frame': 'map',
                 'scan_topic': '/scan',
