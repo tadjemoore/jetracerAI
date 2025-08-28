@@ -297,9 +297,36 @@ uint8_t checksum(uint8_t *buf, size_t len)
         imu_msg.header.stamp = now_time;
         imu_msg.header.frame_id = "base_imu_link";
 
+        // Add debug output to see the raw values
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
+            "IMU raw angular vel: [%.3f, %.3f, %.3f] | Odom velocities: [%.3f, %.3f, %.3f]",
+            imu_list[0], imu_list[1], imu_list[2],
+            odom_list[3], odom_list[4], odom_list[5]);
+
+        // The IMU angular velocity, might be bias
         imu_msg.angular_velocity.x = imu_list[0];
         imu_msg.angular_velocity.y = imu_list[1];
-        imu_msg.angular_velocity.z = imu_list[2];
+        imu_msg.angular_velocity.z = imu_list[2];  // This is the problematic one
+
+        // Add IMU bias correction for Z-axis angular velocity
+        static double imu_z_bias = 0.0;
+        static bool bias_initialized = false;
+        static int bias_sample_count = 0;
+        static double bias_accumulator = 0.0;
+
+        // Calibrate bias over first 100 samples when stationary
+        if (!bias_initialized) {
+            bias_accumulator += imu_list[2];
+            bias_sample_count++;
+            if (bias_sample_count >= 100) {
+                imu_z_bias = bias_accumulator / bias_sample_count;
+                bias_initialized = true;
+                RCLCPP_INFO(this->get_logger(), "IMU Z-axis bias calibrated: %.6f rad/s", imu_z_bias);
+            }
+        }
+
+        // Apply bias correction
+        imu_msg.angular_velocity.z = imu_list[2] - imu_z_bias;
 
         imu_msg.linear_acceleration.x = imu_list[3];
         imu_msg.linear_acceleration.y = imu_list[4];
