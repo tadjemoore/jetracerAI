@@ -11,7 +11,7 @@ def generate_launch_description():
             name="jetracer",
             parameters=[{
                 'port_name': '/dev/ttyACM0',
-                'publish_odom_transform': True,
+                'publish_odom_transform': False,
                 'linear_correction': 1.0,
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
