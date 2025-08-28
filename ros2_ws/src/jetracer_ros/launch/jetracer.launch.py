@@ -42,7 +42,7 @@ def generate_launch_description():
                 'sensor_timeout': 0.5,
                 'two_d_mode': True,
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
-                'base_link_frame': 'base_link',
+                'base_link_frame': 'base_footprint',
                 'world_frame': 'odom',  # Changed from 'map'
                 'publish_tf': True,
                 'odom0': '/odom_raw',
@@ -77,6 +77,20 @@ def generate_launch_description():
                 'inverted': False,
                 'angle_compensate': True
             }],
+            output="screen"
+        ),
+
+        # Static TF: base_footprint -> base_link
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_footprint_to_base_link",
+            arguments=[
+                "0", "0", "0",  # x,y,z
+                "0", "0", "0",  # roll,pitch,yaw
+                "base_footprint",
+                "base_link"
+            ],
             output="screen"
         ),
 
@@ -118,7 +132,7 @@ def generate_launch_description():
                 
                 # Core SLAM settings
                 'slam_mode': True,
-                'base_frame': 'base_link',
+                'base_frame': 'base_footprint',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
                 'map_frame': 'map',
                 'scan_topic': '/scan',

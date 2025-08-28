@@ -50,7 +50,8 @@ public:
 
         //pubs
         imu_pub_ = this->create_publisher<sensor_msgs::msg::Imu>("imu/data_raw", 10);
-        odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("odom", 10);
+        odom_raw_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("odom_raw", 10);  // For EKF input
+        odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("odom", 10);         // For filtered output (if needed)
         lvel_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/lvel", 10);
         rvel_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/rvel", 10);
         lset_pub_ = this->create_publisher<std_msgs::msg::Int32>("motor/lset", 10);
@@ -98,7 +99,7 @@ std::string port_name_;
 bool publish_odom_transform_;
 
 rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
-rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
+rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_, odom_raw_pub_;
 rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr lvel_pub_, rvel_pub_, lset_pub_, rset_pub_;
 rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
 std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
@@ -294,7 +295,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
 
         sensor_msgs::msg::Imu imu_msg;
         imu_msg.header.stamp = now_time;
-        imu_msg.header.frame_id = "imu_link";
+        imu_msg.header.frame_id = "base_imu_link";
 
         imu_msg.angular_velocity.x = imu_list[0];
         imu_msg.angular_velocity.y = imu_list[1];
@@ -328,7 +329,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         nav_msgs::msg::Odometry odom_msg;
         odom_msg.header.stamp = now_time;
         odom_msg.header.frame_id = "odom";
-        odom_msg.child_frame_id = "base_link";
+        odom_msg.child_frame_id = "base_footprint";  // Changed from "base_link"
 
         odom_msg.pose.pose.position.x = odom_list[0];
         odom_msg.pose.pose.position.y = odom_list[1];
@@ -385,14 +386,14 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_trans.transform.rotation = odom_quat;
         odom_msg.pose.pose.orientation = odom_quat;
 
-        odom_pub_->publish(odom_msg);
+        odom_raw_pub_->publish(odom_msg);
 
         if(publish_odom_transform_)
         {
             geometry_msgs::msg::TransformStamped odom_tf;
             odom_tf.header.stamp = now_time;
             odom_tf.header.frame_id = "odom";
-            odom_tf.child_frame_id = "base_link";
+            odom_tf.child_frame_id = "base_footprint";  // Changed from "base_link"
             odom_tf.transform.translation.x = odom_list[0];
             odom_tf.transform.translation.y = odom_list[1];
             odom_tf.transform.translation.z = 0.0;
