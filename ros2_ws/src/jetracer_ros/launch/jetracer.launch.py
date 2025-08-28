@@ -126,7 +126,7 @@ def generate_launch_description():
         # SLAM Toolbox - Fixed configuration
         Node(
             package="slam_toolbox",
-            executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
+            executable="async_slam_toolbox_node",  # Changed to sync for better real-time performance
             name="slam_toolbox",
             parameters=[{
                 'use_sim_time': False,
@@ -135,25 +135,25 @@ def generate_launch_description():
                 'slam_mode': True,
                 'base_frame': 'base_footprint',
                 'odom_frame': 'odom',  # Changed from 'odom_combined'
-                'map_frame': 'odom',
+                'map_frame': 'map',
                 'scan_topic': '/scan',
                 'mode': 'mapping',
                 
                 # Map settings
                 'resolution': 0.05,
-                'max_laser_range': 8.0,
-                'minimum_travel_distance': 0.1,  # Minimum distance to travel before update
-                'minimum_travel_heading': 0.1,   # Minimum heading change before update
-                'scan_buffer_size': 20,
-                'scan_buffer_maximum_scan_distance': 8.0,
-                'link_match_minimum_response_fine': 0.15,
-                'link_scan_maximum_distance': 1.0,
-                'loop_search_maximum_distance': 2.0,
+                'max_laser_range': 6.0,
+                'minimum_travel_distance': 0.05,  # Minimum distance to travel before update
+                'minimum_travel_heading': 0.05,   # Minimum heading change before update
+                'scan_buffer_size': 10,
+                'scan_buffer_maximum_scan_distance': 6.0,
+                'link_match_minimum_response_fine': 0.10,
+                'link_scan_maximum_distance': 0.5,
+                'loop_search_maximum_distance': 1.5,
                 'do_loop_closing': True,
-                'loop_match_minimum_chain_size': 15,
-                'loop_match_maximum_variance_coarse': 2.0,
-                'loop_match_minimum_response_coarse': 0.4,
-                'loop_match_minimum_response_fine': 0.5,
+                'loop_match_minimum_chain_size': 10,
+                'loop_match_maximum_variance_coarse': 3.0,
+                'loop_match_minimum_response_coarse': 0.3,
+                'loop_match_minimum_response_fine': 0.4,
                 
                 # Solver settings
                 'solver_plugin': 'solver_plugins::CeresSolver',
@@ -166,16 +166,16 @@ def generate_launch_description():
                 # Scan matcher settings
                 'use_scan_matching': True,
                 'use_scan_barycenter': True,
-                'minimum_angle_penalty': 0.95,
-                'minimum_distance_penalty': 0.3,
+                'minimum_angle_penalty': 0.9,
+                'minimum_distance_penalty': 0.2,
                 'use_response_expansion': True,
-                'transform_publish_period': 0.02,  # 50Hz transform publishing
+                'transform_publish_period': 0.05,  # 50Hz transform publishing
                 
                 # Performance settings
-                'max_laser_range': 8.0,
+                'max_laser_range': 6.0,
                 'throttle_scans': 1,
-                'transform_timeout': 0.1,
-                'tf_buffer_duration': 30.0,
+                'transform_timeout': 0.2,
+                'tf_buffer_duration': 10.0,
                 'stack_size_to_use': 40000000,  # 40MB stack size
                 'enable_interactive_mode': True
             }],
