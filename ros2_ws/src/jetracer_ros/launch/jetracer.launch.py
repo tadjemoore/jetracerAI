@@ -47,7 +47,7 @@ def generate_launch_description():
                 'publish_tf': True,
                 'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
-                                False, False, True,    # roll, pitch, yaw
+                                False, False, False,    # roll, pitch, yaw
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
                                 False, False, True,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
@@ -56,11 +56,11 @@ def generate_launch_description():
                                  False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
                                  False, False, False,    # vx, vy, vz
                                  False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
-                                 True, False, False],   # ax, ay, az - DISABLE IMU accel
+                                 False, False, False],   # ax, ay, az - DISABLE IMU accel
                 'odom0_queue_size': 20,
                 'imu0_queue_size': 20,
                 'odom0_differential': False,
-                'imu0_differential': True,
+                'imu0_differential': False,
                 'print_diagnostics': True
             }],
             output="screen"
