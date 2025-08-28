@@ -11,7 +11,7 @@ def generate_launch_description():
             name="jetracer",
             parameters=[{
                 'port_name': '/dev/ttyACM0',
-                'publish_odom_transform': False,
+                'publish_odom_transform': True,
                 'linear_correction': 1.0,
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
@@ -19,7 +19,17 @@ def generate_launch_description():
                 'coefficient_d': 1500.0
             }],
             output="screen",
-            remappings=[("/odom", "/odom_raw")]
+        ),
+
+        Node(
+            package="v4l2_camera",
+            executable="v4l2_camera_node",
+            name="usb_camera",
+            parameters=[{
+                'video_device': '/dev/video0',
+                'image_size': [640, 480],
+                'frame_rate': 30.0,
+            }]
         ),
 
         # EKF Node (robot_localization)
@@ -57,7 +67,7 @@ def generate_launch_description():
             parameters=[{
                 'serial_port': '/dev/ttyACM1',
                 'serial_baudrate': 115200,
-                'frame_id': 'laser_frame',
+                'frame_id': 'laser',
                 'inverted': False,
                 'angle_compensate': True
             }],
@@ -71,9 +81,9 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "0", "0", "0.15",  # x,y,z
-                "0", "0", "0",     # roll,pitch,yaw
+                "3.14", "0", "0",     # roll,pitch,yaw
                 "base_footprint",
-                "laser_frame"
+                "laser"
             ],
             output="screen"
         ),
@@ -108,6 +118,7 @@ def generate_launch_description():
                 'max_laser_range': 12.0,
                 'solver_plugin': 'solver_plugins::CeresSolver',
                 'use_scan_matching_odom': True
+                'scan_queue_size': 50
             }],
             output="screen"
         ),
