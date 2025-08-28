@@ -87,38 +87,38 @@ def generate_launch_description():
             executable="static_transform_publisher",
             name="base_footprint_to_base_link",
             arguments=[
-                "0", "0", "0",  # x,y,z
-                "0", "0", "0",  # roll,pitch,yaw
-                "base_footprint",
-                "base_link"
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "base_link"
             ],
             output="screen"
         ),
 
-        # Static TF: base_footprint -> laser_frame
+        # Static TF: base_link -> laser
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_to_laser",
             arguments=[
-                "0", "0", "0.15",     # x,y,z
-                "0", "0", "0",  # roll,pitch,yaw (pi radians = 180 degrees)
-                "base_link",
-                "laser"
+                "--x", "0", "--y", "0", "--z", "0.15",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "laser"
             ],
             output="screen"
         ),
 
-        # Static TF: base_footprint -> base_imu_link
+        # Static TF: base_link -> base_imu_link
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_to_imu",
             arguments=[
-                "0", "0", "0.02",  # x,y,z
-                "0", "0", "0",     # roll,pitch,yaw
-                "base_link",
-                "base_imu_link"
+                "--x", "0", "--y", "0", "--z", "0.02",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "base_imu_link"
             ],
             output="screen"
         ),
@@ -126,7 +126,7 @@ def generate_launch_description():
         # SLAM Toolbox - Fixed configuration
         Node(
             package="slam_toolbox",
-            executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
+            executable="async_slam_toolbox_node",  # Changed to sync for better real-time performance
             name="slam_toolbox",
             parameters=[{
                 'use_sim_time': False,
