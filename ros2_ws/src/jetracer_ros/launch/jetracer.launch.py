@@ -39,28 +39,28 @@ def generate_launch_description():
             name="ekf_filter_node",
             parameters=[{
                 'frequency': 30.0,
-                'publish_tf': True,
                 'sensor_timeout': 0.5,
                 'two_d_mode': True,
-                'odom_frame': 'odom',  # Changed from 'odom_combined'
+                'odom_frame': 'odom',
                 'base_link_frame': 'base_footprint',
-                'world_frame': 'odom',  # Changed from 'map'
+                'world_frame': 'odom',
                 'publish_tf': True,
                 'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
-                                True, True, False,     # vx, vy, vz - ENABLE velocities
-                                False, False, True,    # vroll, vpitch, vyaw
+                                False, False, False,   # vx, vy, vz - DISABLE velocities to fix spinning
+                                False, False, False,   # vroll, vpitch, vyaw  
                                 False, False, False],  # ax, ay, az
                 'imu0': '/imu/data_raw',
                 'imu0_config': [False, False, False,   # x, y, z
-                               True, True, True,       # roll, pitch, yaw
+                               False, False, True,     # roll, pitch, yaw - ONLY use yaw from IMU
                                False, False, False,    # vx, vy, vz
-                               True, True, True,       # vroll, vpitch, vyaw
-                               True, True, True],      # ax, ay, az
+                               False, False, True,     # vroll, vpitch, vyaw - ONLY angular vel Z
+                               False, False, False],   # ax, ay, az - DISABLE IMU accel
                 'odom0_queue_size': 10,
                 'imu0_queue_size': 10,
-                'use_control': False,
+                'odom0_differential': False,
+                'imu0_differential': False,
                 'print_diagnostics': True
             }],
             output="screen"
@@ -82,18 +82,18 @@ def generate_launch_description():
         ),
 
         # Static TF: base_footprint -> base_link
-        # Node(
-        #     package="tf2_ros",
-        #     executable="static_transform_publisher",
-        #     name="base_footprint_to_base_link",
-        #     arguments=[
-        #         "--x", "0", "--y", "0", "--z", "0",
-        #         "--roll", "0", "--pitch", "0", "--yaw", "0",
-        #         "--frame-id", "base_footprint",
-        #         "--child-frame-id", "base_link"
-        #     ],
-        #     output="screen"
-        # ),
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_footprint_to_base_link",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "base_link"
+            ],
+            output="screen"
+        ),
 
         # Static TF: base_link -> laser
         Node(
@@ -126,7 +126,7 @@ def generate_launch_description():
         # SLAM Toolbox - Fixed configuration
         Node(
             package="slam_toolbox",
-            executable="async_slam_toolbox_node",  # Changed to sync for better real-time performance
+            executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
             name="slam_toolbox",
             parameters=[{
                 'use_sim_time': False,
