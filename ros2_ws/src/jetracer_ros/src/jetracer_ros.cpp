@@ -30,7 +30,7 @@ public:
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", false);
 
-        this->declare_parameter<double>("linear_correction", .1);
+        this->declare_parameter<double>("linear_correction", 1.0);
         this->declare_parameter<double>("coefficient_a", -0.016073);
         this->declare_parameter<double>("coefficient_b", 0.176183);
         this->declare_parameter<double>("coefficient_c", -23.428084);
