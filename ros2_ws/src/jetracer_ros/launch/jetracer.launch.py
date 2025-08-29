@@ -16,7 +16,11 @@ def generate_launch_description():
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
                 'coefficient_c': -23.428084,
-                'coefficient_d': 1500.0
+                'coefficient_d': 1500.0,
+                'kp': 350,
+                'ki': 120,
+                'kd': 0,
+                'servo_bias': 0
             }],
             output="screen",
         ),

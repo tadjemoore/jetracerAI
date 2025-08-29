@@ -29,7 +29,31 @@ public:
     {
         this->declare_parameter<std::string>("port_name", "/dev/ttyACM0");
         this->declare_parameter<bool>("publish_odom_transform", false);
-        
+
+        this->declare_parameter<double>("linear_correction", 1.0);
+        this->declare_parameter<double>("coefficient_a", -0.016073);
+        this->declare_parameter<double>("coefficient_b", 0.176183);
+        this->declare_parameter<double>("coefficient_c", -23.428084);
+        this->declare_parameter<double>("coefficient_d", 1500.0);
+
+        this->declare_parameter<int>("kp", 350);
+        this->declare_parameter<int>("ki", 120);
+        this->declare_parameter<int>("kd", 0);
+        this->declare_parameter<int>("servo_bias", 0);
+
+        int kp, ki, kd, servo_bias;
+        this->get_parameter("kp", kp);
+        this->get_parameter("ki", ki);
+        this->get_parameter("kd", kd);
+        this->get_parameter("servo_bias", servo_bias);
+
+        this->get_parameter("linear_correction", linear_correction_);
+        this->get_parameter("coefficient_a", coefficient_a_);
+        this->get_parameter("coefficient_b", coefficient_b_);
+        this->get_parameter("coefficient_c", coefficient_c_);
+        this->get_parameter("coefficient_d", coefficient_d_);
+
+
         this->get_parameter("port_name", port_name_);
         this->get_parameter("publish_odom_transform", publish_odom_transform_);
 
@@ -79,6 +103,10 @@ public:
 
         // timer to send velo at 50hz
         velocity_timer_ = this->create_wall_timer(20ms, std::bind(&JetRacerNode::send_velocity, this));
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        SetParams(kp, ki, kd, linear_correction_, servo_bias);
+        SetCoefficient(coefficient_a_, coefficient_b_, coefficient_c_, coefficient_d_);
     }
     ~JetRacerNode(){
         if (serial_thread_.joinable()) 
@@ -97,6 +125,8 @@ boost::asio::io_service io_;
 boost::asio::serial_port serial_;
 std::string port_name_;
 bool publish_odom_transform_;
+double linear_correction_;
+double coefficient_a_, coefficient_b_, coefficient_c_, coefficient_d_;
 
 rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
 rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_, odom_raw_pub_;
@@ -298,6 +328,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_list[0] = static_cast<double>(static_cast<int16_t>(data[22] << 8 | data[23])) / 1000.0;
         odom_list[1] = static_cast<double>(static_cast<int16_t>(data[24] << 8 | data[25])) / 1000.0;
         odom_list[2] = static_cast<double>(static_cast<int16_t>(data[26] << 8 | data[27])) / 1000.0;
+
         odom_list[3] = static_cast<double>(static_cast<int16_t>(data[28] << 8 | data[29])) / 1000.0;
         odom_list[4] = static_cast<double>(static_cast<int16_t>(data[30] << 8 | data[31])) / 1000.0;
         odom_list[5] = static_cast<double>(static_cast<int16_t>(data[32] << 8 | data[33])) / 1000.0;
@@ -375,9 +406,19 @@ uint8_t checksum(uint8_t *buf, size_t len)
         odom_msg.pose.pose.orientation.z = q_odom.z();
         odom_msg.pose.pose.orientation.w = q_odom.w();
 
-        odom_msg.twist.twist.linear.x = odom_list[3];
-        odom_msg.twist.twist.linear.y = odom_list[4];
-        odom_msg.twist.twist.angular.z = odom_list[5];
+        double dt = (now_time - last_time).seconds();
+        if (dt > 0.0)
+        {
+        odom_msg.twist.twist.linear.x = odom_list[3] / dt;
+        odom_msg.twist.twist.linear.y = odom_list[4] / dt;
+        odom_msg.twist.twist.angular.z = odom_list[5] / dt;
+        }
+        else
+        {
+            odom_msg.twist.twist.linear.x = 0.0;
+            odom_msg.twist.twist.linear.y = 0.0;
+            odom_msg.twist.twist.angular.z = 0.0;
+        }
 
         odom_msg.twist.covariance = {
             1e-9, 0, 0, 0, 0, 0,
