@@ -326,7 +326,7 @@ uint8_t checksum(uint8_t *buf, size_t len)
         // MOVED: Declare odom_list before using it in debug output
         double odom_list[6];
         odom_list[0] = static_cast<double>(static_cast<int16_t>(data[22] << 8 | data[23])) / 1000.0 * linear_correction_;
-        odom_list[1] = static_cast<double>(static_cast<int16_t>(data[24] << 8 | data[25])) / 1000.0 * linear_correcition_;
+        odom_list[1] = static_cast<double>(static_cast<int16_t>(data[24] << 8 | data[25])) / 1000.0 * linear_correction_;
         odom_list[2] = static_cast<double>(static_cast<int16_t>(data[26] << 8 | data[27])) / 1000.0;
 
         odom_list[3] = static_cast<double>(static_cast<int16_t>(data[28] << 8 | data[29])) / 1000.0 * linear_correction_;
