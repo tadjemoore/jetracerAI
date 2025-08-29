@@ -12,7 +12,7 @@ def generate_launch_description():
             parameters=[{
                 'port_name': '/dev/ttyACM0',
                 'publish_odom_transform': False,
-                'linear_correction': .6,
+                'linear_correction': .5,
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
                 'coefficient_c': -23.428084,
@@ -106,7 +106,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--roll", "3.14", "--pitch", "0", "--yaw", "0",
                 "--frame-id", "base_link",
                 "--child-frame-id", "laser_frame"
             ],
