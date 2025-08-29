@@ -12,7 +12,7 @@ def generate_launch_description():
             parameters=[{
                 'port_name': '/dev/ttyACM0',
                 'publish_odom_transform': False,
-                'linear_correction': 1.0,
+                'linear_correction': .9,
                 'coefficient_a': -0.016073,
                 'coefficient_b': 0.176183,
                 'coefficient_c': -23.428084,
