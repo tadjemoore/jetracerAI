@@ -1246,11 +1246,11 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(con
     {
         // Get transform from laser frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser", tf2::TimePointZero);
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser_frame", tf2::TimePointZero);
 
         // Create a point in laser frame
         geometry_msgs::msg::PointStamped laser_point;
-        laser_point.header.frame_id = "laser";
+        laser_point.header.frame_id = "laser_frame";
         laser_point.header.stamp = this->now();
         laser_point.point = lidar_point;
 

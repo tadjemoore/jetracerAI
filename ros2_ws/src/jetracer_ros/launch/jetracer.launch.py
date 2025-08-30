@@ -264,4 +264,31 @@ def generate_launch_description():
         #     output="screen",
         #     respawn=True
         # ),
+        # ADD: Missing camera transform
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_camera",
+            arguments=[
+                "--x", "0.1", "--y", "0", "--z", "0.1",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "camera_link"
+            ],
+            output="screen"
+        ),
+
+        # Static TF: base_link -> base_imu_link
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_imu",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0.02",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "base_imu_link"
+            ],
+            output="screen"
+        ),
     ])
