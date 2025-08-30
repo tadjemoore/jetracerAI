@@ -155,6 +155,20 @@ def generate_launch_description():
             output="screen"
         ),
 
+        # Static TF: base_link -> camera_link
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_camera",
+            arguments=[
+                "--x", "0.1", "--y", "0", "--z", "0.1",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "camera_link"
+            ],
+            output="screen"
+        ),
+
         Node(
             package='nav2_map_server',
             executable='map_server',
@@ -193,10 +207,6 @@ def generate_launch_description():
                 'confidence_threshold': 0.5,
                 'nms_threshold': 0.4,
             }],
-            remappings =[
-                    ('/nav_cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
-                    ('/safe_cmd_vel', '/cmd_vel_safe')  # Remap safe cmd_vel output
-            ],
             output="screen"
         ),
 

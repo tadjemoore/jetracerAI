@@ -40,6 +40,7 @@
 #include <cuda_runtime_api.h>
 #include <fstream>
 #include <iostream>
+#include <nav_msgs/msg/odometry.hpp>
 
 // #include "pedestrian_fusion/coco_classes.hpp"
 
