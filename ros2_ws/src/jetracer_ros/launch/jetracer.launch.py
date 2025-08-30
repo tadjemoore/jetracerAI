@@ -131,28 +131,28 @@ def generate_launch_description():
             output="screen"
         ),
 
-        Node(
-            package='nav2_amcl',
-            executable='amcl',
-            name='amcl',
-            output='screen',
-            parameters=[{
-                 'use_sim_time': False,
-                'base_frame_id': 'base_footprint',
-                'global_frame_id': 'map',
-                'odom_frame_id': 'odom',
-                'scan_topic': '/scan',
-                'transform_tolerance': 1.0,
-                'laser_max_range': 6.0,
-                'laser_min_range': 0.1,
-                'max_particles': 2000,
-                'min_particles': 500,
-                'update_min_d': 0.25,
-                'update_min_a': 0.2,
-                'tf_broadcast': True,
-                'laser_model_type': 'likelihood_field'
-            }]
-        ),
+        # Node(
+        #     package='nav2_amcl',
+        #     executable='amcl',
+        #     name='amcl',
+        #     output='screen',
+        #     parameters=[{
+        #          'use_sim_time': False,
+        #         'base_frame_id': 'base_footprint',
+        #         'global_frame_id': 'map',
+        #         'odom_frame_id': 'odom',
+        #         'scan_topic': '/scan',
+        #         'transform_tolerance': 1.0,
+        #         'laser_max_range': 6.0,
+        #         'laser_min_range': 0.1,
+        #         'max_particles': 2000,
+        #         'min_particles': 500,
+        #         'update_min_d': 0.25,
+        #         'update_min_a': 0.2,
+        #         'tf_broadcast': True,
+        #         'laser_model_type': 'likelihood_field'
+        #     }]
+        # ),
 
         # RPLidar Node - FIXED frame_id
         Node(
@@ -169,28 +169,28 @@ def generate_launch_description():
             output="screen"
         ),
 
-        Node(
-            package='nav2_map_server',
-            executable='map_server',
-            name='map_server',
-            output='screen',
-            parameters=[{
-                'yaml_filename': map_file,
-                'use_sim_time': False
-            }]
-        ),
+        # Node(
+        #     package='nav2_map_server',
+        #     executable='map_server',
+        #     name='map_server',
+        #     output='screen',
+        #     parameters=[{
+        #         'yaml_filename': map_file,
+        #         'use_sim_time': False
+        #     }]
+        # ),
 
-        Node(
-            package='nav2_lifecycle_manager',
-            executable='lifecycle_manager',
-            name='lifecycle_manager_navigation',
-            output='screen',
-            parameters=[{
-                'use_sim_time': False,
-                'autostart': True,
-                'node_names': ['map_server', 'amcl']
-            }]
-        ),
+        # Node(
+        #     package='nav2_lifecycle_manager',
+        #     executable='lifecycle_manager',
+        #     name='lifecycle_manager_navigation',
+        #     output='screen',
+        #     parameters=[{
+        #         'use_sim_time': False,
+        #         'autostart': True,
+        #         'node_names': ['map_server', 'amcl']
+        #     }]
+        # ),
 
         Node(
             package="pedestrian_fusion",
