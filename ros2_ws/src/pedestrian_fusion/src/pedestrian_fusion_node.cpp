@@ -98,10 +98,10 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // Pedestrian avoidance subscriptions
     cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
-        "/nav_cmd_vel", 10,
+        "/cmd_vel", 10,
         std::bind(&PedestrianFusionNode::cmd_vel_callback, this, std::placeholders::_1));
     vehicle_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
-        "/odometry/filtered", 10,
+        "/vehicle_pose", 10,
         std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
 
     // Detections publisher
@@ -115,7 +115,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     predicted_trajectories_pub_ = this->create_publisher<geometry_msgs::msg::PoseArray>("/predicted_trajectories", rclcpp::QoS(10));
 
     // Pedestrian avoidance publishers
-    safe_cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", rclcpp::QoS(10));
+    safe_cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/safe_cmd_vel", rclcpp::QoS(10));
     emergency_stop_pub_ = this->create_publisher<std_msgs::msg::Bool>("/emergency_stop", rclcpp::QoS(10));
     avoidance_viz_pub_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("/avoidance_visualization", rclcpp::QoS(10));
 
@@ -1229,9 +1229,9 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_y = (pixel_y - cy_) / fy_;
 
         // Use X=forward, Y=left/right, Z=up/down convention
-        point.x = -norm_x * estimated_distance; // Left/right
-        point.y = -norm_y * estimated_distance; // Up/down
-        point.z = estimated_distance;           // Forward
+        point.x = estimated_distance;           // Forward
+        point.y = -norm_x * estimated_distance; // Left/right
+        point.z = -norm_y * estimated_distance; // Up/down
     }
 
     return point;
@@ -1246,11 +1246,11 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(con
     {
         // Get transform from laser frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser_frame", tf2::TimePointZero);
+        transform_stamped = tf_buffer_->lookupTransform("base_link", "laser", tf2::TimePointZero);
 
         // Create a point in laser frame
         geometry_msgs::msg::PointStamped laser_point;
-        laser_point.header.frame_id = "laser_frame";
+        laser_point.header.frame_id = "laser";
         laser_point.header.stamp = this->now();
         laser_point.point = lidar_point;
 

@@ -8,18 +8,7 @@ def generate_launch_description():
         package='pedestrian_fusion',
         executable='pedestrian_fusion_node',
         name='pedestrian_fusion_node',
-        output='screen',
-        parameters=[{
-            'avoidance_enabled': True,
-            'vehicle_max_speed': 2.0,  # m/s
-            'avoidance_update_rate': 20.0,  # Hz
-            'safe_distance': 2.0,  # meters
-            'emergency_distance': 0.8,  # meters
-            'max_deceleration': 3.0,  # m/s^2
-            'lateral_avoidance_gain': 1.5,
-            'confidence_threshold': 0.5,
-            'nms_threshold': 0.4,
-        }]
+        output='screen'
         # No topic remappings needed - processing camera input directly
     )
 
@@ -53,7 +42,7 @@ def generate_launch_description():
         package="tf2_ros",
         executable="static_transform_publisher",
         name="laser_broadcaster",
-        arguments=["0","0","0.15","0.0","0","0","base_link","laser_frame"],
+        arguments=["0","0","0.15","0.0","0","0","base_link","laser"],
         output="screen"
     )
 
@@ -87,9 +76,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         pedestrian_fusion_node,
-        tf2_laser_node,
-        tf2_camera_node,
         usb_camera_node,
         rplidar_node,
+        tf2_laser_node,
+        tf2_camera_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
