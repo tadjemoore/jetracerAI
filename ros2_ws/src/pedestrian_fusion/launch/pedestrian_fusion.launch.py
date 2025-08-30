@@ -49,24 +49,24 @@ def generate_launch_description():
     #     output="screen"
     # )
 
-    # tf2_laser_node = Node(
-    #     package="tf2_ros",
-    #     executable="static_transform_publisher",
-    #     name="laser_broadcaster",
-    #     arguments=["0","0","0.15","0.0","0","0","base_link","laser_frame"],
-    #     output="screen"
-    # )
+    tf2_laser_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher",
+        name="laser_broadcaster",
+        arguments=["0","0","0.15","0.0","0","0","base_link","laser_frame"],
+        output="screen"
+    )
 
     # Camera transform - align with base_link coordinate system
     # X=forward, Y=left/right, Z=up (same as base_link)
     # No rotation needed - camera frame matches base_link frame exactly
-    # tf2_camera_node = Node(
-    #     package="tf2_ros",
-    #     executable="static_transform_publisher", 
-    #     name="camera_broadcaster",
-    #     arguments=["0.0","0","0.1","3.14","0","0","base_link","camera_link"],
-    #     output="screen"
-    # )
+    tf2_camera_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher", 
+        name="camera_broadcaster",
+        arguments=["0.0","0","0.1","3.14","0","0","base_link","camera_link"],
+        output="screen"
+    )
 
     # peoplenet_node = Node(
     #     package='ros_deep_learning',
@@ -87,9 +87,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         pedestrian_fusion_node,
+        tf2_laser_node,
+        tf2_camera_node,
         # usb_camera_node,
         # rplidar_node,
-        # tf2_laser_node,
-        # tf2_camera_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
