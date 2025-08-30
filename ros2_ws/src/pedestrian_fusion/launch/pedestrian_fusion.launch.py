@@ -31,7 +31,7 @@ def generate_launch_description():
         name="rplidar",
         parameters=[{
             'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
-            'frame_id': 'laser',
+            'frame_id': 'laser_frame',
             'inverted': False,
             'angle_compensate': True
         }],
@@ -42,7 +42,7 @@ def generate_launch_description():
         package="tf2_ros",
         executable="static_transform_publisher",
         name="laser_broadcaster",
-        arguments=["0","0","0.15","0.0","0","0","base_link","laser"],
+        arguments=["0","0","0.15","0.0","0","0","base_link","laser_frame"],
         output="screen"
     )
 
@@ -56,23 +56,6 @@ def generate_launch_description():
         arguments=["0.0","0","0.1","3.14","0","0","base_link","camera_link"],
         output="screen"
     )
-
-    # peoplenet_node = Node(
-    #     package='ros_deep_learning',
-    #     executable='tensorrt',
-    #     name='yolov8n',
-    #     output='screen',
-    #     parameters=[{
-    #         "model_path": "/jetson-inference/data/networks/yolov8/yolov8n_fp16.engine",
-    #         "labels_path": "/jetson-inference/data/networks/yolov8/labels.txt",
-    #         "input_blob": "images",
-    #         "output_bbox": "output0",
-    #         "threshold": 0.5,
-    #         "batch_size": 1,
-    #         "image": "/camera/image_raw",
-    #         "detections": "/detections"
-    #     }]
-    # )
 
     return LaunchDescription([
         pedestrian_fusion_node,

@@ -9,7 +9,63 @@ def generate_launch_description():
     map_file = '/Car/ros2_ws/maps/office_map.yaml'
     nav2_params_file = os.path.join(get_package_share_directory('jetracer_ros'), 'config', 'nav2_params.yaml')
     return LaunchDescription([
-            # JetRacer Node
+        # FIRST: All static transforms
+
+        # Static TF: base_link -> laser_frame
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_laser",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0.15",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "laser_frame"
+            ],
+            output="screen"
+        ),
+
+        # Static TF: base_link -> base_imu_link
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_imu",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0.02",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "base_imu_link"
+            ],
+            output="screen"
+        ),
+        # Static TF: base_footprint -> base_link
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_footprint_to_base_link",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_footprint",
+                "--child-frame-id", "base_link"
+            ],
+            output="screen"
+        ),
+
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_camera",
+            arguments=[
+                "--x", "0.1", "--y", "0", "--z", "0.1",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "camera_link"
+            ],
+            output="screen"
+        ),
+
+        # Hardware nodes
         Node(
             package="jetracer_ros",
             executable="jetracer_node",
@@ -41,7 +97,7 @@ def generate_launch_description():
             }]
         ),
 
-        # EKF Node (robot_localization) - Fixed configuration
+        # EKF and navigation nodes
         Node(
             package="robot_localization",
             executable="ekf_node",
@@ -81,7 +137,7 @@ def generate_launch_description():
             name='amcl',
             output='screen',
             parameters=[{
-                 'use_sim_time': False,
+                'use_sim_time': False,
                 'base_frame_id': 'base_footprint',
                 'global_frame_id': 'map',
                 'odom_frame_id': 'odom',
@@ -98,7 +154,7 @@ def generate_launch_description():
             }]
         ),
 
-        # RPLidar Node - FIXED frame_id
+        # RPLidar Node
         Node(
             package="rplidar_ros",
             executable="rplidar_node",
@@ -110,48 +166,6 @@ def generate_launch_description():
                 'inverted': False,
                 'angle_compensate': True
             }],
-            output="screen"
-        ),
-
-        # Static TF: base_footprint -> base_link
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_footprint_to_base_link",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0",
-                "--roll", "0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_footprint",
-                "--child-frame-id", "base_link"
-            ],
-            output="screen"
-        ),
-
-        # Static TF: base_link -> laser_frame
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_to_laser",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_link",
-                "--child-frame-id", "laser_frame"
-            ],
-            output="screen"
-        ),
-
-        # Static TF: base_link -> base_imu_link
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_to_imu",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0.02",
-                "--roll", "0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_link",
-                "--child-frame-id", "base_imu_link"
-            ],
             output="screen"
         ),
 
@@ -264,31 +278,4 @@ def generate_launch_description():
         #     output="screen",
         #     respawn=True
         # ),
-        # ADD: Missing camera transform
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_to_camera",
-            arguments=[
-                "--x", "0.1", "--y", "0", "--z", "0.1",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_link",
-                "--child-frame-id", "camera_link"
-            ],
-            output="screen"
-        ),
-
-        # Static TF: base_link -> base_imu_link
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_to_imu",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0.02",
-                "--roll", "0", "--pitch", "0", "--yaw", "0",
-                "--frame-id", "base_link",
-                "--child-frame-id", "base_imu_link"
-            ],
-            output="screen"
-        ),
     ])
