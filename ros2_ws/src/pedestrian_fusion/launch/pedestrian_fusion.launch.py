@@ -23,31 +23,31 @@ def generate_launch_description():
         # No topic remappings needed - processing camera input directly
     )
 
-    # usb_camera_node = Node(
-    #     package="v4l2_camera",
-    #     executable="v4l2_camera_node",
-    #     name="usb_camera",
-    #     parameters=[{
-    #         'video_device': '/dev/video0',
-    #             'image_size': [640, 480],
-    #             'frame_rate': 30.0
-    #         }],
-    #         output="screen"
-    #     )
+    usb_camera_node = Node(
+        package="v4l2_camera",
+        executable="v4l2_camera_node",
+        name="usb_camera",
+        parameters=[{
+            'video_device': '/dev/video0',
+                'image_size': [640, 480],
+                'frame_rate': 30.0
+            }],
+            output="screen"
+        )
 
     # RPLiDAR A1 node for pedestrian leg detection
-    # rplidar_node = Node(
-    #     package="rplidar_ros",
-    #     executable="rplidar_node",
-    #     name="rplidar",
-    #     parameters=[{
-    #         'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
-    #         'frame_id': 'laser',
-    #         'inverted': False,
-    #         'angle_compensate': True
-    #     }],
-    #     output="screen"
-    # )
+    rplidar_node = Node(
+        package="rplidar_ros",
+        executable="rplidar_node",
+        name="rplidar",
+        parameters=[{
+            'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
+            'frame_id': 'laser',
+            'inverted': False,
+            'angle_compensate': True
+        }],
+        output="screen"
+    )
 
     tf2_laser_node = Node(
         package="tf2_ros",
@@ -89,7 +89,7 @@ def generate_launch_description():
         pedestrian_fusion_node,
         tf2_laser_node,
         tf2_camera_node,
-        # usb_camera_node,
-        # rplidar_node,
+        usb_camera_node,
+        rplidar_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
