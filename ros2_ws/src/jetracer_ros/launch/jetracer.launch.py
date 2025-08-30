@@ -192,23 +192,23 @@ def generate_launch_description():
             }]
         ),
 
-        # Node(
-        #     package="pedestrian_fusion",
-        #     executable="pedestrian_fusion_node",
-        #     name="pedestrian_fusion",
-        #     parameters=[{
-        #         'avoidance_enabled': True,
-        #         'vehicle_max_speed': 2.0,
-        #         'avoidance_update_rate': 20.0,
-        #         'safe_distance': 2.0,
-        #         'emergency_distance': 0.8,
-        #         'max_deceleration': 3.0,
-        #         'lateral_avoidance_gain': 1.5,
-        #         'confidence_threshold': 0.5,
-        #         'nms_threshold': 0.4,
-        #     }],
-        #     output="screen"
-        # ),
+        Node(
+            package="pedestrian_fusion",
+            executable="pedestrian_fusion_node",
+            name="pedestrian_fusion",
+            parameters=[{
+                'avoidance_enabled': True,
+                'vehicle_max_speed': 2.0,
+                'avoidance_update_rate': 20.0,
+                'safe_distance': 2.0,
+                'emergency_distance': 0.8,
+                'max_deceleration': 3.0,
+                'lateral_avoidance_gain': 1.5,
+                'confidence_threshold': 0.5,
+                'nms_threshold': 0.4,
+            }],
+            output="screen"
+        ),
 
         #----uncomment for mapping-------#
         # SLAM Toolbox - Fixed configuration
