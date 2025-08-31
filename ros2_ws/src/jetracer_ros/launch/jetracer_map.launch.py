@@ -238,11 +238,11 @@ def generate_launch_description():
             }],
             output="screen",
             respawn=True
+        ),
 
-            RegisterEventHandler(
-                OnShutdown(
-                    on_shutdown=save_map_commands
-                )
+        RegisterEventHandler(
+            OnShutdown(
+                on_shutdown=save_map_commands
             )
         ),
     ])
