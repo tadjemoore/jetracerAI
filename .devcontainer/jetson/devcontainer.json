@@ -3,7 +3,7 @@
     "dockerComposeFile": "../../docker-compose.jetson.yml",
     "service": "jetson_dev",
     "remoteUser": "jetson",
-    "workspaceFolder": "/home/jetson/Car",
+    "workspaceFolder": "/home/jetson/Car/ros2_ws",
     "remoteEnv": {
         "HOST_PROJECT_PATH": "${localWorkspaceFolder}",
         "CONTAINER_WORKSPACE": "${workspaceFolder}",
@@ -32,7 +32,7 @@
     // Also should it look at the remoteUser and use that versus the running user
     // "initializeCommand": "",
     // "postCreateCommand": "sudo rosdep update && sudo rosdep install --from-paths src --ignore-src -y && sudo chown -R $(whoami) /home/ws/"
-    "postCreateCommand": "echo $(whoami) && sudo chown -R $(whoami) /home/jetson/Car/ && /ros_entrypoint.sh && sudo rosdep update",
+    "postCreateCommand": "echo $(whoami) && sudo chown -R $(whoami) /home/jetson/Car/ros2_ws && /ros_entrypoint.sh && sudo rosdep update",
     // "postStartCommand": "/ros_entrypoint.sh"
     "postStartCommand": "/tmp/device-summary.sh $(whoami)"
 }

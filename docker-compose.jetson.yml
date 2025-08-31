@@ -68,7 +68,7 @@ services:
 
       # Project workspace
       # - ${HOST_PROJECT_PATH}:${CONTAINER_WORKSPACE}
-      - /home/jetson/Car:/home/jetson/Car
+      - /home/jetson/Car/ros2_ws:/home/jetson/Car/ros2_ws
 
       # Others
       - /tmp/.X11-unix:/tmp/.X11-unix:cached
