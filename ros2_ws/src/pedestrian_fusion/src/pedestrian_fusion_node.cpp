@@ -1823,7 +1823,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto avoidance_zones = createAvoidanceZones();
 
     // Compute safe command
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones); // Fixed
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones, this->get_logger()); 
 
     // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);

@@ -39,7 +39,7 @@ public:
         const std::vector<AvoidanceZone>& pedestrian_zones);
 
     // Safety checks
-    bool isEmergencyStop(const VehicleState& vehicle_state, const std::vector<AvoidanceZone>& pedestrian_zones);
+    bool isEmergencyStop(const VehicleState& vehicle_state, const std::vector<AvoidanceZone>& pedestrian_zones, rclcpp::Logger logger = rclcpp::get_logger("PedestrianAvoidance"));
 
     // Trajectory prediction
     std::vector<geometry_msgs::msg::Point> predictVehicleTrajectory(

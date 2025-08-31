@@ -32,25 +32,27 @@ geometry_msgs::msg::Twist PedestrianAvoidance::computeAvoidanceCommand(
     geometry_msgs::msg::Twist avoidance_cmd = desired_cmd;
 
     // Apply emergency stop if needed
-    if (isEmergencyStop(vehicle_state, pedestrian_zones))
+    if (isEmergencyStop(vehicle_state, pedestrian_zones, logger))
     {
         avoidance_cmd.linear.x = 0.0;
         avoidance_cmd.angular.z = 0.0;
+        RCLCPP_WARN(logger, "EMERGENCY STOP APPLIED!");
         return avoidance_cmd;
     }
 
     // Apply longitudinal avoidance, speed reduction
-    avoidance_cmd = applyLongitudinalAvoidance(vehicle_state, avoidance_cmd, pedestrian_zones);
+    avoidance_cmd = applyLongitudinalAvoidance(vehicle_state, avoidance_cmd, pedestrian_zones, logger);
 
     // Apply lateral avoidance, steering adjustment
-    avoidance_cmd = applyLateralAvoidance(vehicle_state, avoidance_cmd, pedestrian_zones);
+    avoidance_cmd = applyLateralAvoidance(vehicle_state, avoidance_cmd, pedestrian_zones, logger);
 
     return avoidance_cmd;
 }
 
 bool PedestrianAvoidance::isEmergencyStop(
-    const VehicleState& vehicle_state,
-    const std::vector<AvoidanceZone>& pedestrian_zones)
+    const VehicleState &vehicle_state,
+    const std::vector<AvoidanceZone> &pedestrian_zones,
+    rclcpp::Logger logger)
 {
     for (const auto& zone : pedestrian_zones)
     {
@@ -61,8 +63,8 @@ bool PedestrianAvoidance::isEmergencyStop(
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))
         {
-            RCLCPP_INFO(
-                rclcpp::get_logger("PedestrianAvoidance"),
+            RCLCPP_WARN(
+                logger,
                 "EMERGENCY STOP TRIGGERED: %.2f m", distance);
             return true; // Emergency stop required
         }
