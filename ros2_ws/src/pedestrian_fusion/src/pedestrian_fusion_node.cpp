@@ -86,6 +86,16 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
+    // Waypoint navigation
+    waypoint_nav_active_ = false;
+    current_waypoint_index_ = 0;
+    last_waypoint_time_ = this->now();
+    // Nav2 Commander
+    nav_commander_ = std::make_unique<nav2_simple_commander::SimpleCommander>();
+    RCLCPP_INFO(this->get_logger(),"Waiting for Nav2 to become active...");
+    nav_commander_->waitUntilNav2Active();
+    RCLCPP_INFO(this->get_logger(),"Nav2 is active - ready to send goals");
+
     // Subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
         "/image_raw", 10,
@@ -103,6 +113,17 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     vehicle_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
         "/vehicle_pose", 10,
         std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
+    
+    // Waypoint navigation subscriptions
+    waypoint_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
+        "/waypoint", 10,
+        std::bind(&PedestrianFusionNode::waypoint_callback, this, std::placeholders::_1));
+    waypoint_path_sub_ = this->create_subscription<nav_msgs::msg::Path>(
+        "/waypoint_path", 10,
+        std::bind(&PedestrianFusionNode::waypoint_path_callback, this, std::placeholders::_1));
+    nav_status_sub_ = this->create_subscription<action_msgs::msg::GoalStatusArray>(
+        "/nav2_controller/status", 10,
+        std::bind(&PedestrianFusionNode::nav_status_call_back, this, std::placeholders::_1));
 
     // Detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
@@ -119,10 +140,23 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     emergency_stop_pub_ = this->create_publisher<std_msgs::msg::Bool>("/emergency_stop", rclcpp::QoS(10));
     avoidance_viz_pub_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("/avoidance_visualization", rclcpp::QoS(10));
 
+    // Waypoint navigation publishers
+    nav_status_pub_ = this->create_publisher<std_msgs::msg::String>(
+        "/nav2_controllers/status", rclcpp::QoS(10));
+    waypoint_path_pub_ = this->create_publisher<nav_msgs::msg::Path>(
+        "/planned_waypoint_path", rclcpp::QoS(10));
+
+
     // Avoidance timer
     auto timer_period = std::chrono::milliseconds(static_cast<int>(1000.0 / avoidance_update_rate_));
     avoidance_timer_ = this->create_wall_timer(
         timer_period, std::bind(&PedestrianFusionNode::avoidance_timer_callback, this));
+    
+    // Waypoint timer, updated every 1 second
+    waypoint_timer_ = this->create_wall_timer(
+        1000ms, std::bind(&PedestrianFusionNode::waypoint_timer_callback, this));
+    RCLCPP_INFO(this->get_logger(), "Waypoint timer initialized");
+    RCLCPP_INFOR(this->get_logger(), "Send waypoints to /waypoint or /waypoint_peth topics");
 
     // RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     // RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");

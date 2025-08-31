@@ -40,7 +40,13 @@
 #include <cuda_runtime_api.h>
 #include <fstream>
 #include <iostream>
+
 #include <nav_msgs/msg/odometry.hpp>
+#include <nav2_simple_commander/simple_commander.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <action_msgs/msg/goal_status_array.hpp>
 
 // #include "pedestrian_fusion/coco_classes.hpp"
 
@@ -107,11 +113,28 @@ private:
     void draw_trajectory_arrows(cv::Mat &image);
     cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
+    // Waypoint navigation methods
+    void waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr msg);
+    void waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr msg);
+    void nav_status_call_back(const action_msgs::msg::GoalStatusArray::ConstSharedPtr msg);
+    void start_waypoint_navigation();
+    void navigate_to_next_waypoint();
+    void cancel_navigation();
+    bool is_goal_reached();
+    void waypoint_timer_callback();
+
     // Camera intrinsics
     double fx_, fy_, cx_, cy_;
 
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+
+    // Waypoint navigation
+    std::unique_ptr<nav2_simple_commander::SimpleCommander> nav_commander_;
+    std::vector<geometry_msgs::msg::PoseStamped> waypoints_;
+    bool waypoint_nav_active_;
+    size_t current_waypoint_index_;
+    rclcpp::Time last_waypoint_time_;
 
     // Avoidance system
     std::unique_ptr<PedestrianAvoidance> avoidance_system_;
@@ -121,6 +144,9 @@ private:
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr lidar_scan_sub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr waypoint_sub_;
+    rclcpp::Subscription<nav_msgs::msg::Path>SharedPtr waypoint_path_sub_;
+    rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr nav_status_sub_;
 
     // Publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
@@ -130,6 +156,8 @@ private:
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr safe_cmd_vel_pub_;
     rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr emergency_stop_pub_;
     rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr nav_status_pub_;
+    rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr waypoint_path_pub_;
 
     // Vehicle state
     VehicleState current_vehicle_state_;
@@ -201,7 +229,9 @@ private:
     bool avoidance_enabled_;
     double vehicle_max_speed_;
     double avoidance_update_rate_;
+    
     rclcpp::TimerBase::SharedPtr avoidance_timer_;
+    rclcpp::TimerBase::SharedPtr waypoint_timer_;
 
     void avoidance_timer_callback();
 };
