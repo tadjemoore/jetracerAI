@@ -18,7 +18,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "3.14159",
                 "--frame-id", "base_link",
                 "--child-frame-id", "laser_frame"
             ],
@@ -63,6 +63,18 @@ def generate_launch_description():
                 "--child-frame-id", "camera_link"
             ],
             output="screen"
+        ),
+
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="map_to_base_footprint",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "3.14159",
+                "--frame-id", "map",
+                "--child-frame-id", "base_footprint"
+            ]
         ),
 
         # Hardware nodes
