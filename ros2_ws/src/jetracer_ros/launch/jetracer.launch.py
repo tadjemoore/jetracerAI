@@ -74,7 +74,8 @@ def generate_launch_description():
                 "--roll", "0", "--pitch", "0", "--yaw", "3.14159",
                 "--frame-id", "map",
                 "--child-frame-id", "base_footprint"
-            ]
+            ],
+            output="screen"
         ),
 
         # Hardware nodes
