@@ -81,9 +81,12 @@ def generate_launch_description():
                 'kp': 350,
                 'ki': 120,
                 'kd': 0,
-                'servo_bias': 0
+                'servo_bias': 0,
+                'connection_timeout': 5.0
             }],
             output="screen",
+            respawn= True,
+            respawn_delay= 2.0,
         ),
 
         Node(
@@ -136,22 +139,7 @@ def generate_launch_description():
             executable='amcl',
             name='amcl',
             output='screen',
-            parameters=[{
-                'use_sim_time': False,
-                'base_frame_id': 'base_footprint',
-                'global_frame_id': 'map',
-                'odom_frame_id': 'odom',
-                'scan_topic': '/scan',
-                'transform_tolerance': 1.0,
-                'laser_max_range': 6.0,
-                'laser_min_range': 0.1,
-                'max_particles': 2000,
-                'min_particles': 500,
-                'update_min_d': 0.25,
-                'update_min_a': 0.2,
-                'tf_broadcast': True,
-                'laser_model_type': 'likelihood_field'
-            }]
+            parameters=[nav2_params_file]
         ),
 
         # RPLidar Node
@@ -209,73 +197,8 @@ def generate_launch_description():
             }],
             remappings =[
                     ('/nav_cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
-                    ('/safe_cmd_vel', '/cmd_vel_safe')  # Remap safe cmd_vel output
+                    ('/safe_cmd_vel', '/cmd_vel')  # Remap safe cmd_vel output
             ],
             output="screen"
         ),
-
-        #----uncomment for mapping-------#
-        # # SLAM Toolbox - Fixed configuration
-        # Node(
-        #     package="slam_toolbox",
-        #     executable="sync_slam_toolbox_node",  # Changed to sync for better real-time performance
-        #     name="slam_toolbox",
-        #     parameters=[{
-        #         'use_sim_time': False,
-                
-        #         # Core SLAM settings
-        #         'slam_mode': True,
-        #         'base_frame': 'base_footprint',
-        #         'odom_frame': 'odom',  # Changed from 'odom_combined'
-        #         'map_frame': 'map',
-        #         'scan_topic': '/scan',
-        #         'mode': 'mapping',
-                
-        #         # Map settings
-        #         'resolution': 0.05,
-        #         'max_laser_range': 6.0,
-        #         'minimum_travel_distance': 0.01,  # Minimum distance to travel before update
-        #         'minimum_travel_heading': 0.01,   # Minimum heading change before update
-        #         'scan_buffer_size': 10,
-        #         'scan_buffer_maximum_scan_distance': 6.0,
-        #         'link_match_minimum_response_fine': 0.15,
-        #         'link_scan_maximum_distance': 0.5,
-        #         'loop_search_maximum_distance': 2.0,
-        #         'do_loop_closing': True,
-        #         'loop_match_minimum_chain_size': 10,
-        #         'loop_match_maximum_variance_coarse': 2.0,
-        #         'loop_match_minimum_response_coarse': 0.4,
-        #         'loop_match_minimum_response_fine': 0.5,
-        #         'scan_matching_min_response': 0.1,
-        #         'correlation_search_space_dimension': 0.3,
-        #         'correlation_search_space_resolution': 0.01,
-        #         'correlation_search_space_smear_deviation': 0.1,
-                
-        #         # Solver settings
-        #         'solver_plugin': 'solver_plugins::CeresSolver',
-        #         'ceres_linear_solver': 'SPARSE_NORMAL_CHOLESKY',
-        #         'ceres_preconditioner': 'SCHUR_JACOBI',
-        #         'ceres_trust_strategy': 'LEVENBERG_MARQUARDT',
-        #         'ceres_dogleg_type': 'TRADITIONAL_DOGLEG',
-        #         'ceres_loss_function': 'Huberloss',
-                
-        #         # Scan matcher settings
-        #         'use_scan_matching': True,
-        #         'use_scan_barycenter': True,
-        #         'minimum_angle_penalty': 0.9,
-        #         'minimum_distance_penalty': 0.3,
-        #         'use_response_expansion': True,
-        #         'transform_publish_period': 0.01,  # 50Hz transform publishing
-                
-        #         # Performance settings
-        #         'max_laser_range': 6.0,
-        #         'throttle_scans': 1,
-        #         'transform_timeout': 0.05,
-        #         'tf_buffer_duration': 10.0,
-        #         'stack_size_to_use': 40000000,  # 40MB stack size
-        #         'enable_interactive_mode': True
-        #     }],
-        #     output="screen",
-        #     respawn=True
-        # ),
     ])
