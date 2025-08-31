@@ -1,3 +1,4 @@
+from os import name
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch_ros.actions import Node
@@ -58,11 +59,29 @@ def generate_launch_description():
         output="screen"
     )
 
+    tf2_map_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher",
+        name="map_broadcaster",
+        arguments=["0","0","0","0","0","0","map","base_footprint"],
+        output="screen"
+    )
+
+    tf2_base_node = Node(
+        package="tf2_ros",
+        executable="static_transform_publisher",
+        name="base_broadcaster",
+        arguments=["0","0","0","0","0","0","base_footprint","base_link"],
+        output="screen"
+    )
+
     return LaunchDescription([
         pedestrian_fusion_node,
         usb_camera_node,
         rplidar_node,
         tf2_laser_node,
         tf2_camera_node,
+        tf2_map_node,
+        tf2_base_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
