@@ -63,7 +63,7 @@ bool PedestrianAvoidance::isEmergencyStop(
         {
             RCLCPP_WARN(
                 rclcpp::get_logger("PedestrianAvoidance"),
-                "Emergency stop triggered due to close pedestrian at distance: %.2f m", distance);
+                "EMERGENCY STOP TRIGGERED: %.2f m", distance);
             return true; // Emergency stop required
         }
     }
