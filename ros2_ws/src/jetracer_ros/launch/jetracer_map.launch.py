@@ -7,33 +7,6 @@ import sys
 import os
 
 def generate_launch_description():
-    save_map_commands =[
-        ExecuteProcess(
-            cmd=['ros2', 'run', 'nav2_map_server', 'map_saver_cli', '-f', '/Car/ros2_ws/src/jetracer_ros/src/maps'],
-            name='save_map',
-            output='screen'
-        ),
-        ExecuteProcess(
-            cmd=['mkdir', '-p', '/Car/ros2_ws/maps'],
-            name='create_maps_dir',
-            output='screen'
-        ),
-        ExecuteProcess(
-            cmd=['cp', '/Car/ros2_ws/src/jetracer_ros/src/maps.pgm', '/Car/ros2_ws/maps/office_map.pgm'],
-            name='copy_pgm',
-            output='screen'
-        ),
-        ExecuteProcess(
-            cmd=['cp', '/Car/ros2_ws/src/jetracer_ros/src/maps.yaml', '/Car/ros2_ws/maps/office_map.yaml'],
-            name='copy_yaml',
-            output='screen'
-        ),
-        ExecuteProcess(
-            cmd=['sed', '-i', 's|maps.pgm|office_map.pgm|', '/Car/ros2_ws/maps/office_map.yaml'],
-            name='fix_yaml_path',
-            output='screen'
-        )
-    ]
     return LaunchDescription([
         # FIRST: All static transforms
 
@@ -238,11 +211,5 @@ def generate_launch_description():
             }],
             output="screen",
             respawn=True
-        ),
-
-        RegisterEventHandler(
-            OnShutdown(
-                on_shutdown=save_map_commands
-            )
         ),
     ])
