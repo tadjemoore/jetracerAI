@@ -1368,8 +1368,8 @@ void PedestrianFusionNode::update_pedestrian_tracks()
 
     // Publish current fused detections as tracks
     geometry_msgs::msg::PoseArray tracks_msg;
-    tracks_msg.header.stamp = current_time;
     tracks_msg.header.frame_id = "base_link";
+    tracks_msg.header.stamp = current_time;
 
     for (const auto &detection : fused_detections_)
     {
@@ -1385,8 +1385,8 @@ void PedestrianFusionNode::predict_trajectories()
 {
     // Use calculated velocities for trajectory prediction
     geometry_msgs::msg::PoseArray trajectories_msg;
-    trajectories_msg.header.stamp = this->now();
     trajectories_msg.header.frame_id = "base_link";
+    trajectories_msg.header.stamp = this->now();
 
     for (const auto &detection : fused_detections_)
     {
