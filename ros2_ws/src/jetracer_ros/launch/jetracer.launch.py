@@ -18,7 +18,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "3.14", "--pitch", "0", "--yaw", "0",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
                 "--frame-id", "base_link",
                 "--child-frame-id", "laser_frame"
             ],
@@ -96,7 +96,8 @@ def generate_launch_description():
             parameters=[{
                 'video_device': '/dev/video0',
                 'image_size': [640, 480],
-                'frame_rate': 30.0
+                'frame_rate': 30.0,
+                'camera_frame_id': 'camera_link',
             }]
         ),
 

@@ -20,7 +20,7 @@ def generate_launch_description():
             'video_device': '/dev/video0',
                 'image_size': [640, 480],
                 'frame_rate': 30.0,
-                'camera_frame_id': 'camera'
+                'camera_frame_id': 'camera_link'
             }],
             output="screen"
         )
@@ -43,7 +43,7 @@ def generate_launch_description():
         package="tf2_ros",
         executable="static_transform_publisher",
         name="laser_broadcaster",
-        arguments=["0","0","0.15","3.14","0","0.0","base_link","laser_frame"],
+        arguments=["0","0","0.15","0.0","0","0.0","base_link","laser_frame"],
         output="screen"
     )
 
@@ -54,7 +54,7 @@ def generate_launch_description():
         package="tf2_ros",
         executable="static_transform_publisher", 
         name="camera_broadcaster",
-        arguments=["0.0","0","0.1","0.0","0","0","base_link","camera"],
+        arguments=["0.0","0","0.1","0.0","0","0","base_link","camera_link"],
         output="screen"
     )
 
