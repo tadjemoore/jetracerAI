@@ -71,7 +71,7 @@ def generate_launch_description():
             name="map_to_base_footprint",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0",
-                "--roll", "0", "--pitch", "0", "--yaw", "3.14159",
+                "--roll", "0", "--pitch", "0", "--yaw", "0.0",
                 "--frame-id", "map",
                 "--child-frame-id", "base_footprint"
             ],
