@@ -1823,7 +1823,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto avoidance_zones = createAvoidanceZones();
 
     // Compute safe command
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones, this->get_logger()); 
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones); 
 
     // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);
@@ -1841,7 +1841,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
 
-    RCLCPP_DEBUG(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Linear: %.2f, Angular: %.2f",
+    RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Linear: %.2f, Angular: %.2f",
                  avoidance_zones.size(), emergency ? "YES" : "NO", safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
