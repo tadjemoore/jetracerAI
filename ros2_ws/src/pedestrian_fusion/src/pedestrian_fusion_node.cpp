@@ -195,8 +195,8 @@ PedestrianFusionNode::~PedestrianFusionNode()
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
     // DEBUG: Check message frame_id
-    RCLCPP_INFO(this->get_logger(), "DEBUG: Received image with frame_id: '%s'", 
-                msg->header.frame_id.c_str());
+    // RCLCPP_INFO(this->get_logger(), "DEBUG: Received image with frame_id: '%s'", 
+    //             msg->header.frame_id.c_str());
     
     if (msg->header.frame_id.empty()) {
         RCLCPP_WARN(this->get_logger(), "WARNING: Image message has empty frame_id!");
@@ -1237,8 +1237,8 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         std::string target_frame = "base_link";
         std::string source_frame = "camera_link";
         
-        RCLCPP_INFO(this->get_logger(), "DEBUG: Transform lookup - source: '%s', target: '%s'", 
-                    source_frame.c_str(), target_frame.c_str());
+        // RCLCPP_INFO(this->get_logger(), "DEBUG: Transform lookup - source: '%s', target: '%s'", 
+        //             source_frame.c_str(), target_frame.c_str());
         
         if (source_frame.empty()) {
             RCLCPP_ERROR(this->get_logger(), "ERROR: Source frame is empty!");
@@ -1326,9 +1326,9 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_lidar_to_base_link(con
 
         point = base_link_point.point;
 
-        RCLCPP_DEBUG(this->get_logger(), "Transformed LiDAR point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
-                     lidar_point.x, lidar_point.y, lidar_point.z,
-                     point.x, point.y, point.z);
+        // RCLCPP_DEBUG(this->get_logger(), "Transformed LiDAR point (%.2f, %.2f, %.2f) to base_link (%.2f, %.2f, %.2f)",
+        //              lidar_point.x, lidar_point.y, lidar_point.z,
+        //              point.x, point.y, point.z);
     }
     catch (tf2::TransformException &ex)
     {
@@ -1537,8 +1537,8 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         std::string target_frame = "camera_link";
         std::string source_frame = "base_link";
         
-        RCLCPP_INFO(this->get_logger(), "DEBUG: project_to_image - source: '%s', target: '%s'", 
-                    source_frame.c_str(), target_frame.c_str());
+        // RCLCPP_INFO(this->get_logger(), "DEBUG: project_to_image - source: '%s', target: '%s'", 
+        //             source_frame.c_str(), target_frame.c_str());
         
         geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
             target_frame, source_frame, tf2::TimePointZero);
