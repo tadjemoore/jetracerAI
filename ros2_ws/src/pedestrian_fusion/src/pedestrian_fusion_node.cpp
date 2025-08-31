@@ -194,6 +194,14 @@ PedestrianFusionNode::~PedestrianFusionNode()
 
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
+    // DEBUG: Check message frame_id
+    RCLCPP_INFO(this->get_logger(), "DEBUG: Received image with frame_id: '%s'", 
+                msg->header.frame_id.c_str());
+    
+    if (msg->header.frame_id.empty()) {
+        RCLCPP_WARN(this->get_logger(), "WARNING: Image message has empty frame_id!");
+    }
+    
     // RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
 
     try
@@ -1184,38 +1192,75 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
 
     try
     {
+        // DEBUG: Log frame names being used
+        std::string target_frame = "base_link";
+        std::string source_frame = "camera_link";
+        
+        RCLCPP_INFO(this->get_logger(), "DEBUG: Transform lookup - source: '%s', target: '%s'", 
+                    source_frame.c_str(), target_frame.c_str());
+        
+        if (source_frame.empty()) {
+            RCLCPP_ERROR(this->get_logger(), "ERROR: Source frame is empty!");
+            return point;
+        }
+        
+        if (target_frame.empty()) {
+            RCLCPP_ERROR(this->get_logger(), "ERROR: Target frame is empty!");
+            return point;
+        }
+
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
-        transform_stamped = tf_buffer_->lookupTransform("base_link", "camera_link", tf2::TimePointZero);
-
+        transform_stamped = tf_buffer_->lookupTransform(target_frame, source_frame, tf2::TimePointZero);
+        
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
-        camera_point.header.frame_id = "camera_link";
-        camera_point.header.stamp = this->now();
 
-        // Convert pixel coordinates to camera coordinates
-        double pixel_x = detection.bbox.center.position.x;
-        double pixel_y = detection.bbox.center.position.y;
+        try
+        {
+            std::string target_frame = "base_link";
+            std::string source_frame = "camera_link";
 
-        // Convert pixel coordinates to normalized coordinates
-        double norm_x = (pixel_x - cx_) / fx_;
-        double norm_y = (pixel_y - cy_) / fy_;
+            RCLCPP_INFO(this->get_logger(), "DEBUG: transform lookup - source: '%s', target: '%s'", source_frame.c_str(), target_frame.c_str());
 
-        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
-        camera_point.point.x = estimated_distance;           // Forward = positive X
-        camera_point.point.y = -norm_x * estimated_distance; // Left = positive Y (negative because right in image = negative Y)
-        camera_point.point.z = -norm_y * estimated_distance; // Up = positive Z (negative because down in image = negative Z)
+            if (source_frame.empty())
+            {
+                RCLCPP_ERROR(this->get_logger(), "ERROR: Source frame is empty");
+                return point;
+            }
 
-        // Transform to base_link frame
-        geometry_msgs::msg::PointStamped base_link_point;
-        tf2::doTransform(camera_point, base_link_point, transform_stamped);
-
-        point = base_link_point.point;
-
-        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
-                    pixel_x, pixel_y, norm_x, norm_y,
-                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
-                    point.x, point.y, point.z);
+            if (target_frame.empty())
+            {
+                RCLCPP_ERROR(this->get_logger(), "ERROR: Target frame is empty");
+                return point;
+            }
+            camera_point.header.frame_id = "camera_link";
+            camera_point.header.stamp = this->now();
+    
+            // Convert pixel coordinates to camera coordinates
+            double pixel_x = detection.bbox.center.position.x;
+            double pixel_y = detection.bbox.center.position.y;
+    
+            // Convert pixel coordinates to normalized coordinates
+            double norm_x = (pixel_x - cx_) / fx_;
+            double norm_y = (pixel_y - cy_) / fy_;
+    
+            // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+            camera_point.point.x = estimated_distance;           // Forward = positive X
+            camera_point.point.y = -norm_x * estimated_distance; // Left = positive Y (negative because right in image = negative Y)
+            camera_point.point.z = -norm_y * estimated_distance; // Up = positive Z (negative because down in image = negative Z)
+    
+            // Transform to base_link frame
+            geometry_msgs::msg::PointStamped base_link_point;
+            tf2::doTransform(camera_point, base_link_point, transform_stamped);
+    
+            point = base_link_point.point;
+    
+            RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
+                        pixel_x, pixel_y, norm_x, norm_y,
+                        camera_point.point.x, camera_point.point.y, camera_point.point.z,
+                        point.x, point.y, point.z);
+        }
     }
     catch (tf2::TransformException &ex)
     {
@@ -1465,11 +1510,17 @@ void PedestrianFusionNode::draw_detections(cv::Mat &image, const std::vector<vis
 // Project 3D world point to 2D image coordinates
 cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Point &world_point)
 {
-    // Transform from base_link to camera_link frame
     try
     {
+        // DEBUG: Log frame names
+        std::string target_frame = "camera_link";
+        std::string source_frame = "base_link";
+        
+        RCLCPP_INFO(this->get_logger(), "DEBUG: project_to_image - source: '%s', target: '%s'", 
+                    source_frame.c_str(), target_frame.c_str());
+        
         geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
-            "camera_link", "base_link", tf2::TimePointZero);
+            target_frame, source_frame, tf2::TimePointZero);
 
         // Create a point in base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
