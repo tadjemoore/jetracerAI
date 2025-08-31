@@ -1185,45 +1185,45 @@ void PedestrianFusionNode::associate_detections()
     RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
 
     // Fallback: Create tracks for unmatched LiDAR detections
-    for (const auto& lidar_point_raw : current_lidar_detections_)
-    {
-        geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(lidar_point_raw);
-        lidar_point.z = 0.0;
+    // for (const auto& lidar_point_raw : current_lidar_detections_)
+    // {
+    //     geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(lidar_point_raw);
+    //     lidar_point.z = 0.0;
 
-        // Check if this LiDAR point is close to any existing track
-        bool matched = false;
-        for (const auto& track : fused_detections_)
-        {
-            double distance = calculate_distance_2d(track.pose.position, lidar_point);
-            if (distance < association_threshold_) // 50cm threshold
-            {
-                matched = true;
-                break;
-            }
-        }
+    //     // Check if this LiDAR point is close to any existing track
+    //     bool matched = false;
+    //     for (const auto& track : fused_detections_)
+    //     {
+    //         double distance = calculate_distance_2d(track.pose.position, lidar_point);
+    //         if (distance < association_threshold_) // 50cm threshold
+    //         {
+    //             matched = true;
+    //             break;
+    //         }
+    //     }
 
-        if (!matched)
-        {
-            // Create new track for this LiDAR detection
-            FusedDetection new_track;
-            new_track.track_id = next_track_id_++;
-            new_track.has_camera_detection = false;
-            new_track.has_lidar_detection = true;
-            new_track.confidence = 0.5f; // Default confidence for LiDAR-only
-            new_track.timestamp = this->now();
-            new_track.last_update_time = current_time;
+    //     if (!matched)
+    //     {
+    //         // Create new track for this LiDAR detection
+    //         FusedDetection new_track;
+    //         new_track.track_id = next_track_id_++;
+    //         new_track.has_camera_detection = false;
+    //         new_track.has_lidar_detection = true;
+    //         new_track.confidence = 0.5f; // Default confidence for LiDAR-only
+    //         new_track.timestamp = this->now();
+    //         new_track.last_update_time = current_time;
 
-            new_track.ekf.initialize(lidar_point, new_track.last_update_time);
-            new_track.ekf_initialized = true;
-            new_track.pose.position = lidar_point;
-            new_track.velocity = geometry_msgs::msg::Vector3();
+    //         new_track.ekf.initialize(lidar_point, new_track.last_update_time);
+    //         new_track.ekf_initialized = true;
+    //         new_track.pose.position = lidar_point;
+    //         new_track.velocity = geometry_msgs::msg::Vector3();
 
-            fused_detections_.push_back(new_track);
+    //         fused_detections_.push_back(new_track);
 
-            RCLCPP_DEBUG(this->get_logger(), "Created new track %d from unmatched LiDAR detection at (%.2f, %.2f)",
-                         new_track.track_id, lidar_point.x, lidar_point.y);
-        }
-    }
+    //         RCLCPP_DEBUG(this->get_logger(), "Created new track %d from unmatched LiDAR detection at (%.2f, %.2f)",
+    //                      new_track.track_id, lidar_point.x, lidar_point.y);
+    //     }
+    // }
 }
 
 // Transform camera detection to base_link coordinates using TF2
