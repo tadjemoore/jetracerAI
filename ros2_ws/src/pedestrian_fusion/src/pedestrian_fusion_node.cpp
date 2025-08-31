@@ -51,14 +51,14 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     nms_threshold_ = 0.4f;
 
     // LiDAR processing parameters
-    leg_diameter_min_ = 0.05;     // 5cm minimum leg diameter
+    leg_diameter_min_ = 0.1;     // 10cm minimum leg diameter
     leg_diameter_max_ = 0.25;     // 25cm maximum leg diameter
     leg_separation_max_ = 0.8;    // 80cm max distance between legs
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
 
     // DBSCAN parameters for LiDAR clustering
-    dbscan_eps_ = 0.25;     // 25cm maximum distance between points in a cluster
-    dbscan_min_points_ = 5; // Minimum 5 points required to form a cluster
+    dbscan_eps_ = 0.20;     // 20cm maximum distance between points in a cluster
+    dbscan_min_points_ = 6; // Minimum 6 points required to form a cluster
 
     // Trajectory tracking
     next_track_id_ = 1;
@@ -1815,7 +1815,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
 {
     if (!avoidance_enabled_)
     {
-        safe_cmd_vel_pub_->publish(desired_cmd_vel_); // Fixed: use member variable
+        safe_cmd_vel_pub_->publish(desired_cmd_vel_);
         return;
     }
 
