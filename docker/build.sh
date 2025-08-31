@@ -2,8 +2,12 @@
 
 set -e
 
-# Get DOCKER_TAG from command line or use default
-DOCKER_TAG="${1:-tadjemoore/test}"
+# Require DOCKER_TAG to be provided as the first argument
+if [ -z "$1" ]; then
+  echo "Usage: $0 <docker_tag>"
+  exit 1
+fi
+DOCKER_TAG="$1"
 echo "Using DOCKER_TAG: $DOCKER_TAG"
 
 # build the docker image
@@ -16,7 +20,7 @@ if ! docker inspect "$DOCKER_TAG" &> /dev/null; then
     false
 fi
 
-# verify the packages were installed
+# verify the packages were installed.
 DOCKER_TAG=$DOCKER_TAG $(dirname "$0")/test.sh
 
 # push the image to docker hub

@@ -1,11 +1,12 @@
-DOCKER_TAG="${1:-tadjemoore/test}"
 DOCKER_BASE_NAME=ros_nodes
 
-# Create a timestamped docker container name using DOCKER_BASE_NAME
-TIMESTAMP=$(date +"%Y%m%d-%H%M%S")
-DOCKER_CONTAINER_NAME="${DOCKER_BASE_NAME}_${TIMESTAMP}"
-echo "Docker container name: $DOCKER_CONTAINER_NAME"
-
+# Require DOCKER_TAG to be provided as the first argument
+if [ -z "$1" ]; then
+  echo "Usage: $0 <docker_tag>"
+  exit 1
+fi
+DOCKER_TAG="$1"
+echo "Using DOCKER_TAG: $DOCKER_TAG"
 
 # See if jetson-containers is installed
 if command -v jetson-containers >/dev/null 2>&1
@@ -13,6 +14,11 @@ then
     jetson-containers run $DOCKER_TAG
 else
     echo "jetson-containers could not be found"
+    # Create a timestamped docker container name using DOCKER_BASE_NAME
+    TIMESTAMP=$(date +"%Y%m%d-%H%M%S")
+    DOCKER_CONTAINER_NAME="${DOCKER_BASE_NAME}_${TIMESTAMP}"
+    echo "Docker container name: $DOCKER_CONTAINER_NAME"
+
     # use docker directly
     docker run \
         --runtime nvidia \
@@ -45,11 +51,11 @@ else
         --device /dev/hidraw2 \
         --device /dev/hidraw1 \
         --device /dev/hidraw0 \
-        --device /dev/video0:/dev/video0 \
-        --device /dev/video1:/dev/video1 \
+        --device /dev/video0 \
         --device /dev/ttyACM0 \
         --device /dev/ttyACM1 \
         --device /dev/ttyUSB0 \
+        --device /dev/ttyUSB1 \
         --name $DOCKER_CONTAINER_NAME \
         $DOCKER_TAG
 fi
