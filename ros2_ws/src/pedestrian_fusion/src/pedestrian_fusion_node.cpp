@@ -1215,52 +1215,32 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
+        camera_point.header.frame_id = "camera_link";
+        camera_point.header.stamp = this->now();
 
-        try
-        {
-            std::string target_frame = "base_link";
-            std::string source_frame = "camera_link";
+        // Convert pixel coordinates to camera coordinates
+        double pixel_x = detection.bbox.center.position.x;
+        double pixel_y = detection.bbox.center.position.y;
 
-            RCLCPP_INFO(this->get_logger(), "DEBUG: transform lookup - source: '%s', target: '%s'", source_frame.c_str(), target_frame.c_str());
+        // Convert pixel coordinates to normalized coordinates
+        double norm_x = (pixel_x - cx_) / fx_;
+        double norm_y = (pixel_y - cy_) / fy_;
 
-            if (source_frame.empty())
-            {
-                RCLCPP_ERROR(this->get_logger(), "ERROR: Source frame is empty");
-                return point;
-            }
+        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+        camera_point.point.x = estimated_distance;           // Forward = positive X
+        camera_point.point.y = -norm_x * estimated_distance; // Left = positive Y (negative because right in image = negative Y)
+        camera_point.point.z = -norm_y * estimated_distance; // Up = positive Z (negative because down in image = negative Z)
 
-            if (target_frame.empty())
-            {
-                RCLCPP_ERROR(this->get_logger(), "ERROR: Target frame is empty");
-                return point;
-            }
-            camera_point.header.frame_id = "camera_link";
-            camera_point.header.stamp = this->now();
-    
-            // Convert pixel coordinates to camera coordinates
-            double pixel_x = detection.bbox.center.position.x;
-            double pixel_y = detection.bbox.center.position.y;
-    
-            // Convert pixel coordinates to normalized coordinates
-            double norm_x = (pixel_x - cx_) / fx_;
-            double norm_y = (pixel_y - cy_) / fy_;
-    
-            // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
-            camera_point.point.x = estimated_distance;           // Forward = positive X
-            camera_point.point.y = -norm_x * estimated_distance; // Left = positive Y (negative because right in image = negative Y)
-            camera_point.point.z = -norm_y * estimated_distance; // Up = positive Z (negative because down in image = negative Z)
-    
-            // Transform to base_link frame
-            geometry_msgs::msg::PointStamped base_link_point;
-            tf2::doTransform(camera_point, base_link_point, transform_stamped);
-    
-            point = base_link_point.point;
-    
-            RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
-                        pixel_x, pixel_y, norm_x, norm_y,
-                        camera_point.point.x, camera_point.point.y, camera_point.point.z,
-                        point.x, point.y, point.z);
-        }
+        // Transform to base_link frame
+        geometry_msgs::msg::PointStamped base_link_point;
+        tf2::doTransform(camera_point, base_link_point, transform_stamped);
+
+        point = base_link_point.point;
+
+        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
+                    pixel_x, pixel_y, norm_x, norm_y,
+                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
+                    point.x, point.y, point.z);
     }
     catch (tf2::TransformException &ex)
     {
