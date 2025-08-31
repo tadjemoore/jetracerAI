@@ -744,7 +744,7 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    RCLCPP_DEBUG(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
+    RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
 
     try
     {
@@ -824,7 +824,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
     // Run DBSCAN clustering
     std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
 
-    RCLCPP_DEBUG(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
+    RCLCPP_INFO(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
 
     // Process each cluster
     for (const auto &cluster_indices : clusters)
@@ -844,7 +844,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
         {
             geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
             leg_centroids.push_back(centroid);
-            RCLCPP_DEBUG(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
+            RCLCPP_INFO(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
                          centroid.x, centroid.y, cluster_points.size());
         }
     }
