@@ -4,13 +4,13 @@
 #include <limits>
 
 PedestrianAvoidance::PedestrianAvoidance()
-    : safe_distance_(3.0), // Safe distance in meters
-      emergency_distance_(1.0), // Emergency distance in meters 
-      max_deceleration_(6.0), // Maximum deceleration in m/s^2
+    : safe_distance_(3.0),          // Safe distance in meters
+      emergency_distance_(1.0),     // Emergency distance in meters
+      max_deceleration_(6.0),       // Maximum deceleration in m/s^2
       lateral_avoidance_gain_(0.5), // Gain for lateral avoidance
-      prediction_horizon_(3.0), // Prediction horizon in seconds
-      vehicle_width_(0.1922), // Vehicle width in meters
-      vehicle_length_(0.2429) // Vehicle length in meters
+      prediction_horizon_(3.0),     // Prediction horizon in seconds
+      vehicle_width_(0.1922),       // Vehicle width in meters
+      vehicle_length_(0.2429)       // Vehicle length in meters
 {
 }
 
@@ -24,19 +24,18 @@ void PedestrianAvoidance::setParameters(double safe_distance, double emergency_d
 }
 
 geometry_msgs::msg::Twist PedestrianAvoidance::computeAvoidanceCommand(
-    const VehicleState& vehicle_state,
-    const geometry_msgs::msg::Twist& desired_cmd,
-    const std::vector<AvoidanceZone>& pedestrian_zones)
+    const VehicleState &vehicle_state,
+    const geometry_msgs::msg::Twist &desired_cmd,
+    const std::vector<AvoidanceZone> &pedestrian_zones)
 {
     // Starts desired command
     geometry_msgs::msg::Twist avoidance_cmd = desired_cmd;
 
     // Apply emergency stop if needed
-    if (isEmergencyStop(vehicle_state, pedestrian_zones, logger))
+    if (isEmergencyStop(vehicle_state, pedestrian_zones))
     {
         avoidance_cmd.linear.x = 0.0;
         avoidance_cmd.angular.z = 0.0;
-        std::cout << "EMERGENCY STOP APPLIED!" << std::endl;
         return avoidance_cmd;
     }
 
@@ -53,7 +52,7 @@ bool PedestrianAvoidance::isEmergencyStop(
     const VehicleState &vehicle_state,
     const std::vector<AvoidanceZone> &pedestrian_zones)
 {
-    for (const auto& zone : pedestrian_zones)
+    for (const auto &zone : pedestrian_zones)
     {
         double distance = std::sqrt(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
@@ -62,7 +61,7 @@ bool PedestrianAvoidance::isEmergencyStop(
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))
         {
-            std::cout << "EMERGENCY STOP TRIGGERED: " << distance << " m" << std::endl;
+            std::cout << "[pedestrian_avoidance] EMERGENCY STOP TRIGGERED: " << distance << " m" << std::endl;
             return true; // Emergency stop required
         }
     }
@@ -70,15 +69,15 @@ bool PedestrianAvoidance::isEmergencyStop(
 }
 
 geometry_msgs::msg::Twist PedestrianAvoidance::applyLongitudinalAvoidance(
-    const VehicleState& vehicle_state,
-    const geometry_msgs::msg::Twist& desired_cmd,
-    const std::vector<AvoidanceZone>& zones)
+    const VehicleState &vehicle_state,
+    const geometry_msgs::msg::Twist &desired_cmd,
+    const std::vector<AvoidanceZone> &zones)
 {
     geometry_msgs::msg::Twist cmd = desired_cmd;
     double min_ttc = std::numeric_limits<double>::max();
 
     // Find minimum time-to-collision (TTC)
-    for (const auto& zone : zones)
+    for (const auto &zone : zones)
     {
         if (isInVehiclePath(vehicle_state, zone))
         {
@@ -94,10 +93,10 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLongitudinalAvoidance(
         cmd.linear.x *= speed_factor;
 
         // Additional deceleration for very close pedestrians
-        if (min_ttc<2.0)
+        if (min_ttc < 2.0)
         {
             double decel = std::min(max_deceleration_,
-            (safe_distance_ - min_ttc * vehicle_state.speed) / min_ttc);
+                                    (safe_distance_ - min_ttc * vehicle_state.speed) / min_ttc);
 
             cmd.linear.x = std::max(0.0, cmd.linear.x - decel);
         }
@@ -107,15 +106,15 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLongitudinalAvoidance(
 }
 
 geometry_msgs::msg::Twist PedestrianAvoidance::applyLateralAvoidance(
-    const VehicleState& vehicle_state,
-    const geometry_msgs::msg::Twist& cmd,
-    const std::vector<AvoidanceZone>& zones)
+    const VehicleState &vehicle_state,
+    const geometry_msgs::msg::Twist &cmd,
+    const std::vector<AvoidanceZone> &zones)
 {
     geometry_msgs::msg::Twist avoidance_cmd = cmd;
     double total_lateral_force = 0.0;
 
     // Calculate repulsive forces from all pedestrians
-    for (const auto& zone : zones)
+    for (const auto &zone : zones)
     {
         double force = calculateRepulsiveForce(vehicle_state.position, zone);
 
@@ -131,7 +130,7 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLateralAvoidance(
     double angular_adjustment = lateral_avoidance_gain_ * total_lateral_force;
 
     // Limit angular velocity
-    const double max_angular_vel =1.0; // rad/s
+    const double max_angular_vel = 1.0; // rad/s
     angular_adjustment = std::max(-max_angular_vel, std::min(max_angular_vel, angular_adjustment));
 
     avoidance_cmd.angular.z += angular_adjustment;
@@ -140,8 +139,8 @@ geometry_msgs::msg::Twist PedestrianAvoidance::applyLateralAvoidance(
 }
 
 double PedestrianAvoidance::calculateRepulsiveForce(
-    const geometry_msgs::msg::Point& vehicle_pos,
-    const AvoidanceZone& zone)
+    const geometry_msgs::msg::Point &vehicle_pos,
+    const AvoidanceZone &zone)
 {
     double distance = std::sqrt(
         std::pow(vehicle_pos.x - zone.center.x, 2) +
@@ -157,8 +156,8 @@ double PedestrianAvoidance::calculateRepulsiveForce(
 }
 
 double PedestrianAvoidance::calculateTimeToCollision(
-    const VehicleState& vehicle_state,
-    const AvoidanceZone& zone)
+    const VehicleState &vehicle_state,
+    const AvoidanceZone &zone)
 {
     // Relative position and velocity
     double rel_x = zone.center.x - vehicle_state.position.x;
@@ -176,14 +175,14 @@ double PedestrianAvoidance::calculateTimeToCollision(
         return std::numeric_limits<double>::max(); // no relative motion
     }
 
-    double discriminant = b*b-4*a*c;
+    double discriminant = b * b - 4 * a * c;
     if (discriminant < 0)
     {
         return std::numeric_limits<double>::max(); // no collision
     }
 
-    double t1 = (-b - std::sqrt(discriminant)) / (2*a);
-    double t2 = (-b + std::sqrt(discriminant)) / (2*a);
+    double t1 = (-b - std::sqrt(discriminant)) / (2 * a);
+    double t2 = (-b + std::sqrt(discriminant)) / (2 * a);
 
     // Return smaller positive time
     if (t1 > 0 && t2 > 0)
@@ -197,15 +196,16 @@ double PedestrianAvoidance::calculateTimeToCollision(
     else if (t2 > 0)
     {
         return t2;
-    } else
+    }
+    else
     {
         return std::numeric_limits<double>::max(); // both times negative
     }
 }
 
 bool PedestrianAvoidance::isInVehiclePath(
-    const VehicleState& vehicle_state,
-    const AvoidanceZone& zone,
+    const VehicleState &vehicle_state,
+    const AvoidanceZone &zone,
     double path_width)
 {
     // Transform pedestrian position to vehicle coordinate frame
@@ -223,8 +223,8 @@ bool PedestrianAvoidance::isInVehiclePath(
 }
 
 std::vector<geometry_msgs::msg::Point> PedestrianAvoidance::predictVehicleTrajectory(
-    const VehicleState& vehicle_state,
-    const geometry_msgs::msg::Twist& cmd,
+    const VehicleState &vehicle_state,
+    const geometry_msgs::msg::Twist &cmd,
     double prediciton_time,
     double time_step)
 {
@@ -236,7 +236,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianAvoidance::predictVehicleTrajec
     double v = cmd.linear.x;
     double omega = cmd.angular.z;
 
-    for (double t = 0; t<= prediciton_time; t += time_step)
+    for (double t = 0; t <= prediciton_time; t += time_step)
     {
         geometry_msgs::msg::Point point;
         point.x = x;
@@ -254,17 +254,17 @@ std::vector<geometry_msgs::msg::Point> PedestrianAvoidance::predictVehicleTrajec
 }
 
 bool PedestrianAvoidance::checkTrajectoryCollision(
-    const std::vector<geometry_msgs::msg::Point>& trajectory,
-    const std::vector<AvoidanceZone>& pedestrian_zones,
-    double& collision_time)
+    const std::vector<geometry_msgs::msg::Point> &trajectory,
+    const std::vector<AvoidanceZone> &pedestrian_zones,
+    double &collision_time)
 {
     collision_time = std::numeric_limits<double>::max();
 
-    for(size_t i = 0; i < trajectory.size(); ++i)
+    for (size_t i = 0; i < trajectory.size(); ++i)
     {
-        const auto& point = trajectory[i];
+        const auto &point = trajectory[i];
 
-        for (const auto& zone : pedestrian_zones)
+        for (const auto &zone : pedestrian_zones)
         {
             double distance = std::sqrt(
                 std::pow(point.x - zone.center.x, 2) +
@@ -272,7 +272,7 @@ bool PedestrianAvoidance::checkTrajectoryCollision(
             if (distance < (zone.radius + vehicle_width_ / 2.0))
             {
                 collision_time = i * 0.1; // Assuming time step of 0.1s
-                return true; // Collision detected
+                return true;              // Collision detected
             }
         }
     }
@@ -280,8 +280,8 @@ bool PedestrianAvoidance::checkTrajectoryCollision(
 }
 
 visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMarkers(
-    const std::vector<AvoidanceZone>& zones,
-    const std::vector<geometry_msgs::msg::Point>& trajectory)
+    const std::vector<AvoidanceZone> &zones,
+    const std::vector<geometry_msgs::msg::Point> &trajectory)
 {
     visualization_msgs::msg::MarkerArray markers;
 
@@ -304,7 +304,7 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
         marker.scale.z = 0.1;
 
         marker.color.r = zones[i].urgency;
-        marker.color.g = 1.0 - zones[i].urgency;    
+        marker.color.g = 1.0 - zones[i].urgency;
         marker.color.b = 0.0;
         marker.color.a = 0.5; // Set transparency
 
@@ -328,7 +328,7 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
         traj_marker.color.b = 1.0;
         traj_marker.color.a = 1.0; // Opaque
 
-        for (const auto& point : trajectory)
+        for (const auto &point : trajectory)
         {
             traj_marker.points.push_back(point);
         }
