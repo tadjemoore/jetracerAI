@@ -61,7 +61,7 @@ bool PedestrianAvoidance::isEmergencyStop(
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))
         {
-            RCLCPP_WARN(
+            RCLCPP_INFO(
                 rclcpp::get_logger("PedestrianAvoidance"),
                 "EMERGENCY STOP TRIGGERED: %.2f m", distance);
             return true; // Emergency stop required
