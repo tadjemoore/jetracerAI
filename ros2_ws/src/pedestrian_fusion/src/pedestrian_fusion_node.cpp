@@ -2048,7 +2048,7 @@ void PedestrianFusionNode::navigate_to_next_waypoint()
     }
 
     auto& target_waypoint = waypoints_[current_waypoint_index_];
-    RCLCPP_INFO(this->get_logger(), "Navigating to waypoint %d at (%.2f, %.2f)", current_waypoint_index_, target_waypoint.pose.position.x, target_waypoint.pose.position.y);
+    RCLCPP_INFO(this->get_logger(), "Navigating to waypoint %zu at (%.2f, %.2f)", current_waypoint_index_, target_waypoint.pose.position.x, target_waypoint.pose.position.y);
 
     // Send goal to navigation stack
     navigate_to_waypoint(target_waypoint);

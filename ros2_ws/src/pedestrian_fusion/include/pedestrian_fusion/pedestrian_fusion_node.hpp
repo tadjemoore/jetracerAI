@@ -114,9 +114,9 @@ private:
     cv::Point2f project_to_image(const geometry_msgs::msg::Point &world_point);
 
     // Waypoint navigation methods
-    void waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr msg);
-    void waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr msg);
-    void nav_status_callback(const action_msgs::msg::GoalStatusArray::ConstSharedPtr msg);
+    void waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr& msg);
+    void waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr& msg);
+    void nav_status_callback(const action_msgs::msg::GoalStatusArray::ConstSharedPtr& msg);
     void start_waypoint_navigation();
     void navigate_to_next_waypoint();
     void navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint);
