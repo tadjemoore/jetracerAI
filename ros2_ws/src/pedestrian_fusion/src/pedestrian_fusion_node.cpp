@@ -1896,8 +1896,8 @@ void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamp
     waypoints_.clear();
     waypoints_.push_back(corrected_waypoint);
     current_waypoint_index_ = 0;
-    
-    if (!start_waypoint_navigation_active_)
+
+    if (!waypoint_nav_active_)
     {
         RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation");
         start_waypoint_navigation();
