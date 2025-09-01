@@ -10,7 +10,6 @@ def generate_launch_description():
     map_file = '/Car/ros2_ws/maps/office_map.yaml'
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
-        # FIRST: All static transforms
 
         # Static TF: base_link -> laser_frame
         Node(
@@ -152,14 +151,6 @@ def generate_launch_description():
         ),
 
         Node(
-            package='nav2_amcl',
-            executable='amcl',
-            name='amcl',
-            output='screen',
-            parameters=[nav2_params_file]
-        ),
-
-        Node(
             package='nav2_map_server',
             executable='map_server',
             name='map_server',
@@ -168,6 +159,14 @@ def generate_launch_description():
                 'yaml_filename': map_file,
                 'use_sim_time': False
             }]
+        ),
+
+        Node(
+            package='nav2_amcl',
+            executable='amcl',
+            name='amcl',
+            output='screen',
+            parameters=[nav2_params_file]
         ),
 
         Node(
