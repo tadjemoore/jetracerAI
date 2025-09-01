@@ -50,8 +50,6 @@
 #include <std_msgs/msg/string.hpp>
 #include <action_msgs/msg/goal_status_array.hpp>
 
-// #include "pedestrian_fusion/coco_classes.hpp"
-
 // Step 1: Add minimal TensorRT logger
 class TrtLogger : public nvinfer1::ILogger
 {
@@ -118,12 +116,15 @@ private:
     // Waypoint navigation methods
     void waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr msg);
     void waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr msg);
-    void nav_status_call_back(const action_msgs::msg::GoalStatusArray::ConstSharedPtr msg);
+    void nav_status_callback(const action_msgs::msg::GoalStatusArray::ConstSharedPtr msg);
     void start_waypoint_navigation();
     void navigate_to_next_waypoint();
+    void navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint);
     void cancel_navigation();
     bool is_goal_reached();
     void waypoint_timer_callback();
+    void publish_nav_status(const std::string& status);
+    void publish_waypoint_path();
 
     // Camera intrinsics
     double fx_, fy_, cx_, cy_;
@@ -193,7 +194,7 @@ private:
         double last_update_time;
         bool ekf_initialized;
 
-        FusedDetection() : last_update_time(0.0), ekf_initialized(false) {} // Fixed initialization order
+        FusedDetection() : last_update_time(0.0), ekf_initialized(false) {}
     };
     std::vector<FusedDetection> fused_detections_;
 
@@ -207,7 +208,7 @@ private:
     int next_track_id_;
     double track_timeout_; // Time before track is considered lost
 
-    // Step 6: Add essential TensorRT variables for inference
+    // TensorRT variables for inference
     nvinfer1::IRuntime *runtime_;
     nvinfer1::ICudaEngine *engine_;
     nvinfer1::IExecutionContext *context_;
@@ -226,7 +227,7 @@ private:
     int input_width_;
     int input_height_;
 
-    // Keep inference thresholds simple for now
+    // Inference thresholds
     float confidence_threshold_;
     float nms_threshold_;
 
@@ -243,8 +244,4 @@ private:
     rclcpp::TimerBase::SharedPtr waypoint_timer_;
 
     void avoidance_timer_callback();
-    void navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint);
-    void navigate_to_next_waypoint();
-    void cancel_navigation();
-    void start_waypoint_navigation();
 };
