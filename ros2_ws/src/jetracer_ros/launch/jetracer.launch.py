@@ -115,6 +115,21 @@ def generate_launch_description():
             }]
         ),
 
+        # RPLidar Node
+        Node(
+            package="rplidar_ros",
+            executable="rplidar_node",
+            name="rplidar",
+            parameters=[{
+                'serial_port': '/dev/ttyACM1',
+                'serial_baudrate': 115200,
+                'frame_id': 'laser_frame',  # Changed from 'laser' to 'laser_frame'
+                'inverted': False,
+                'angle_compensate': True
+            }],
+            output="screen"
+        ),
+
         # EKF and navigation nodes
         Node(
             package="robot_localization",
@@ -157,21 +172,6 @@ def generate_launch_description():
             parameters=[nav2_params_file]
         ),
 
-        # RPLidar Node
-        Node(
-            package="rplidar_ros",
-            executable="rplidar_node",
-            name="rplidar",
-            parameters=[{
-                'serial_port': '/dev/ttyACM1',
-                'serial_baudrate': 115200,
-                'frame_id': 'laser_frame',  # Changed from 'laser' to 'laser_frame'
-                'inverted': False,
-                'angle_compensate': True
-            }],
-            output="screen"
-        ),
-
         Node(
             package='nav2_map_server',
             executable='map_server',
@@ -184,6 +184,46 @@ def generate_launch_description():
         ),
 
         Node(
+            package='nav2_controller',
+            executable='controller_server',
+            name='controller_server',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
+
+        Node(
+            package='nav2_planner',
+            executable='planner_server',
+            name='planner_server',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
+
+        Node(
+            package='nav2_behaviors',
+            executable='behavior_server',
+            name='behavior_server',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
+
+        Node(
+            package='nav2_bt_navigator',
+            executable='bt_navigator',
+            name='bt_navigator',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
+
+        Node(
+            package='nav2_waypoint_follower',
+            executable='waypoint_follower',
+            name='waypoint_follower',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
+
+        Node(
             package='nav2_lifecycle_manager',
             executable='lifecycle_manager',
             name='lifecycle_manager_navigation',
@@ -191,7 +231,15 @@ def generate_launch_description():
             parameters=[{
                 'use_sim_time': False,
                 'autostart': True,
-                'node_names': ['map_server', 'amcl']
+                'node_names': [
+                    'map_server',
+                    'amcl',
+                    'planner_server',
+                    'controller_server',
+                    'behavior_server',
+                    'bt_navigator',
+                    'waypoint_follower'
+                ]
             }]
         ),
 

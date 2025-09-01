@@ -156,7 +156,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     waypoint_timer_ = this->create_wall_timer(
         1000ms, std::bind(&PedestrianFusionNode::waypoint_timer_callback, this));
     RCLCPP_INFO(this->get_logger(), "Waypoint timer initialized");
-    RCLCPP_INFOR(this->get_logger(), "Send waypoints to /waypoint or /waypoint_peth topics");
+    RCLCPP_INFO(this->get_logger(), "Send waypoints to /waypoint or /waypoint_path topics");
 
     // RCLCPP_INFO(this->get_logger(), "Subscribed to topics:");
     // RCLCPP_INFO(this->get_logger(), "  - /image_raw (camera images)");
@@ -1865,6 +1865,14 @@ void PedestrianFusionNode::avoidance_timer_callback()
     // Check for emergency stop
     bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
 
+    // If emergency stop is triggered during waypoint, pause navigation until clear again
+    if (emergency && waypoint_nav_active_)
+    {
+        RCLCPP_WARN(this->get_logger(), "Emergency stop triggered, pausing waypoint navigation");
+        nav_commander_->cancelTask();
+        publish_nav_status("EMERGENCY_STOP");
+    }
+
     // Publish emergency status
     std_msgs::msg::Bool emergency_msg;
     emergency_msg.data = emergency;
@@ -1877,6 +1885,173 @@ void PedestrianFusionNode::avoidance_timer_callback()
 
     RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Linear: %.2f, Angular: %.2f",
                  avoidance_zones.size(), emergency ? "YES" : "NO", safe_cmd.linear.x, safe_cmd.angular.z);
+}
+
+void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received waypoint at (%.2f, %.2f)", msg->pose.position.x, msg->pose.position.y);
+
+    // Waypoint list
+    waypoints_.push_back(*msg);
+
+    // If not navigating, navigate
+    if (!waypoint_nav_active_)
+    {
+        start_waypoint_navigation();
+    }
+
+    publish_waypoint_path();
+}
+
+void PedestrianFusionNode::waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr &msg)
+{
+    RCLCPP_INFO(this->get_logger(), "Received waypoint path with %zu poses", msg->poses.size());
+
+    // Clear existing waypoints and add new ones
+    waypoints_.clear();
+    waypoints_ = msg->poses;
+    current_waypoint_index_ = 0;
+
+    // start navigation if theres waypoints
+    if (!waypoints_.empty())
+    {
+        start_waypoint_navigation();
+    }
+
+    publish_waypoint_path();
+}
+
+void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatusArray::ConstSharedPtr &msg)
+{
+    if (msg->status_list.empty() || !waypoint_nav_active_)
+    {
+        return;
+    }
+
+    auto status = msg->status_list.back().status;
+    
+    switch (status)
+    {
+    case action_msgs::msg::GoalStatus::STATUS_SUCCEEDED:
+        RCLCPP_INFO(this->get_logger(), "Waypoint %d reached", current_waypoint_index_);
+        current_waypoint_index_++;
+
+        if(current_waypoint_index_ < waypoints_.size())
+        {
+            navigate_to_next_waypoint();
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "All waypoints reached");
+            waypoint_nav_active_ = false;
+            publish_nav_status("COMPLETED");
+        }
+        break;
+    
+    case action_msgs::msg::GoalStatus::STATUS_ABORTED:
+        RCLCPP_WARN(this->get_logger(), "Navigation to waypoint %d aborted", current_waypoint_index_);
+        publish_nav_status("ABORTED");
+        break;
+    
+    case action_msgs::msg::GoalStatus::STATUS_CANCELED:
+        RCLCPP_WARN(this->get_logger(), "Navigation to waypoint %d canceled", current_waypoint_index_);
+        waypoint_nav_active_ = false;
+        publish_nav_status("CANCELED");
+        break;
+
+    case action_msgs::msg::GoalStatus::STATUS_EXECUTING:
+        publish_nav_status("NAVIGATING");
+        break;
+    }
+}
+
+void PedestrianFusionNode::start_waypoint_navigation()
+{
+    if (waypoints_.empty())
+    {
+        RCLCPP_WARN(this->get_logger(), "No waypoints to navigate to");
+        return;
+    }
+
+    RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation with %zu waypoints", waypoints_.size());
+
+    waypoint_nav_active_ = true;
+    current_waypoint_index_ = 0;
+    navigate_to_next_waypoint();
+}
+
+void PedestrianFusionNode::navigate_to_next_waypoint()
+{
+    if (current_waypoint_index_ >= waypoints_.size())
+    {
+        RCLCPP_INFO(this->get_logger(), "No more waypoints to navigate to");
+        waypoint_nav_active_ = false;
+        return;
+    }
+
+    auto& target_waypoint = waypoints_[current_waypoint_index_];
+    RCLCPP_INFO(this->get_logger(), "Navigating to waypoint %d at (%.2f, %.2f)", current_waypoint_index_, target_waypoint.pose.position.x, target_waypoint.pose.position.y);
+
+    // Send goal to navigation stack
+    nav_commander_->goToPose(target_waypoint);
+    last_waypoint_time_ = this->now();
+    publish_nav_status("NAVIGATING_TO_WAYPOINT_" + std::to_string(current_waypoint_index_));
+}
+
+void PedestrianFusionNode::cancel_navigation()
+{
+    RCLCPP_INFO(this->get_logger(), "Cancelling current navigation goal");
+
+    nav_commander_->cancelTask();
+    waypoint_nav_active_ = false;
+
+    publish_nav_status("CANCELED");
+}
+
+void PedestrianFusionNode::waypoint_timer_callback()
+{
+    if (!waypoint_nav_active_)
+    {
+        return;
+    }
+
+    // Check for timeout (e.g., 120 seconds without reaching waypoint)
+    auto current_time = this->now();
+    auto elapsed = (current_time - last_waypoint_time_).seconds();
+
+    if (elapsed > 300.0) // 5 minutes timeout
+    {
+        RCLCPP_WARN(this->get_logger(), "Waypoint navigation timeout, cancelling navigation");
+        cancel_navigation();
+        return;
+    }
+
+    // Publish navigation status
+    if(waypoint_nav_active_)
+    {
+        std::string status_msg = "NAVIGATING: Waypoint " + std::to_string(current_waypoint_index_) + " of " + std::to_string(waypoints_.size()) + " (Elapsed: " + std::to_string(static_cast<int>(elapsed)) + "s)";
+        publish_nav_status(status_msg);
+    }
+}
+
+void PedestrianFusionNode::publish_nav_status(const std::string &status)
+{
+    std_msgs::msg::String status_msg;
+    status_msg.data = status;
+    nav_status_pub_->publish(status_msg);
+
+    RCLCPP_INFO(this->get_logger(), "Navigation Status: %s", status.c_str());
+}
+
+void PedestrianFusionNode::publish_waypoint_path()
+{
+    nav_msgs::msg::Path path_msg;
+    path_msg.header.frame_id = "map";
+    path_msg.header.stamp = this->now();
+
+    path_msg.poses = waypoints_;
+
+    waypoint_path_pub_->publish(path_msg);
 }
 
 int main(int argc, char **argv)
