@@ -74,7 +74,7 @@ def generate_launch_description():
         arguments=["0","0","0","0","0","0","base_footprint","base_link"],
         output="screen"
     )
-
+    nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         pedestrian_fusion_node,
         usb_camera_node,
@@ -83,5 +83,12 @@ def generate_launch_description():
         tf2_camera_node,
         tf2_map_node,
         tf2_base_node,
+        Node(
+            package='nav2_amcl',
+            executable='amcl',
+            name='amcl',
+            output='screen',
+            parameters=[nav2_params_file]
+        ),
         # Now using both camera and LiDAR for sensor fusion
     ])
