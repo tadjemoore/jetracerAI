@@ -1966,12 +1966,23 @@ void PedestrianFusionNode::waypoint_path_callback(const nav_msgs::msg::Path::Con
 
 void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatusArray::ConstSharedPtr &msg)
 {
+    RCLCPP_INFO(this->get_logger(), "=== NAV STATUS CALLBACK ===");
+    RCLCPP_INFO(this->get_logger(), "Received status array with %zu goals", msg->status_list.size());
+    RCLCPP_INFO(this->get_logger(), "Current waypoint_nav_active_: %s", waypoint_nav_active_ ? "true" : "false");
     if (msg->status_list.empty() || !waypoint_nav_active_)
     {
+        RCLCPP_WARN(this->get_logger(), "Empty status list received");
+        return;
+    }
+
+    if (!waypoint_nav_active_)
+    {
+        RCLCPP_INFO(this->get_logger(), "Waypoint navigation not active, ignoring status");
         return;
     }
 
     auto status = msg->status_list.back().status;
+    RCLCPP_INFO(this->get_logger(), "Navigation status: %d", status);
     
     switch (status)
     {
