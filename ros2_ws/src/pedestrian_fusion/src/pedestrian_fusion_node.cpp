@@ -1246,47 +1246,6 @@ void PedestrianFusionNode::associate_detections()
         fused_detections_.end());
 
     // RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
-
-    // Fallback: Create tracks for unmatched LiDAR detections
-    // for (const auto& lidar_point_raw : current_lidar_detections_)
-    // {
-    //     geometry_msgs::msg::Point lidar_point = transform_lidar_to_base_link(lidar_point_raw);
-    //     lidar_point.z = 0.0;
-
-    //     // Check if this LiDAR point is close to any existing track
-    //     bool matched = false;
-    //     for (const auto& track : fused_detections_)
-    //     {
-    //         double distance = calculate_distance_2d(track.pose.position, lidar_point);
-    //         if (distance < association_threshold_) // 50cm threshold
-    //         {
-    //             matched = true;
-    //             break;
-    //         }
-    //     }
-
-    //     if (!matched)
-    //     {
-    //         // Create new track for this LiDAR detection
-    //         FusedDetection new_track;
-    //         new_track.track_id = next_track_id_++;
-    //         new_track.has_camera_detection = false;
-    //         new_track.has_lidar_detection = true;
-    //         new_track.confidence = 0.5f; // Default confidence for LiDAR-only
-    //         new_track.timestamp = this->now();
-    //         new_track.last_update_time = current_time;
-
-    //         new_track.ekf.initialize(lidar_point, new_track.last_update_time);
-    //         new_track.ekf_initialized = true;
-    //         new_track.pose.position = lidar_point;
-    //         new_track.velocity = geometry_msgs::msg::Vector3();
-
-    //         fused_detections_.push_back(new_track);
-
-    //         RCLCPP_DEBUG(this->get_logger(), "Created new track %d from unmatched LiDAR detection at (%.2f, %.2f)",
-    //                      new_track.track_id, lidar_point.x, lidar_point.y);
-    //     }
-    // }
 }
 
 // Transform camera detection to base_link coordinates using TF2
@@ -1926,17 +1885,19 @@ void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamp
     RCLCPP_INFO(this->get_logger(), "Current waypoint size: %zu", waypoints_.size());
     RCLCPP_INFO(this->get_logger(), "Current waypoint index: %d", current_waypoint_index_);
 
-    // Waypoint list
-    waypoints_.push_back(*msg);
-
-    RCLCPP_INFO(this->get_logger(), "Added waypoint. Total waypoints: %zu", waypoints_.size());
-
-    // If not navigating, navigate
-    if (!waypoint_nav_active_)
+    geometry_msgs::msg::PoseStamped corrected_waypoint = *msg;
+    if(corrected_waypoint.header.frame_id.empty())
     {
+        corrected_waypoint.header.frame_id = "map"; // Default to map frame if not specified
+        RCLCPP_WARN(this->get_logger(), "Waypoint frame_id was empty, defaulting to 'map'");
+    }
+    corrected_waypoint.header.stamp = this->now(); // Use current time
+
+    waypoints_.clear();
+    waypoints_.push_back(corrected_waypoint);
+    current_waypoint_index_ = 0;
         RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation");
         start_waypoint_navigation();
-    }
     else
     {
         RCLCPP_INFO(this->get_logger(), "Waypoint navigation already active, added to queue");
@@ -2062,16 +2023,29 @@ void PedestrianFusionNode::start_waypoint_navigation()
 
 void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint)
 {
+    RCLCPP_INFO(this->get_logger(), "=== NAVIGATE TO WAYPOINT ===");
+    RCLCPP_INFO(this->get_logger(), "Target: (%.2f, %.2f) in frame: %s", 
+                waypoint.pose.position.x, waypoint.pose.position.y, waypoint.header.frame_id.c_str());
+    
     if (!navigate_action_client_->action_server_is_ready())
     {
         RCLCPP_ERROR(this->get_logger(), "Navigation action server not available");
         return;
     }
     
-    RCLCPP_INFO(this->get_logger(), "Sending navigation goal to (%.2f, %.2f)", waypoint.pose.position.x, waypoint.pose.position.y);
+    // Ensure waypoint has proper frame_id and timestamp
+    geometry_msgs::msg::PoseStamped goal_waypoint = waypoint;
+    if (goal_waypoint.header.frame_id.empty()) {
+        goal_waypoint.header.frame_id = "map";
+        RCLCPP_WARN(this->get_logger(), "Goal had empty frame_id, setting to 'map'");
+    }
+    goal_waypoint.header.stamp = this->now();
+    
+    RCLCPP_INFO(this->get_logger(), "Sending navigation goal to (%.2f, %.2f) in frame: %s", 
+                goal_waypoint.pose.position.x, goal_waypoint.pose.position.y, goal_waypoint.header.frame_id.c_str());
 
     auto goal_msg = nav2_msgs::action::NavigateToPose::Goal();
-    goal_msg.pose = waypoint;
+    goal_msg.pose = goal_waypoint;
 
     auto send_goal_options = rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions();
 
@@ -2079,35 +2053,48 @@ void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseSt
         if (!goal_handle)
         {
             RCLCPP_ERROR(this->get_logger(), "Navigation goal was rejected by server");
+            waypoint_nav_active_ = false;
+            publish_nav_status("GOAL_REJECTED");
         }
         else
         {
-            RCLCPP_INFO(this->get_logger(), "Navigation goal accepted by server, waiting for result");
+            RCLCPP_INFO(this->get_logger(), "Navigation goal accepted by server");
             current_goal_handle_ = goal_handle;
+            waypoint_nav_active_ = true; 
+            publish_nav_status("GOAL_ACCEPTED");
         }
     };
 
-    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult &result) {
-        switch (result.code)
+    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult & result) {
+        RCLCPP_INFO(this->get_logger(), "Navigation result received");
+        waypoint_nav_active_ = false;
+        current_goal_handle_.reset();
+        
+        switch(result.code)
         {
-        case rclcpp_action::ResultCode::SUCCEEDED:
-            RCLCPP_INFO(this->get_logger(), "Navigation succeeded");
-            break;
-        case rclcpp_action::ResultCode::ABORTED:
-            RCLCPP_ERROR(this->get_logger(), "Navigation was aborted");
-            break;
-        case rclcpp_action::ResultCode::CANCELED:
-            RCLCPP_WARN(this->get_logger(), "Navigation was canceled");
-            break;
-        default:
-            RCLCPP_ERROR(this->get_logger(), "Unknown result code");
-            break;
+            case rclcpp_action::ResultCode::SUCCEEDED:
+                RCLCPP_INFO(this->get_logger(), "Navigation succeeded!");
+                publish_nav_status("SUCCEEDED");
+                break;
+            case rclcpp_action::ResultCode::ABORTED:
+                RCLCPP_ERROR(this->get_logger(), "Navigation aborted");
+                publish_nav_status("ABORTED");
+                break;
+            case rclcpp_action::ResultCode::CANCELED:
+                RCLCPP_WARN(this->get_logger(), "Navigation canceled");
+                publish_nav_status("CANCELED");
+                break;
+            default:
+                RCLCPP_ERROR(this->get_logger(), "Unknown navigation result");
+                publish_nav_status("UNKNOWN");
+                break;
         }
     };
 
-    navigate_action_client_->async_send_goal(goal_msg, send_goal_options);
-    last_waypoint_time_ = this->now();
-    publish_nav_status("NAVIGATING_TO_WAYPOINT_" + std::to_string(current_waypoint_index_));
+    RCLCPP_INFO(this->get_logger(), "Sending goal to action server...");
+    auto goal_future = navigate_action_client_->async_send_goal(goal_msg, send_goal_options);
+    
+    RCLCPP_INFO(this->get_logger(), "=== NAVIGATE TO WAYPOINT COMPLETE ===");
 }
 
 void PedestrianFusionNode::navigate_to_next_waypoint()
@@ -2182,9 +2169,16 @@ void PedestrianFusionNode::publish_waypoint_path()
     path_msg.header.frame_id = "map";
     path_msg.header.stamp = this->now();
 
-    path_msg.poses = waypoints_;
+    for (const auto& waypoint : waypoints_)
+    {
+        geometry_msgs::msg::PoseStamped pose_stamped = waypoint;
+        pose_stamped.header.frame_id = "map";
+        pose_stamped.header.stamp = this->now();
+        path_msg.poses.push_back(pose_stamped);
+    }
 
     waypoint_path_pub_->publish(path_msg);
+    RCLCPP_INFO(this->get_logger(), "Published waypoint path with %zu waypoints", path_msg.poses.size());
 }
 
 int main(int argc, char **argv)
