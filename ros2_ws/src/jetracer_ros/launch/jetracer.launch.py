@@ -130,7 +130,7 @@ def generate_launch_description():
                 'base_link_frame': 'base_footprint',
                 'world_frame': 'odom',
                 'publish_tf': True,
-                'odom0': '/odom',
+                'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
