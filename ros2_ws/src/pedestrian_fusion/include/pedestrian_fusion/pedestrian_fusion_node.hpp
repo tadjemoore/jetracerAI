@@ -157,7 +157,7 @@ private:
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr waypoint_sub_;
     rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr waypoint_path_sub_;
     rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr nav_status_sub_;
-
+    
     // Publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
