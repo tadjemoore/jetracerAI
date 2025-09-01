@@ -154,7 +154,7 @@ private:
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr vehicle_pose_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr waypoint_sub_;
-    rclcpp::Subscription<nav_msgs::msg::Path>SharedPtr waypoint_path_sub_;
+    rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr waypoint_path_sub_;
     rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr nav_status_sub_;
 
     // Publishers
