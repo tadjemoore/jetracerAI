@@ -66,19 +66,6 @@ def generate_launch_description():
             output="screen"
         ),
 
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="map_to_base_footprint",
-            arguments=[
-                "--x", "0", "--y", "0", "--z", "0",
-                "--roll", "0", "--pitch", "0", "--yaw", "3.14159",
-                "--frame-id", "map",
-                "--child-frame-id", "base_footprint"
-            ],
-            output="screen"
-        ),
-
         # Hardware nodes
         Node(
             package="jetracer_ros",
@@ -143,7 +130,7 @@ def generate_launch_description():
                 'base_link_frame': 'base_footprint',
                 'world_frame': 'odom',
                 'publish_tf': True,
-                'odom0': '/odom_raw',
+                'odom0': '/odom',
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
