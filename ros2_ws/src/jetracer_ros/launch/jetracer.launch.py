@@ -10,7 +10,20 @@ def generate_launch_description():
     map_file = '/Car/ros2_ws/maps/office_map.yaml'
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
-
+        # Static TF: map -> odom
+        Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="map_to_odom",
+            arguments=[
+                "--x", "0", "--y", "0", "--z", "0",
+                "--roll", "0", "--pitch", "0", "--yaw", "0",
+                "--frame-id", "map",
+                "--child-frame-id", "odom"
+            ],
+            output="screen"
+        ),
+        
         # Static TF: base_link -> laser_frame
         Node(
             package="tf2_ros",
