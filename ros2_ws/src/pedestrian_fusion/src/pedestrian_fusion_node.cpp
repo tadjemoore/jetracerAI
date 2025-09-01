@@ -130,7 +130,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
         std::bind(&PedestrianFusionNode::waypoint_path_callback, this, std::placeholders::_1));
     nav_status_sub_ = this->create_subscription<action_msgs::msg::GoalStatusArray>(
         "/nav2_controller/status", 10,
-        std::bind(&PedestrianFusionNode::nav_status_call_back, this, std::placeholders::_1));
+        std::bind(&PedestrianFusionNode::nav_status_callback, this, std::placeholders::_1));
 
     // Detections publisher
     detections_pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("/detections", rclcpp::QoS(10));
@@ -1864,19 +1864,19 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto avoidance_zones = createAvoidanceZones();
 
     // Compute safe command
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones, this->get_logger());
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones); 
 
     // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);
 
     // Check for emergency stop
-    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones, this->get_logger());
+    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
 
     // If emergency stop is triggered during waypoint navigation, pause navigation
     if (emergency && waypoint_nav_active_)
     {
         RCLCPP_WARN(this->get_logger(), "Emergency stop triggered, pausing waypoint navigation");
-        cancel_navigation(); // Use our custom cancel method instead of nav_commander_->cancelTask()
+        cancel_navigation(); // Use custom cancel method instead of nav_commander_->cancelTask()
         publish_nav_status("EMERGENCY_STOP");
     }
 
@@ -1988,6 +1988,56 @@ void PedestrianFusionNode::start_waypoint_navigation()
     navigate_to_next_waypoint();
 }
 
+void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint)
+{
+    if (!navigate_action_client_->action_server_is_ready())
+    {
+        RCLCPP_ERROR(this->get_logger(), "Navigation action server not available");
+        return;
+    }
+    
+    RCLCPP_INFO(this->get_logger(), "Sending navigation goal to (%.2f, %.2f)", waypoint.pose.position.x, waypoint.pose.position.y);
+
+    auto goal_msg = nav2_msgs::action::NavigateToPose::Goal();
+    goal_msg.pose = waypoint;
+
+    auto send_goal_options = rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions();
+
+    send_goal_options.goal_response_callback = [this](NavigateGoalHandle::SharedPtr goal_handle) {
+        if (!goal_handle)
+        {
+            RCLCPP_ERROR(this->get_logger(), "Navigation goal was rejected by server");
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "Navigation goal accepted by server, waiting for result");
+            current_goal_handle_ = goal_handle;
+        }
+    };
+
+    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult &result) {
+        switch (result.code)
+        {
+        case rclcpp_action::ResultCode::SUCCEEDED:
+            RCLCPP_INFO(this->get_logger(), "Navigation succeeded");
+            break;
+        case rclcpp_action::ResultCode::ABORTED:
+            RCLCPP_ERROR(this->get_logger(), "Navigation was aborted");
+            break;
+        case rclcpp_action::ResultCode::CANCELED:
+            RCLCPP_WARN(this->get_logger(), "Navigation was canceled");
+            break;
+        default:
+            RCLCPP_ERROR(this->get_logger(), "Unknown result code");
+            break;
+        }
+    };
+
+    navigate_action_client_->async_send_goal(goal_msg, send_goal_options);
+    last_waypoint_time_ = this->now();
+    publish_nav_status("NAVIGATING_TO_WAYPOINT_" + std::to_string(current_waypoint_index_));
+}
+
 void PedestrianFusionNode::navigate_to_next_waypoint()
 {
     if (current_waypoint_index_ >= waypoints_.size())
@@ -2001,7 +2051,7 @@ void PedestrianFusionNode::navigate_to_next_waypoint()
     RCLCPP_INFO(this->get_logger(), "Navigating to waypoint %d at (%.2f, %.2f)", current_waypoint_index_, target_waypoint.pose.position.x, target_waypoint.pose.position.y);
 
     // Send goal to navigation stack
-    nav_commander_->goToPose(target_waypoint);
+    navigate_to_waypoint(target_waypoint);
     last_waypoint_time_ = this->now();
     publish_nav_status("NAVIGATING_TO_WAYPOINT_" + std::to_string(current_waypoint_index_));
 }
@@ -2010,9 +2060,12 @@ void PedestrianFusionNode::cancel_navigation()
 {
     RCLCPP_INFO(this->get_logger(), "Cancelling current navigation goal");
 
-    nav_commander_->cancelTask();
-    waypoint_nav_active_ = false;
+    if (current_goal_handle_)
+    {
+        navigate_action_client_->async_cancel_goal(current_goal_handle_);
+    }
 
+    waypoint_nav_active_ = false;
     publish_nav_status("CANCELED");
 }
 
