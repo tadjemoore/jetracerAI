@@ -8,7 +8,7 @@ import os
 
 def generate_launch_description():
     map_file = '/Car/ros2_ws/maps/office_map.yaml'
-    nav2_params_file = os.path.join(get_package_share_directory('jetracer_ros'), 'config', 'nav2_params.yaml')
+    nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         # FIRST: All static transforms
 
