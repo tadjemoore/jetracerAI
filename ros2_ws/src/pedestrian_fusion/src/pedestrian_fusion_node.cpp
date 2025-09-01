@@ -95,12 +95,34 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
         this, "navigate_to_pose");
     
     RCLCPP_INFO(this->get_logger(), "Waiting for navigation action server...");
+
+    auto check_action_server = [this]() {
+        if (navigate_action_client_->wait_for_action_server(std::chrono::seconds(5))) {
+            RCLCPP_INFO(this->get_logger(), "Navigation action server ready!");
+            return true;
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Navigation action server not available yet. Will retry when needed.");
+            return false;
+        }
+    };
     
-    // Check if action server is available (non-blocking)
-    if (!navigate_action_client_->wait_for_action_server(std::chrono::seconds(5))) {
-        RCLCPP_WARN(this->get_logger(), "Navigation action server not available yet. Will retry when needed.");
-    } else {
-        RCLCPP_INFO(this->get_logger(), "Navigation action server ready!");
+    // Try for 30 seconds
+    int atttemps=0;
+    while (attempts < 30 && !check_action_server())
+    {
+        RCLCPP_WARN(this->get_logger(), "Waiting for navigation action server... attempt %d", attempts++);
+        rclcpp::sleep_for(std::chrono::seconds(1));
+    }
+
+    if (attempts >= 30)
+    {
+        RCLCPP_ERROR(this->get_logger(), "Navigation action server not available after 30 seconds");
+    }
+    else
+    {
+        RCLCPP_INFO(this->get_logger(), "Navigation action server is available.");
     }
 
     // Subscribe to camera images for inference
@@ -129,7 +151,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
         "/waypoint_path", 10,
         std::bind(&PedestrianFusionNode::waypoint_path_callback, this, std::placeholders::_1));
     nav_status_sub_ = this->create_subscription<action_msgs::msg::GoalStatusArray>(
-        "/nav2_controller/status", 10,
+        "/navigate_to_pose/_action/status", 10,
         std::bind(&PedestrianFusionNode::nav_status_callback, this, std::placeholders::_1));
 
     // Detections publisher
@@ -149,7 +171,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // Waypoint navigation publishers
     nav_status_pub_ = this->create_publisher<std_msgs::msg::String>(
-        "/nav2_controllers/status", rclcpp::QoS(10));
+        "/nav_status", rclcpp::QoS(10));
     waypoint_path_pub_ = this->create_publisher<nav_msgs::msg::Path>(
         "/planned_waypoint_path", rclcpp::QoS(10));
 
@@ -1897,18 +1919,31 @@ void PedestrianFusionNode::avoidance_timer_callback()
 
 void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)
 {
+    RCLCPP_INFO(this->get_logger(), "===WAYPOINT CALLBACK===");
     RCLCPP_INFO(this->get_logger(), "Received waypoint at (%.2f, %.2f)", msg->pose.position.x, msg->pose.position.y);
+
+    RCLCPP_INFO(this->get_logger(), "Current waypoint nav active: %s", waypoint_nav_active_ ? "YES" : "NO");
+    RCLCPP_INFO(this->get_logger(), "Current waypoint size: %zu", waypoints_.size());
+    RCLCPP_INFO(this->get_logger(), "Current waypoint index: %d", current_waypoint_index_);
 
     // Waypoint list
     waypoints_.push_back(*msg);
 
+    RCLCPP_INFO(this->get_logger(), "Added waypoint. Total waypoints: %zu", waypoints_.size());
+
     // If not navigating, navigate
     if (!waypoint_nav_active_)
     {
+        RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation");
         start_waypoint_navigation();
+    }
+    else
+    {
+        RCLCPP_INFO(this->get_logger(), "Waypoint navigation already active, added to queue");
     }
 
     publish_waypoint_path();
+    RCLCPP_INFO(this->get_logger(), "===WAYPOINT CALLBACK COMPLETE===");
 }
 
 void PedestrianFusionNode::waypoint_path_callback(const nav_msgs::msg::Path::ConstSharedPtr &msg)
@@ -1975,6 +2010,7 @@ void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatu
 
 void PedestrianFusionNode::start_waypoint_navigation()
 {
+    RCLCPP_INFO(this->get_logger(), "=== START WAYPOINT NAVIGATION ===");
     if (waypoints_.empty())
     {
         RCLCPP_WARN(this->get_logger(), "No waypoints to navigate to");
@@ -1983,9 +2019,33 @@ void PedestrianFusionNode::start_waypoint_navigation()
 
     RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation with %zu waypoints", waypoints_.size());
 
+    // Check if action client is ready
+    if(!navigate_action_client_->action_server_is_ready())
+    {
+        RCLCPP_ERROR(this->get_logger(), "Navigation action server not available");
+
+        // Try to wait
+        if(navigate_action_client_->wait_for_action_server(std::chrono::seconds(10)))
+        {
+            RCLCPP_INFO(this->get_logger(), "Navigation action server is now available");
+        }
+        else
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to connect to navigation action server");
+        return;
+        }
+    }
+    else
+    {
+        RCLCPP_INFO(this->get_logger(), "Navigation action server is available");
+    }
+
     waypoint_nav_active_ = true;
     current_waypoint_index_ = 0;
+
+    RCLCPP_INFO(this->get_logger(), "Calling navigate_to_next_waypoint()");
     navigate_to_next_waypoint();
+    RCLCPP_INFO(this->get_logger(), "=== START WAYPOINT NAVIGATION COMPLETE ===");
 }
 
 void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint)
