@@ -70,11 +70,11 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     if (load_engine(engine_path))
     {
-        RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
+        //RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
     }
     else
     {
-        RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
+        //RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
     }
 
     // Camera intrinsics (example, replace with calibration)
@@ -395,13 +395,13 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         // RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
         for (int i = 0; i < input_dims.nbDims; ++i)
         {
-            RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
+            //RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
         }
 
         // RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
         for (int i = 0; i < output_dims.nbDims; ++i)
         {
-            RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
+            //RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
         }
 
         // Verify expected input format [1, 3, 640, 640]
@@ -409,7 +409,7 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         {
             input_width_ = input_dims.d[3];
             input_height_ = input_dims.d[2];
-            RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
+            //RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
         }
         else
         {
@@ -800,14 +800,14 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
         detections.push_back(detection);
     }
 
-    RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections",
-                total_above_threshold, person_count, detections.size());
+    // RCLCPP_INFO(this->get_logger(), "Post-processing complete: %d total above threshold, %d persons, %zu final detections",
+    //             total_above_threshold, person_count, detections.size());
 }
 
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
+    //RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
 
     try
     {
@@ -887,7 +887,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
     // Run DBSCAN clustering
     std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
 
-    RCLCPP_INFO(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
+    //RCLCPP_INFO(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
 
     // Process each cluster
     for (const auto &cluster_indices : clusters)
@@ -907,8 +907,8 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
         {
             geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
             leg_centroids.push_back(centroid);
-            RCLCPP_INFO(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
-                         centroid.x, centroid.y, cluster_points.size());
+            //RCLCPP_INFO(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
+                         //centroid.x, centroid.y, cluster_points.size());
         }
     }
 
@@ -1186,8 +1186,8 @@ void PedestrianFusionNode::associate_detections()
                 track.ekf.updateLidar(lidar_point, R_lidar);
                 track.has_lidar_detection = true;
 
-                RCLCPP_DEBUG(this->get_logger(), "Also associated LiDAR detection with track %d at distance %.2f m",
-                             track.track_id, min_lidar_distance);
+                // RCLCPP_DEBUG(this->get_logger(), "Also associated LiDAR detection with track %d at distance %.2f m",
+                //              track.track_id, min_lidar_distance);
             }
 
             // Update track with EKF estimates
@@ -1201,8 +1201,8 @@ void PedestrianFusionNode::associate_detections()
             camera_matched[cam_idx] = true;
             track_matched[best_track_idx] = true;
 
-            RCLCPP_DEBUG(this->get_logger(), "Associated camera detection %zu with existing track %d at distance %.2f m",
-                         cam_idx, track.track_id, best_distance);
+            // RCLCPP_DEBUG(this->get_logger(), "Associated camera detection %zu with existing track %d at distance %.2f m",
+            //              cam_idx, track.track_id, best_distance);
         }
     }
 
@@ -1245,7 +1245,7 @@ void PedestrianFusionNode::associate_detections()
                        }),
         fused_detections_.end());
 
-    RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
+    // RCLCPP_INFO(this->get_logger(), "EKF tracking: %zu active tracks", fused_detections_.size());
 
     // Fallback: Create tracks for unmatched LiDAR detections
     // for (const auto& lidar_point_raw : current_lidar_detections_)
@@ -1427,8 +1427,8 @@ double PedestrianFusionNode::estimate_distance_from_bbox(const vision_msgs::msg:
     // Clamp to reasonable range
     estimated_distance = std::max(min_distance, std::min(max_distance, estimated_distance));
 
-    RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
-                estimated_distance, bbox_height_pixels);
+    // RCLCPP_INFO(this->get_logger(), "Estimated distance %.2f m from bbox height %.1f pixels",
+    //             estimated_distance, bbox_height_pixels);
 
     return estimated_distance;
 }
@@ -1506,7 +1506,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
     }
 
     pedestrian_tracks_pub_->publish(tracks_msg);
-    RCLCPP_INFO(this->get_logger(), "Published %zu pedestrian tracks", tracks_msg.poses.size());
+    // RCLCPP_INFO(this->get_logger(), "Published %zu pedestrian tracks", tracks_msg.poses.size());
 }
 
 // Predict pedestrian trajectories
@@ -1537,8 +1537,8 @@ void PedestrianFusionNode::predict_trajectories()
     }
 
     predicted_trajectories_pub_->publish(trajectories_msg);
-    RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks",
-                trajectories_msg.poses.size(), fused_detections_.size());
+    // RCLCPP_INFO(this->get_logger(), "Published %zu trajectory predictions for %zu tracks",
+    //             trajectories_msg.poses.size(), fused_detections_.size());
 }
 
 // Draw bounding boxes and scores on image
@@ -1663,7 +1663,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         if (current_pos.x < 0 || current_pos.y < 0 ||
             current_pos.x >= image.cols || current_pos.y >= image.rows)
         {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
+            // RCLCPP_WARN(this->get_logger(), "Skipping arrow - projection failed or outside image bounds");
             continue;
         }
 
@@ -1773,18 +1773,18 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             cv::Point2f proj_direction = future_image_pos - current_pos;
             double proj_length = sqrt(proj_direction.x * proj_direction.x + proj_direction.y * proj_direction.y);
 
-            RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
-                        proj_direction.x, proj_direction.y, proj_length);
+            // RCLCPP_INFO(this->get_logger(), "Projected direction: (%.1f, %.1f), length: %.1f",
+            //             proj_direction.x, proj_direction.y, proj_length);
 
             // Use projected direction if it's reasonable
             if (proj_length > 5.0 && proj_length < 200.0)
             {
                 arrow_end = current_pos + proj_direction;
-                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+                // RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
             }
             else
             {
-                RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
+                // RCLCPP_INFO(this->get_logger(), "Using direct velocity mapping for arrow");
             }
         }
         else
@@ -1800,8 +1800,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         cv::Point2f final_direction = arrow_end - current_pos;
         double final_length = sqrt(final_direction.x * final_direction.x + final_direction.y * final_direction.y);
 
-        RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
-                    current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
+        // RCLCPP_INFO(this->get_logger(), "Drawing arrow from (%.1f, %.1f) to (%.1f, %.1f), length: %.1f",
+        //             current_pos.x, current_pos.y, arrow_end.x, arrow_end.y, final_length);
 
         // Only draw if arrow has reasonable length
         if (final_length > 5.0)
@@ -1820,7 +1820,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             cv::putText(image, speed_text, text_pos,
                         cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 0, 0), 2);
 
-            RCLCPP_INFO(this->get_logger(), "Successfully drew trajectory arrow!");
+            // RCLCPP_INFO(this->get_logger(), "Successfully drew trajectory arrow!");
         }
         else
         {
@@ -1982,6 +1982,7 @@ void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatu
     }
 
     auto status = msg->status_list.back().status;
+    RCLCPP_INFO(this->get_logger(), "Current waypoint index: %d / %zu", current_waypoint_index_, waypoints_.size());
     RCLCPP_INFO(this->get_logger(), "Navigation status: %d", status);
     
     switch (status)
