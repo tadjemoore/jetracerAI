@@ -24,9 +24,8 @@ find_package(CUDA REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
-find_package(nav2_simple_commander REQUIRED)
-find_package(nav_msgs REQUIRED)
 find_package(action_msgs REQUIRED)
+find_package(rclcpp_action REQUIRED)
 
 include_directories(
   include
@@ -79,7 +78,6 @@ ament_target_dependencies(pedestrian_fusion_node
   OpenCV
   visualization_msgs
   nav_msgs
-  nav2_simple_commander
   nav2_msgs
   action_msgs
 )

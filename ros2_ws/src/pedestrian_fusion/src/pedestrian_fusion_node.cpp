@@ -90,11 +90,18 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     waypoint_nav_active_ = false;
     current_waypoint_index_ = 0;
     last_waypoint_time_ = this->now();
-    // Nav2 Commander
-    nav_commander_ = std::make_unique<nav2_simple_commander::SimpleCommander>();
-    RCLCPP_INFO(this->get_logger(),"Waiting for Nav2 to become active...");
-    nav_commander_->waitUntilNav2Active();
-    RCLCPP_INFO(this->get_logger(),"Nav2 is active - ready to send goals");
+    // Create navigation action client (replaces nav_commander_)
+    navigate_action_client_ = rclcpp_action::create_client<NavigateToPose>(
+        this, "navigate_to_pose");
+    
+    RCLCPP_INFO(this->get_logger(), "Waiting for navigation action server...");
+    
+    // Check if action server is available (non-blocking)
+    if (!navigate_action_client_->wait_for_action_server(std::chrono::seconds(5))) {
+        RCLCPP_WARN(this->get_logger(), "Navigation action server not available yet. Will retry when needed.");
+    } else {
+        RCLCPP_INFO(this->get_logger(), "Navigation action server ready!");
+    }
 
     // Subscribe to camera images for inference
     image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
@@ -1857,19 +1864,19 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto avoidance_zones = createAvoidanceZones();
 
     // Compute safe command
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones); 
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones, this->get_logger());
 
     // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);
 
     // Check for emergency stop
-    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones);
+    bool emergency = avoidance_system_->isEmergencyStop(current_vehicle_state_, avoidance_zones, this->get_logger());
 
-    // If emergency stop is triggered during waypoint, pause navigation until clear again
+    // If emergency stop is triggered during waypoint navigation, pause navigation
     if (emergency && waypoint_nav_active_)
     {
         RCLCPP_WARN(this->get_logger(), "Emergency stop triggered, pausing waypoint navigation");
-        nav_commander_->cancelTask();
+        cancel_navigation(); // Use our custom cancel method instead of nav_commander_->cancelTask()
         publish_nav_status("EMERGENCY_STOP");
     }
 
@@ -1879,12 +1886,13 @@ void PedestrianFusionNode::avoidance_timer_callback()
     emergency_stop_pub_->publish(emergency_msg);
 
     // Create and publish visualization
-    auto predicted_trajectory = avoidance_system_->predictVehicleTrajectory(current_vehicle_state_, safe_cmd, 3.0); // 3 seconds ahead
+    auto predicted_trajectory = avoidance_system_->predictVehicleTrajectory(current_vehicle_state_, safe_cmd, 3.0);
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
 
-    RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Linear: %.2f, Angular: %.2f",
-                 avoidance_zones.size(), emergency ? "YES" : "NO", safe_cmd.linear.x, safe_cmd.angular.z);
+    RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
+                 avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
+                 safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
 void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)

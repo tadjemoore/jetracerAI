@@ -5,6 +5,7 @@
 #include <std_msgs/msg/bool.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/image.hpp>
@@ -41,8 +42,9 @@
 #include <fstream>
 #include <iostream>
 
-#include <nav_msgs/msg/odometry.hpp>
-#include <nav2_simple_commander/simple_commander.hpp>
+// Nav2 includes
+#include <nav2_msgs/action/navigate_to_pose.hpp>
+#include <nav2_msgs/action/follow_waypoints.hpp>
 #include <nav_msgs/msg/path.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <std_msgs/msg/string.hpp>
@@ -129,12 +131,19 @@ private:
     std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-    // Waypoint navigation
-    std::unique_ptr<nav2_simple_commander::SimpleCommander> nav_commander_;
+    // Navigation action client types
+    using NavigateToPose = nav2_msgs::action::NavigateToPose;
+    using NavigateGoalHandle = rclcpp_action::ClientGoalHandle<NavigateToPose>;
+
+    // Action client (replaces nav2_simple_commander)
+    rclcpp_action::Client<NavigateToPose>::SharedPtr navigate_action_client_;
+
+    // Waypoint navigation state
     std::vector<geometry_msgs::msg::PoseStamped> waypoints_;
     bool waypoint_nav_active_;
     size_t current_waypoint_index_;
     rclcpp::Time last_waypoint_time_;
+    NavigateGoalHandle::SharedPtr current_goal_handle_;
 
     // Avoidance system
     std::unique_ptr<PedestrianAvoidance> avoidance_system_;
@@ -234,4 +243,8 @@ private:
     rclcpp::TimerBase::SharedPtr waypoint_timer_;
 
     void avoidance_timer_callback();
+    void navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint);
+    void navigate_to_next_waypoint();
+    void cancel_navigation();
+    void start_waypoint_navigation();
 };
