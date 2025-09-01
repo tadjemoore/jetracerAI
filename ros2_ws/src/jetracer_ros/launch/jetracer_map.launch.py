@@ -17,7 +17,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "3.14159",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
                 "--frame-id", "base_link",
                 "--child-frame-id", "laser_frame"
             ],
@@ -112,7 +112,7 @@ def generate_launch_description():
                 'base_link_frame': 'base_footprint',
                 'world_frame': 'odom',
                 'publish_tf': True,
-                'odom0': '/odom',
+                'odom0': '/odom_raw',
                 'odom0_config': [True, True, False,    # x, y, z
                                 False, False, True,    # roll, pitch, yaw
                                 True, True, False,   # vx, vy, vz - DISABLE velocities to fix spinning
