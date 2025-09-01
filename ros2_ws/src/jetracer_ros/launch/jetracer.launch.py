@@ -157,7 +157,8 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'yaml_filename': map_file,
-                'use_sim_time': False
+                'use_sim_time': False,
+                'frame_id': 'map'
             }]
         ),
 
