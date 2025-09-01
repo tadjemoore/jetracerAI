@@ -109,7 +109,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     };
     
     // Try for 30 seconds
-    int atttemps=0;
+    int attemps=0;
     while (attempts < 30 && !check_action_server())
     {
         RCLCPP_WARN(this->get_logger(), "Waiting for navigation action server... attempt %d", attempts++);
