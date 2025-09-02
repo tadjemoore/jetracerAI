@@ -165,11 +165,6 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     nav_status_sub_ = this->create_subscription<action_msgs::msg::GoalStatusArray>(
         "/navigate_to_pose/_action/status", 10,
         std::bind(&PedestrianFusionNode::nav_status_callback, this, std::placeholders::_1));
-
-    // LiDAR scan subscription for incremental goal publishing
-    scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
-        "/scan", 10,
-        std::bind(&PedestrianFusionNode::lidar_scan_callback, this, std::placeholders::_1));
     
     if (incremental_goals_enabled_)
     {
@@ -834,6 +829,7 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
+    latest_scan_ = *scan_msg;
     //RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
 
     try
