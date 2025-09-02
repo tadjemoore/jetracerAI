@@ -34,7 +34,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // Incremental goal parameters
     this->declare_parameter("incremental_goals_enabled", true);
     this->declare_parameter("incremental_goal_distance", 3.0); // meters ahead of vehicle
-    this->declare_parameter("scan_angle_range", 90.0);          // degrees
+    this->declare_parameter("scan_angle_range", 1.57);          // radians
     this->declare_parameter("goal_publish_interval", 5.0);      // seconds
 
     incremental_goals_enabled_ = this->get_parameter("incremental_goals_enabled").as_bool();
