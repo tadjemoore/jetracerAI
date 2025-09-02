@@ -2069,30 +2069,22 @@ void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseSt
         }
     };
 
-    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult & result) {
-        RCLCPP_INFO(this->get_logger(), "Navigation result received");
-        waypoint_nav_active_ = false;
-        current_goal_handle_.reset();
-        
-        switch(result.code)
-        {
+    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult& result) {
+        switch(result.code) {
             case rclcpp_action::ResultCode::SUCCEEDED:
-                RCLCPP_INFO(this->get_logger(), "Navigation succeeded!");
-                publish_nav_status("SUCCEEDED");
+                RCLCPP_INFO(this->get_logger(), "Navigation SUCCEEDED");
                 break;
             case rclcpp_action::ResultCode::ABORTED:
-                RCLCPP_ERROR(this->get_logger(), "Navigation aborted");
-                publish_nav_status("ABORTED");
+                RCLCPP_ERROR(this->get_logger(), "Navigation ABORTED: %s", result.result->error_code);
                 break;
             case rclcpp_action::ResultCode::CANCELED:
-                RCLCPP_WARN(this->get_logger(), "Navigation canceled");
-                publish_nav_status("CANCELED");
+                RCLCPP_WARN(this->get_logger(), "Navigation CANCELED");
                 break;
             default:
-                RCLCPP_ERROR(this->get_logger(), "Unknown navigation result");
-                publish_nav_status("UNKNOWN");
-                break;
+                RCLCPP_ERROR(this->get_logger(), "Navigation UNKNOWN result code: %d", static_cast<int>(result.code));
         }
+        waypoint_nav_active_ = false;
+        publish_nav_status("NAVIGATION_COMPLETE");
     };
 
     RCLCPP_INFO(this->get_logger(), "Sending goal to action server...");
