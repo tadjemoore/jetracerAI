@@ -247,7 +247,8 @@ def generate_launch_description():
             }],
             remappings =[
                     ('/goal_pose', '/waypoint'),
-                    ('/nav_cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
+                    ('/nav_cmd_vel', '/nav2_cmd_vel'),  # Remap nav2 cmd_vel output
+                    ('/cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
                     ('/safe_cmd_vel', '/cmd_vel')  # Remap safe cmd_vel output
             ],
             output="screen"
