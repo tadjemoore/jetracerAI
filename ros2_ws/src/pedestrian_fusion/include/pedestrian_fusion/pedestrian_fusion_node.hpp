@@ -157,7 +157,8 @@ private:
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr waypoint_sub_;
     rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr waypoint_path_sub_;
     rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr nav_status_sub_;
-    
+    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
+
     // Publishers
     rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr detections_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr annotated_image_pub_;
@@ -168,6 +169,9 @@ private:
     rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr avoidance_viz_pub_;
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr nav_status_pub_;
     rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr waypoint_path_pub_;
+
+    // Incremental goal publishing
+    sensor_msgs::msg::LaserScan::SharedPtr latest_scan_;
 
     // Vehicle state
     VehicleState current_vehicle_state_;
@@ -239,9 +243,16 @@ private:
     bool avoidance_enabled_;
     double vehicle_max_speed_;
     double avoidance_update_rate_;
+
+    // Incremental goal parameters
+    double incremental_goal_distance_;
+    double scan_angle_range_;
+    bool incremental_goals_enabled_;
+    double goal_publish_interval_;
     
     rclcpp::TimerBase::SharedPtr avoidance_timer_;
     rclcpp::TimerBase::SharedPtr waypoint_timer_;
+    rclcpp::TimerBase::SharedPtr incremental_goal_timer_;
 
     void avoidance_timer_callback();
 };
