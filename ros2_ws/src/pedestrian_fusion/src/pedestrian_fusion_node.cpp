@@ -633,7 +633,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
         postprocess_detections(cpu_output_buffer_, detections, image.cols, image.rows);
         // RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
 
-        RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
+        // RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
 
         return true;
     }
@@ -688,7 +688,7 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
         num_detections = output_size_ / (4 + num_classes);
     }
 
-    RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
+    // RCLCPP_DEBUG(this->get_logger(), "Processing %d potential detections", num_detections);
 
     struct BBox
     {
