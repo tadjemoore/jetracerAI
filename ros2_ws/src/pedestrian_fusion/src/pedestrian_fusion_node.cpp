@@ -1300,10 +1300,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
 
         point = base_link_point.point;
 
-        RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
-                    pixel_x, pixel_y, norm_x, norm_y,
-                    camera_point.point.x, camera_point.point.y, camera_point.point.z,
-                    point.x, point.y, point.z);
+        // RCLCPP_INFO(this->get_logger(), "Detection: pixel(%.1f,%.1f) -> norm(%.3f,%.3f) -> camera(%.2f,%.2f,%.2f) -> base_link(%.2f,%.2f,%.2f)",
+        //             pixel_x, pixel_y, norm_x, norm_y,
+        //             camera_point.point.x, camera_point.point.y, camera_point.point.z,
+        //             point.x, point.y, point.z);
     }
     catch (tf2::TransformException &ex)
     {
@@ -1631,8 +1631,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
                             detection.velocity.y * detection.velocity.y +
                             detection.velocity.z * detection.velocity.z);
 
-        RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
-                    detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
+        // RCLCPP_INFO(this->get_logger(), "Velocity: (%.2f, %.2f, %.2f), Speed: %.2f m/s",
+        //             detection.velocity.x, detection.velocity.y, detection.velocity.z, speed);
 
         // Skip if speed is too low (stationary) - temporarily disabled for testing
         // if (speed < 0.01)
@@ -1783,7 +1783,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         }
         else
         {
-            RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
+            // RCLCPP_WARN(this->get_logger(), "Skipping arrow - final length too short: %.1f", final_length);
         }
     }
 }
