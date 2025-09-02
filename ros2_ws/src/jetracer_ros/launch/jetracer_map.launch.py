@@ -17,7 +17,7 @@ def generate_launch_description():
             name="base_to_laser",
             arguments=[
                 "--x", "0", "--y", "0", "--z", "0.15",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "3.14159",
                 "--frame-id", "base_link",
                 "--child-frame-id", "laser_frame"
             ],
