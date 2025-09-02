@@ -1871,9 +1871,9 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
 
-    RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
-                 avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
-                 safe_cmd.linear.x, safe_cmd.angular.z);
+    // RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
+    //              avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
+    //              safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
 void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)
