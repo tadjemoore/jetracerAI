@@ -2300,7 +2300,8 @@ std::optional<double> PedestrianFusionNode::find_best_direction()
     for (size_t i = 0; i < latest_scan_.ranges.size(); ++i) 
     {
         double angle = latest_scan_.angle_min + i * latest_scan_.angle_increment;
-        // only consider forward directions within range
+        
+        // Only consider forward directions within range
         if (std::abs(angle) <= scan_angle_range_)
         {
             double range = latest_scan_.ranges[i];

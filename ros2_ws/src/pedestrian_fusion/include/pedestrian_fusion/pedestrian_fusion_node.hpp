@@ -178,7 +178,7 @@ private:
     rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr waypoint_path_pub_;
 
     // Incremental goal publishing
-    sensor_msgs::msg::LaserScan::SharedPtr latest_scan_;
+    sensor_msgs::msg::LaserScan latest_scan_;
     std::vector<AvoidanceZone> avoidance_zones_;
 
     // Vehicle state
