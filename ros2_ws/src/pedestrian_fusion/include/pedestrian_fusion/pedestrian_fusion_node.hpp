@@ -126,6 +126,13 @@ private:
     void publish_nav_status(const std::string& status);
     void publish_waypoint_path();
 
+    // Incremental goal methods
+    void scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr& msg);
+    void publish_incremental_goal();
+    std::optional<double> find_best_direction();
+    double calculate_clearance_in_direction(double angle);
+    bool goal_conflicts_with_pedestrians(const geometry_msgs::msg::PoseStamped &goal);
+
     // Camera intrinsics
     double fx_, fy_, cx_, cy_;
 
@@ -172,6 +179,7 @@ private:
 
     // Incremental goal publishing
     sensor_msgs::msg::LaserScan::SharedPtr latest_scan_;
+    std::vector<AvoidanceZone> avoidance_zones_;
 
     // Vehicle state
     VehicleState current_vehicle_state_;
@@ -243,13 +251,15 @@ private:
     bool avoidance_enabled_;
     double vehicle_max_speed_;
     double avoidance_update_rate_;
+    double safe_distance_;
 
     // Incremental goal parameters
     double incremental_goal_distance_;
     double scan_angle_range_;
     bool incremental_goals_enabled_;
     double goal_publish_interval_;
-    
+    bool emergency_stop_active_;
+
     rclcpp::TimerBase::SharedPtr avoidance_timer_;
     rclcpp::TimerBase::SharedPtr waypoint_timer_;
     rclcpp::TimerBase::SharedPtr incremental_goal_timer_;

@@ -26,7 +26,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     avoidance_update_rate_ = this->declare_parameter("avoidance_update_rate", 20.0); // Hz
 
     // Configure avoidance system
-    double safe_distance = this->declare_parameter("safe_distance", 3.0);           // meters
+    safe_distance_ = this->declare_parameter("safe_distance", 3.0);           // meters
     double emergency_distance = this->declare_parameter("emergency_distance", 1.0); // meters
     double max_deceleration = this->declare_parameter("max_deceleration", 4.0);     // m/s^2
     double lateral_gain = this->declare_parameter("lateral_avoidance_gain", 2.0);   // gain
@@ -41,8 +41,9 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     incremental_goal_distance_ = this->get_parameter("incremental_goal_distance").as_double();
     scan_angle_range_ = this->get_parameter("scan_angle_range").as_double();
     goal_publish_interval_ = this->get_parameter("goal_publish_interval").as_double();
+    emergency_stop_active_ = false;
 
-    avoidance_system_->setParameters(safe_distance, emergency_distance, max_deceleration, lateral_gain);
+    avoidance_system_->setParameters(safe_distance_, emergency_distance, max_deceleration, lateral_gain);
 
     // Initialize vehicle state
     current_vehicle_state_.position.x = 0.0;
@@ -2224,21 +2225,21 @@ void PedestrianFusionNode::publish_incremental_goal()
         return;
     }
 
-    if(!latest_scan_)
+    if(latest_scan_.ranges.empty()) 
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available for incremental goal");
         return;
     }
 
-    auto direction = find_best_direction();
+    auto best_direction = find_best_direction(); 
     if(best_direction.has_value())
     {
         // Create goal pose in base_link frame first
-        geometry_msgs::msg::PoseStamped goal_pose;
-        goal_pose.header.frame_id = "base_link";
-        goal_pose.header.stamp = this->now();
+        geometry_msgs::msg::PoseStamped goal; 
+        goal.header.frame_id = "base_link";
+        goal.header.stamp = this->now();
         
-        double angel = best_direction.value();
+        double angle = best_direction.value(); 
         goal.pose.position.x = incremental_goal_distance_ * cos(angle);
         goal.pose.position.y = incremental_goal_distance_ * sin(angle);
         goal.pose.position.z = 0.0;
@@ -2258,10 +2259,11 @@ void PedestrianFusionNode::publish_incremental_goal()
             // Check if goal conflicts with pedestrian avoidance zones
             if (!goal_conflicts_with_pedestrians(map_goal))
             {
-                waypoint_publisher_->publish(map_goal);
+                // Create single waypoint and navigate
+                waypoint_callback(std::make_shared<geometry_msgs::msg::PoseStamped>(map_goal));
 
                 RCLCPP_INFO(this->get_logger(),
-                            "Published incremental goal: angle=%.2f deg, distance=%.2f m -> map(%.2f, %.2f)",
+                            "Published incremental goal: angle=%.2f rad, distance=%.2f m -> map(%.2f, %.2f)",
                             angle, incremental_goal_distance_,
                             map_goal.pose.position.x, map_goal.pose.position.y);
             }
@@ -2283,7 +2285,7 @@ void PedestrianFusionNode::publish_incremental_goal()
 
 std::optional<double> PedestrianFusionNode::find_best_direction()
 {
-    if(!latest_scan_)
+    if(latest_scan_.ranges.empty())  
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available");
         return std::nullopt;
@@ -2295,16 +2297,16 @@ std::optional<double> PedestrianFusionNode::find_best_direction()
     bool found_valid_direction = false;
 
     // Check different angles within range
-    for (int i = 0; i<latest_scan_->ranges.size(); ++1)
+    for (size_t i = 0; i < latest_scan_.ranges.size(); ++i) 
     {
-        double angle = latest_scan_->angle_min + i * latest_scan_->angle_increment;
+        double angle = latest_scan_.angle_min + i * latest_scan_.angle_increment;
         // only consider forward directions within range
         if (std::abs(angle) <= scan_angle_range_)
         {
-            double range = latest_scan_->ranges[i];
+            double range = latest_scan_.ranges[i];
 
             // Valid range and enough clearance
-            if (range > incremental_goal_distance_ + 1.0 && range < latest_scan_->range_max)
+            if (range > incremental_goal_distance_ + 1.0 && range < latest_scan_.range_max)
             {
                 // Calculate clearance in this direction
                 double clearance = calculate_clearance_in_direction(angle);
@@ -2330,14 +2332,14 @@ double PedestrianFusionNode::calculate_clearance_in_direction(double angle)
     double min_clearance = std::numeric_limits<double>::max();
     double cone_half_angle = 0.3; // radians
 
-    for (int i = 0; i < latest_scan_->ranges.size(); ++i)
+    for (size_t i = 0; i < latest_scan_.ranges.size(); ++i)  
     {
-        double scan_angle = latest_scan_->angle_min + i * latest_scan_->angle_increment;
+        double scan_angle = latest_scan_.angle_min + i * latest_scan_.angle_increment;
 
         if (std::abs(scan_angle - angle) <= cone_half_angle)
         {
-            double range = latest_scan_->ranges[i];
-            if (range > 0.1 && range < latest_scan_->range_max)
+            double range = latest_scan_.ranges[i];
+            if (range > 0.1 && range < latest_scan_.range_max)
             {
                 min_clearance = std::min(min_clearance, range);
             }
@@ -2351,19 +2353,19 @@ bool PedestrianFusionNode::goal_conflicts_with_pedestrians(const geometry_msgs::
     // Check if goal is too close to any detected pedestrians
     for (const auto& zone : avoidance_zones_)
     {
-        double dx = goal.pose.position.x - zone.center.x;
+        double dx = goal.pose.position.x - zone.center.x; 
         double dy = goal.pose.position.y - zone.center.y;
         double distance = std::sqrt(dx * dx + dy * dy);
         if (distance < safe_distance_ + 1.0)
         {
             RCLCPP_WARN(this->get_logger(), "Goal conflicts with pedestrian at (%.2f, %.2f)",
-                        pedestrian.position.x, pedestrian.position.y);
+                        zone.center.x, zone.center.y); 
             return true;
         }
     }
     return false;
 }
-    
+
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
