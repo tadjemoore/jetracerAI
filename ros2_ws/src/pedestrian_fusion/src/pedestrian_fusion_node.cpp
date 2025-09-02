@@ -2200,11 +2200,6 @@ void PedestrianFusionNode::publish_waypoint_path()
     RCLCPP_INFO(this->get_logger(), "Published waypoint path with %zu waypoints", path_msg.poses.size());
 }
 
-void PedestrianFusionNode::scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &msg)
-{
-    latest_scan_ = *msg;
-}
-
 void PedestrianFusionNode::publish_incremental_goal()
 {
     // Don't publish if already navigating to waypoint
