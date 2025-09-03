@@ -75,14 +75,14 @@ def generate_launch_description():
 
 
     return LaunchDescription([
-        #tf2_map_node,
+        tf2_map_node,
         tf2_base_node,
         tf2_laser_node,
         tf2_camera_node,
 
         rplidar_node,
         usb_camera_node,
-        
+
         pedestrian_fusion_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
