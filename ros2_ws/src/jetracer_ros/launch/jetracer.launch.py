@@ -246,7 +246,7 @@ def generate_launch_description():
                 'nms_threshold': 0.4,
                 'incremental_goals_enabled': True,
                 'incremental_goal_distance': 3.0,
-                'scan_angle_range': 90.0,  # 90 degrees in radians
+                'scan_angle_range': 90.0,  # 90 degrees
                 'goal_publish_interval': 8.0 #seconds
             }],
             remappings =[
@@ -254,8 +254,9 @@ def generate_launch_description():
                     ('/nav_cmd_vel', '/nav2_cmd_vel'),  # Remap nav2 cmd_vel output
                     ('/cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
                     ('/safe_cmd_vel', '/cmd_vel'),  # Remap safe cmd_vel output
-                    ('/scan', '/scan')  # Remap laser scan input
             ],
             output="screen"
+            respawn= True,
+            respawn_delay= 2.0,
         ),
     ])
