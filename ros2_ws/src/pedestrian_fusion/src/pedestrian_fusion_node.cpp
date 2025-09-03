@@ -26,7 +26,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     avoidance_update_rate_ = this->declare_parameter("avoidance_update_rate", 20.0); // Hz
 
     // Configure avoidance system
-    safe_distance_ = this->declare_parameter("safe_distance", 3.0);           // meters
+    double safe_distance = this->declare_parameter("safe_distance", 3.0);           // meters
     double emergency_distance = this->declare_parameter("emergency_distance", 1.0); // meters
     double max_deceleration = this->declare_parameter("max_deceleration", 4.0);     // m/s^2
     double lateral_gain = this->declare_parameter("lateral_avoidance_gain", 2.0);   // gain
@@ -34,16 +34,15 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // Incremental goal parameters
     this->declare_parameter("incremental_goals_enabled", true);
     this->declare_parameter("incremental_goal_distance", 3.0); // meters ahead of vehicle
-    this->declare_parameter("scan_angle_range", 90.0);          // radians
-    this->declare_parameter("goal_publish_interval", 5.0);      // seconds
+    this->declare_parameter("scan_angle_range", 90.0);         // degrees
+    this->declare_parameter("goal_publish_interval", 5.0);     // seconds
 
     incremental_goals_enabled_ = this->get_parameter("incremental_goals_enabled").as_bool();
     incremental_goal_distance_ = this->get_parameter("incremental_goal_distance").as_double();
     scan_angle_range_ = this->get_parameter("scan_angle_range").as_double();
     goal_publish_interval_ = this->get_parameter("goal_publish_interval").as_double();
-    emergency_stop_active_ = false;
 
-    avoidance_system_->setParameters(safe_distance_, emergency_distance, max_deceleration, lateral_gain);
+    avoidance_system_->setParameters(safe_distance, emergency_distance, max_deceleration, lateral_gain);
 
     // Initialize vehicle state
     current_vehicle_state_.position.x = 0.0;
@@ -63,7 +62,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     nms_threshold_ = 0.4f;
 
     // LiDAR processing parameters
-    leg_diameter_min_ = 0.1;     // 10cm minimum leg diameter
+    leg_diameter_min_ = 0.1;      // 10cm minimum leg diameter
     leg_diameter_max_ = 0.25;     // 25cm maximum leg diameter
     leg_separation_max_ = 0.8;    // 80cm max distance between legs
     association_threshold_ = 1.0; // 1m threshold for sensor fusion
@@ -82,11 +81,11 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     std::string engine_path = "/opt/jetson-inference/data/networks/yolo11/yolo11n.engine";
     if (load_engine(engine_path))
     {
-        //RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
+        // RCLCPP_INFO(this->get_logger(), "TensorRT engine loaded successfully!");
     }
     else
     {
-        //RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
+        // RCLCPP_ERROR(this->get_logger(), "Failed to load TensorRT engine - running without inference");
     }
 
     // Camera intrinsics (example, replace with calibration)
@@ -105,11 +104,13 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     // Create navigation action client (replaces nav_commander_)
     navigate_action_client_ = rclcpp_action::create_client<NavigateToPose>(
         this, "navigate_to_pose");
-    
+
     RCLCPP_INFO(this->get_logger(), "Waiting for navigation action server...");
 
-    auto check_action_server = [this]() {
-        if (navigate_action_client_->wait_for_action_server(std::chrono::seconds(5))) {
+    auto check_action_server = [this]()
+    {
+        if (navigate_action_client_->wait_for_action_server(std::chrono::seconds(5)))
+        {
             RCLCPP_INFO(this->get_logger(), "Navigation action server ready!");
             return true;
         }
@@ -119,9 +120,9 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
             return false;
         }
     };
-    
+
     // Try for 30 seconds
-    int attempts=0;
+    int attempts = 0;
     while (attempts < 30 && !check_action_server())
     {
         RCLCPP_WARN(this->get_logger(), "Waiting for navigation action server... attempt %d", attempts++);
@@ -154,7 +155,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     vehicle_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
         "/vehicle_pose", 10,
         std::bind(&PedestrianFusionNode::vehicle_state_callback, this, std::placeholders::_1));
-    
+
     // Waypoint navigation subscriptions
     waypoint_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
         "/waypoint", 10,
@@ -165,13 +166,18 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     nav_status_sub_ = this->create_subscription<action_msgs::msg::GoalStatusArray>(
         "/navigate_to_pose/_action/status", 10,
         std::bind(&PedestrianFusionNode::nav_status_callback, this, std::placeholders::_1));
-    
+
+    // LiDAR scan subscription for incremental goal publishing
+    scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
+        "/scan", 10,
+        std::bind(&PedestrianFusionNode::lidar_scan_callback, this, std::placeholders::_1));
+
     if (incremental_goals_enabled_)
     {
         incremental_goal_timer_ = this->create_wall_timer(
             std::chrono::duration<double>(goal_publish_interval_),
             std::bind(&PedestrianFusionNode::publish_incremental_goal, this));
-        
+
         RCLCPP_INFO(this->get_logger(), "Incremental goal publishing enabled (%.1fm every %.1fs)",
                     incremental_goal_distance_, goal_publish_interval_);
     }
@@ -197,12 +203,11 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     waypoint_path_pub_ = this->create_publisher<nav_msgs::msg::Path>(
         "/planned_waypoint_path", rclcpp::QoS(10));
 
-
     // Avoidance timer
     auto timer_period = std::chrono::milliseconds(static_cast<int>(1000.0 / avoidance_update_rate_));
     avoidance_timer_ = this->create_wall_timer(
         timer_period, std::bind(&PedestrianFusionNode::avoidance_timer_callback, this));
-    
+
     // Waypoint timer, updated every 1 second
     waypoint_timer_ = this->create_wall_timer(
         1000ms, std::bind(&PedestrianFusionNode::waypoint_timer_callback, this));
@@ -280,13 +285,14 @@ PedestrianFusionNode::~PedestrianFusionNode()
 void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
     // DEBUG: Check message frame_id
-    // RCLCPP_INFO(this->get_logger(), "DEBUG: Received image with frame_id: '%s'", 
+    // RCLCPP_INFO(this->get_logger(), "DEBUG: Received image with frame_id: '%s'",
     //             msg->header.frame_id.c_str());
-    
-    if (msg->header.frame_id.empty()) {
+
+    if (msg->header.frame_id.empty())
+    {
         RCLCPP_WARN(this->get_logger(), "WARNING: Image message has empty frame_id!");
     }
-    
+
     // RCLCPP_INFO(this->get_logger(), "Received image %dx%d", msg->width, msg->height);
 
     try
@@ -417,13 +423,13 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         // RCLCPP_INFO(this->get_logger(), "Input tensor dimensions: %d", input_dims.nbDims);
         for (int i = 0; i < input_dims.nbDims; ++i)
         {
-            //RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
+            // RCLCPP_INFO(this->get_logger(), "  Input dim[%d] = %ld", i, input_dims.d[i]);
         }
 
         // RCLCPP_INFO(this->get_logger(), "Output tensor dimensions: %d", output_dims.nbDims);
         for (int i = 0; i < output_dims.nbDims; ++i)
         {
-            //RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
+            // RCLCPP_INFO(this->get_logger(), "  Output dim[%d] = %ld", i, output_dims.d[i]);
         }
 
         // Verify expected input format [1, 3, 640, 640]
@@ -431,7 +437,7 @@ bool PedestrianFusionNode::load_engine(const std::string &engine_path)
         {
             input_width_ = input_dims.d[3];
             input_height_ = input_dims.d[2];
-            //RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
+            // RCLCPP_INFO(this->get_logger(), "Engine expects input size: %dx%d", input_width_, input_height_);
         }
         else
         {
@@ -829,22 +835,21 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    //RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
-    
+    // RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
+
     try
     {
         auto start_time = std::chrono::high_resolution_clock::now();
-        
+
         // Detect legs from the laser scan using DBSCAN
         std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
         current_lidar_detections_ = leg_detections;
-        latest_scan_ = *scan_msg;
 
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-                      leg_detections.size(), duration.count());
+        // RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+        //              leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
@@ -910,7 +915,7 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
     // Run DBSCAN clustering
     std::vector<std::vector<int>> clusters = dbscan(points, dbscan_eps_, dbscan_min_points_);
 
-    //RCLCPP_INFO(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
+    // RCLCPP_INFO(this->get_logger(), "DBSCAN found %zu clusters from %zu points", clusters.size(), points.size());
 
     // Process each cluster
     for (const auto &cluster_indices : clusters)
@@ -930,8 +935,8 @@ std::vector<geometry_msgs::msg::Point> PedestrianFusionNode::dbscan_cluster_poin
         {
             geometry_msgs::msg::Point centroid = cluster_centroid(cluster_points);
             leg_centroids.push_back(centroid);
-            //RCLCPP_INFO(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
-                         //centroid.x, centroid.y, cluster_points.size());
+            // RCLCPP_INFO(this->get_logger(), "Valid leg cluster found at (%.2f, %.2f) with %zu points",
+            // centroid.x, centroid.y, cluster_points.size());
         }
     }
 
@@ -1281,16 +1286,18 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         // DEBUG: Log frame names being used
         std::string target_frame = "base_link";
         std::string source_frame = "camera_link";
-        
-        // RCLCPP_INFO(this->get_logger(), "DEBUG: Transform lookup - source: '%s', target: '%s'", 
+
+        // RCLCPP_INFO(this->get_logger(), "DEBUG: Transform lookup - source: '%s', target: '%s'",
         //             source_frame.c_str(), target_frame.c_str());
-        
-        if (source_frame.empty()) {
+
+        if (source_frame.empty())
+        {
             RCLCPP_ERROR(this->get_logger(), "ERROR: Source frame is empty!");
             return point;
         }
-        
-        if (target_frame.empty()) {
+
+        if (target_frame.empty())
+        {
             RCLCPP_ERROR(this->get_logger(), "ERROR: Target frame is empty!");
             return point;
         }
@@ -1298,7 +1305,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         // Get transform from camera frame to base_link
         geometry_msgs::msg::TransformStamped transform_stamped;
         transform_stamped = tf_buffer_->lookupTransform(target_frame, source_frame, tf2::TimePointZero);
-        
+
         // Create a point in camera frame
         geometry_msgs::msg::PointStamped camera_point;
         camera_point.header.frame_id = "camera_link";
@@ -1312,15 +1319,11 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
 
-        // Standard ROS camera: Z=forward, X=right, Y=down  
-        camera_point.point.x = norm_x * estimated_distance;   // Right = +X  
-        camera_point.point.y = norm_y * estimated_distance;   // Down = +Y
-        camera_point.point.z = estimated_distance;           
+        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
+        camera_point.point.x = estimated_distance;           // Forward = positive X
+        camera_point.point.y = -norm_x * estimated_distance; // Left = positive Y (negative because right in image = negative Y)
+        camera_point.point.z = -norm_y * estimated_distance; // Up = positive Z (negative because down in image = negative Z)
 
-        RCLCPP_INFO(this->get_logger(), 
-            "Camera point before transform: x=%.3f, y=%.3f, z=%.3f (distance=%.2f)", 
-            camera_point.point.x, camera_point.point.y, camera_point.point.z, estimated_distance);
-        
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         tf2::doTransform(camera_point, base_link_point, transform_stamped);
@@ -1585,10 +1588,10 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
         // DEBUG: Log frame names
         std::string target_frame = "camera_link";
         std::string source_frame = "base_link";
-        
-        // RCLCPP_INFO(this->get_logger(), "DEBUG: project_to_image - source: '%s', target: '%s'", 
+
+        // RCLCPP_INFO(this->get_logger(), "DEBUG: project_to_image - source: '%s', target: '%s'",
         //             source_frame.c_str(), target_frame.c_str());
-        
+
         geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
             target_frame, source_frame, tf2::TimePointZero);
 
@@ -1608,13 +1611,19 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
-        if (camera_point.point.z > -0.1) {  // Accept negative Z as "in front"
-            float depth = std::abs(camera_point.point.z);  // Use absolute value for projection
-            float u = static_cast<float>((camera_point.point.x * fx_ / depth) + cx_);
-            float v = static_cast<float>((camera_point.point.y * fy_ / depth) + cy_);
+        if (camera_point.point.x > 0.1)
+        {                                                                                             // Avoid division by zero and behind camera (X=forward)
+            float u = static_cast<float>((-camera_point.point.y * fx_ / camera_point.point.x) + cx_); // Y=left/right maps to u
+            float v = static_cast<float>((-camera_point.point.z * fy_ / camera_point.point.x) + cy_); // Z=up/down maps to v
+
+            // RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
+            //             fx_, fy_, cx_, cy_, u, v);
+
             return cv::Point2f(u, v);
-        } else {
-            RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
+        }
+        else
+        {
+            RCLCPP_WARN(this->get_logger(), "Point behind camera: x=%.2f", camera_point.point.x);
         }
     }
     catch (tf2::TransformException &ex)
@@ -1719,8 +1728,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         cv::Point2f future_image_pos = project_to_image(future_pos);
 
         // RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                    //future_pos.x, future_pos.y, future_pos.z,
-                    //future_image_pos.x, future_image_pos.y);
+        //             future_pos.x, future_pos.y, future_pos.z,
+        //             future_image_pos.x, future_image_pos.y);
 
         // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
         // Use the velocity components to determine arrow direction in image space
@@ -1760,7 +1769,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             if (proj_length > 5.0 && proj_length < 200.0)
             {
                 arrow_end = current_pos + proj_direction;
-                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+                // RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
             }
             else
             {
@@ -1866,7 +1875,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto avoidance_zones = createAvoidanceZones();
 
     // Compute safe command
-    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones); 
+    auto safe_cmd = avoidance_system_->computeAvoidanceCommand(current_vehicle_state_, desired_cmd_vel_, avoidance_zones);
 
     // Publish safe command
     safe_cmd_vel_pub_->publish(safe_cmd);
@@ -1907,7 +1916,7 @@ void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamp
     RCLCPP_INFO(this->get_logger(), "Current waypoint index: %d", current_waypoint_index_);
 
     geometry_msgs::msg::PoseStamped corrected_waypoint = *msg;
-    if(corrected_waypoint.header.frame_id.empty())
+    if (corrected_waypoint.header.frame_id.empty())
     {
         corrected_waypoint.header.frame_id = "map"; // Default to map frame if not specified
         RCLCPP_WARN(this->get_logger(), "Waypoint frame_id was empty, defaulting to 'map'");
@@ -1970,14 +1979,14 @@ void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatu
     auto status = msg->status_list.back().status;
     RCLCPP_INFO(this->get_logger(), "Current waypoint index: %d / %zu", current_waypoint_index_, waypoints_.size());
     RCLCPP_INFO(this->get_logger(), "Navigation status: %d", status);
-    
+
     switch (status)
     {
     case action_msgs::msg::GoalStatus::STATUS_SUCCEEDED:
         RCLCPP_INFO(this->get_logger(), "Waypoint %d reached", current_waypoint_index_);
         current_waypoint_index_++;
 
-        if(current_waypoint_index_ < waypoints_.size())
+        if (current_waypoint_index_ < waypoints_.size())
         {
             navigate_to_next_waypoint();
         }
@@ -1988,12 +1997,12 @@ void PedestrianFusionNode::nav_status_callback(const action_msgs::msg::GoalStatu
             publish_nav_status("COMPLETED");
         }
         break;
-    
+
     case action_msgs::msg::GoalStatus::STATUS_ABORTED:
         RCLCPP_WARN(this->get_logger(), "Navigation to waypoint %d aborted", current_waypoint_index_);
         publish_nav_status("ABORTED");
         break;
-    
+
     case action_msgs::msg::GoalStatus::STATUS_CANCELED:
         RCLCPP_WARN(this->get_logger(), "Navigation to waypoint %d canceled", current_waypoint_index_);
         waypoint_nav_active_ = false;
@@ -2018,19 +2027,19 @@ void PedestrianFusionNode::start_waypoint_navigation()
     RCLCPP_INFO(this->get_logger(), "Starting waypoint navigation with %zu waypoints", waypoints_.size());
 
     // Check if action client is ready
-    if(!navigate_action_client_->action_server_is_ready())
+    if (!navigate_action_client_->action_server_is_ready())
     {
         RCLCPP_ERROR(this->get_logger(), "Navigation action server not available");
 
         // Try to wait
-        if(navigate_action_client_->wait_for_action_server(std::chrono::seconds(10)))
+        if (navigate_action_client_->wait_for_action_server(std::chrono::seconds(10)))
         {
             RCLCPP_INFO(this->get_logger(), "Navigation action server is now available");
         }
         else
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to connect to navigation action server");
-        return;
+            return;
         }
     }
     else
@@ -2046,27 +2055,28 @@ void PedestrianFusionNode::start_waypoint_navigation()
     RCLCPP_INFO(this->get_logger(), "=== START WAYPOINT NAVIGATION COMPLETE ===");
 }
 
-void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseStamped& waypoint)
+void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseStamped &waypoint)
 {
     RCLCPP_INFO(this->get_logger(), "=== NAVIGATE TO WAYPOINT ===");
-    RCLCPP_INFO(this->get_logger(), "Target: (%.2f, %.2f) in frame: %s", 
+    RCLCPP_INFO(this->get_logger(), "Target: (%.2f, %.2f) in frame: %s",
                 waypoint.pose.position.x, waypoint.pose.position.y, waypoint.header.frame_id.c_str());
-    
+
     if (!navigate_action_client_->action_server_is_ready())
     {
         RCLCPP_ERROR(this->get_logger(), "Navigation action server not available");
         return;
     }
-    
+
     // Ensure waypoint has proper frame_id and timestamp
     geometry_msgs::msg::PoseStamped goal_waypoint = waypoint;
-    if (goal_waypoint.header.frame_id.empty()) {
+    if (goal_waypoint.header.frame_id.empty())
+    {
         goal_waypoint.header.frame_id = "map";
         RCLCPP_WARN(this->get_logger(), "Goal had empty frame_id, setting to 'map'");
     }
     goal_waypoint.header.stamp = this->now();
-    
-    RCLCPP_INFO(this->get_logger(), "Sending navigation goal to (%.2f, %.2f) in frame: %s", 
+
+    RCLCPP_INFO(this->get_logger(), "Sending navigation goal to (%.2f, %.2f) in frame: %s",
                 goal_waypoint.pose.position.x, goal_waypoint.pose.position.y, goal_waypoint.header.frame_id.c_str());
 
     auto goal_msg = nav2_msgs::action::NavigateToPose::Goal();
@@ -2074,7 +2084,8 @@ void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseSt
 
     auto send_goal_options = rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions();
 
-    send_goal_options.goal_response_callback = [this](NavigateGoalHandle::SharedPtr goal_handle) {
+    send_goal_options.goal_response_callback = [this](NavigateGoalHandle::SharedPtr goal_handle)
+    {
         if (!goal_handle)
         {
             RCLCPP_ERROR(this->get_logger(), "Navigation goal was rejected by server");
@@ -2085,13 +2096,15 @@ void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseSt
         {
             RCLCPP_INFO(this->get_logger(), "Navigation goal accepted by server");
             current_goal_handle_ = goal_handle;
-            waypoint_nav_active_ = true; 
+            waypoint_nav_active_ = true;
             publish_nav_status("GOAL_ACCEPTED");
         }
     };
 
-    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult& result) {
-    switch(result.code) {
+    send_goal_options.result_callback = [this](const NavigateGoalHandle::WrappedResult &result)
+    {
+        switch (result.code)
+        {
         case rclcpp_action::ResultCode::SUCCEEDED:
             RCLCPP_INFO(this->get_logger(), "Navigation SUCCEEDED");
             break;
@@ -2103,14 +2116,14 @@ void PedestrianFusionNode::navigate_to_waypoint(const geometry_msgs::msg::PoseSt
             break;
         default:
             RCLCPP_ERROR(this->get_logger(), "Navigation UNKNOWN result code: %d", static_cast<int>(result.code));
-    }
-    waypoint_nav_active_ = false;
-    publish_nav_status("NAVIGATION_COMPLETE");
-};
+        }
+        waypoint_nav_active_ = false;
+        publish_nav_status("NAVIGATION_COMPLETE");
+    };
 
     RCLCPP_INFO(this->get_logger(), "Sending goal to action server...");
     auto goal_future = navigate_action_client_->async_send_goal(goal_msg, send_goal_options);
-    
+
     RCLCPP_INFO(this->get_logger(), "=== NAVIGATE TO WAYPOINT COMPLETE ===");
 }
 
@@ -2123,7 +2136,7 @@ void PedestrianFusionNode::navigate_to_next_waypoint()
         return;
     }
 
-    auto& target_waypoint = waypoints_[current_waypoint_index_];
+    auto &target_waypoint = waypoints_[current_waypoint_index_];
     RCLCPP_INFO(this->get_logger(), "Navigating to waypoint %zu at (%.2f, %.2f)", current_waypoint_index_, target_waypoint.pose.position.x, target_waypoint.pose.position.y);
 
     // Send goal to navigation stack
@@ -2164,7 +2177,7 @@ void PedestrianFusionNode::waypoint_timer_callback()
     }
 
     // Publish navigation status
-    if(waypoint_nav_active_)
+    if (waypoint_nav_active_)
     {
         std::string status_msg = "NAVIGATING: Waypoint " + std::to_string(current_waypoint_index_) + " of " + std::to_string(waypoints_.size()) + " (Elapsed: " + std::to_string(static_cast<int>(elapsed)) + "s)";
         publish_nav_status(status_msg);
@@ -2186,7 +2199,7 @@ void PedestrianFusionNode::publish_waypoint_path()
     path_msg.header.frame_id = "map";
     path_msg.header.stamp = this->now();
 
-    for (const auto& waypoint : waypoints_)
+    for (const auto &waypoint : waypoints_)
     {
         geometry_msgs::msg::PoseStamped pose_stamped = waypoint;
         pose_stamped.header.frame_id = "map";
@@ -2198,49 +2211,54 @@ void PedestrianFusionNode::publish_waypoint_path()
     RCLCPP_INFO(this->get_logger(), "Published waypoint path with %zu waypoints", path_msg.poses.size());
 }
 
+void PedestrianFusionNode::scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &msg)
+{
+    latest_scan_ = *msg;
+}
+
 void PedestrianFusionNode::publish_incremental_goal()
 {
     // Don't publish if already navigating to waypoint
-    if(waypoint_nav_active_)
+    if (waypoint_nav_active_)
     {
         RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
         return;
     }
 
     // Don't publish if emergency braking
-    if(emergency_stop_active_)
+    if (emergency_stop_active_)
     {
         RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, emergency stop active");
         return;
     }
 
-    if(latest_scan_.ranges.empty()) 
+    if (!latest_scan_)
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available for incremental goal");
         return;
     }
 
-    auto best_direction = find_best_direction(); 
-    if(best_direction.has_value())
+    auto direction = find_best_direction();
+    if (best_direction.has_value())
     {
         // Create goal pose in base_link frame first
-        geometry_msgs::msg::PoseStamped goal; 
-        goal.header.frame_id = "base_link";
-        goal.header.stamp = this->now();
-        
-        double angle = best_direction.value(); 
+        geometry_msgs::msg::PoseStamped goal_pose;
+        goal_pose.header.frame_id = "base_link";
+        goal_pose.header.stamp = this->now();
+
+        double angel = best_direction.value();
         goal.pose.position.x = incremental_goal_distance_ * cos(angle);
         goal.pose.position.y = incremental_goal_distance_ * sin(angle);
         goal.pose.position.z = 0.0;
 
         // Set orientation toward goal
-        goal.pose.orientation.z = sin(angle/2.0);
-        goal.pose.orientation.w = cos(angle/2.0);
+        goal.pose.orientation.z = sin(angle / 2.0);
+        goal.pose.orientation.w = cos(angle / 2.0);
 
         // Transform to map frame
-        try 
+        try
         {
-            auto transform = tf_buffer_->lookupTransform("map", "base_link", tf2::TimePointZero, tf2::durationFromSec(1.0));
+            auto transform = tf_buffer_->lookupTransform("map", "base_link", tf2::TimePointZero);
 
             geometry_msgs::msg::PoseStamped map_goal;
             tf2::doTransform(goal, map_goal, transform);
@@ -2248,11 +2266,10 @@ void PedestrianFusionNode::publish_incremental_goal()
             // Check if goal conflicts with pedestrian avoidance zones
             if (!goal_conflicts_with_pedestrians(map_goal))
             {
-                // Create single waypoint and navigate
-                waypoint_callback(std::make_shared<geometry_msgs::msg::PoseStamped>(map_goal));
+                waypoint_publisher_->publish(map_goal);
 
                 RCLCPP_INFO(this->get_logger(),
-                            "Published incremental goal: angle=%.2f rad, distance=%.2f m -> map(%.2f, %.2f)",
+                            "Published incremental goal: angle=%.2f deg, distance=%.2f m -> map(%.2f, %.2f)",
                             angle, incremental_goal_distance_,
                             map_goal.pose.position.x, map_goal.pose.position.y);
             }
@@ -2261,10 +2278,9 @@ void PedestrianFusionNode::publish_incremental_goal()
                 RCLCPP_WARN(this->get_logger(), "Incremental goal conflicts with pedestrian avoidance zones, not publishing");
             }
         }
-        catch(tf2::TransformException &ex)
+        catch (tf2::TransformException &ex)
         {
             RCLCPP_WARN(this->get_logger(), "Transform exception in publish_incremental_goal: %s", ex.what());
-            return;
         }
     }
     else
@@ -2275,7 +2291,7 @@ void PedestrianFusionNode::publish_incremental_goal()
 
 std::optional<double> PedestrianFusionNode::find_best_direction()
 {
-    if(latest_scan_.ranges.empty())  
+    if (!latest_scan_)
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available");
         return std::nullopt;
@@ -2287,22 +2303,21 @@ std::optional<double> PedestrianFusionNode::find_best_direction()
     bool found_valid_direction = false;
 
     // Check different angles within range
-    for (size_t i = 0; i < latest_scan_.ranges.size(); ++i) 
+    for (int i = 0; i < latest_scan_->ranges.size(); ++1)
     {
-        double angle = latest_scan_.angle_min + i * latest_scan_.angle_increment;
-        
-        // Only consider forward directions within range
+        double angle = latest_scan_->angle_min + i * latest_scan_->angle_increment;
+        // only consider forward directions within range
         if (std::abs(angle) <= scan_angle_range_)
         {
-            double range = latest_scan_.ranges[i];
+            double range = latest_scan_->ranges[i];
 
             // Valid range and enough clearance
-            if (range > incremental_goal_distance_ + 1.0 && range < latest_scan_.range_max)
+            if (range > incremental_goal_distance_ + 1.0 && range < latest_scan_->range_max)
             {
                 // Calculate clearance in this direction
                 double clearance = calculate_clearance_in_direction(angle);
 
-                // Prefer forward direction 
+                // Prefer forward direction
                 double penalty = std::abs(angle) * 0.1;
                 double weighted_clearance = clearance - penalty;
 
@@ -2323,14 +2338,14 @@ double PedestrianFusionNode::calculate_clearance_in_direction(double angle)
     double min_clearance = std::numeric_limits<double>::max();
     double cone_half_angle = 0.3; // radians
 
-    for (size_t i = 0; i < latest_scan_.ranges.size(); ++i)  
+    for (int i = 0; i < latest_scan_->ranges.size(); ++i)
     {
-        double scan_angle = latest_scan_.angle_min + i * latest_scan_.angle_increment;
+        double scan_angle = latest_scan_->angle_min + i * latest_scan_->angle_increment;
 
         if (std::abs(scan_angle - angle) <= cone_half_angle)
         {
-            double range = latest_scan_.ranges[i];
-            if (range > 0.1 && range < latest_scan_.range_max)
+            double range = latest_scan_->ranges[i];
+            if (range > 0.1 && range < latest_scan_->range_max)
             {
                 min_clearance = std::min(min_clearance, range);
             }
@@ -2339,18 +2354,18 @@ double PedestrianFusionNode::calculate_clearance_in_direction(double angle)
     return min_clearance == std::numeric_limits<double>::max() ? 0.0 : min_clearance;
 }
 
-bool PedestrianFusionNode::goal_conflicts_with_pedestrians(const geometry_msgs::msg::PoseStamped& goal)
+bool PedestrianFusionNode::goal_conflicts_with_pedestrians(const geometry_msgs::msg::PoseStamped &goal)
 {
     // Check if goal is too close to any detected pedestrians
-    for (const auto& zone : avoidance_zones_)
+    for (const auto &zone : avoidance_zones_)
     {
-        double dx = goal.pose.position.x - zone.center.x; 
+        double dx = goal.pose.position.x - zone.center.x;
         double dy = goal.pose.position.y - zone.center.y;
         double distance = std::sqrt(dx * dx + dy * dy);
         if (distance < safe_distance_ + 1.0)
         {
             RCLCPP_WARN(this->get_logger(), "Goal conflicts with pedestrian at (%.2f, %.2f)",
-                        zone.center.x, zone.center.y); 
+                        pedestrian.position.x, pedestrian.position.y);
             return true;
         }
     }
