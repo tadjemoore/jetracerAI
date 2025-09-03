@@ -2225,22 +2225,22 @@ void PedestrianFusionNode::publish_incremental_goal()
 {
     RCLCPP_INFO(this->get_logger(), "=== PUBLISH INCREMENTAL GOAL ===");
     // Don't publish if already navigating to waypoint
+    if (waypoint_nav_active_)
+    {
+        RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
+        return;
+    }
+
     // Don't publish if emergency braking
     if (emergency_stop_active_)
     {
         RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, emergency stop active");
         return;
     }
-    
+
     if (latest_scan_.ranges.empty())
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available for incremental goal");
-        return;
-    }
-
-    if (waypoint_nav_active_)
-    {
-        RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
         return;
     }
 
@@ -2363,6 +2363,24 @@ double PedestrianFusionNode::calculate_clearance_in_direction(double angle)
         }
     }
     return min_clearance == std::numeric_limits<double>::max() ? 0.0 : min_clearance;
+}
+
+bool PedestrianFusionNode::goal_conflicts_with_pedestrians(const geometry_msgs::msg::PoseStamped &goal)
+{
+    // Check if goal is too close to any detected pedestrians
+    for (const auto &zone : avoidance_zones_)
+    {
+        double dx = goal.pose.position.x - zone.center.x;
+        double dy = goal.pose.position.y - zone.center.y;
+        double distance = std::sqrt(dx * dx + dy * dy);
+        if (distance < safe_distance_ + 1.0)
+        {
+            RCLCPP_WARN(this->get_logger(), "Goal conflicts with pedestrian at (%.2f, %.2f)",
+                        zone.center.x, zone.center.y);
+            return true;
+        }
+    }
+    return false;
 }
 
 int main(int argc, char **argv)
