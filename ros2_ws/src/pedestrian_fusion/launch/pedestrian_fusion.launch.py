@@ -43,12 +43,12 @@ def generate_launch_description():
     tf2_laser_node = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
-        name="base_to_camera",
+        name="base_to_laser",
         arguments=[
-            "--x", "0.1", "--y", "0", "--z", "0.05",
-            "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
+        "--x", "0", "--y", "0", "--z", "0.15",
+            "--roll", "0.0", "--pitch", "0", "--yaw", "3.14159",
             "--frame-id", "base_link",
-            "--child-frame-id", "camera_link"
+            "--child-frame-id", "laser_frame"
         ],
         output="screen"
     )
