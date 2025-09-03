@@ -105,6 +105,6 @@ def generate_launch_description():
         rplidar_node,
         usb_camera_node,
         pedestrian_fusion_node,
-        #tf2_map_node,
+        tf2_map_node,
         # Now using both camera and LiDAR for sensor fusion
     ])
