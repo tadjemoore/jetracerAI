@@ -829,22 +829,22 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    latest_scan_ = *scan_msg;
     //RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
-
+    
     try
     {
         auto start_time = std::chrono::high_resolution_clock::now();
-
+        
         // Detect legs from the laser scan using DBSCAN
         std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
         current_lidar_detections_ = leg_detections;
+        latest_scan_ = *scan_msg;
 
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-        // RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
-        //              leg_detections.size(), duration.count());
+        RCLCPP_INFO(this->get_logger(), "DBSCAN detected %zu leg clusters in %ld ms",
+                      leg_detections.size(), duration.count());
 
         // Trigger sensor fusion if we have both camera and LiDAR data
         associate_detections();
