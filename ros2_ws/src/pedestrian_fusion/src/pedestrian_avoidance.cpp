@@ -57,7 +57,7 @@ bool PedestrianAvoidance::isEmergencyStop(
         double distance = std::sqrt(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
             std::pow(vehicle_state.position.y - zone.center.y, 2));
-        RCLCPP_INFOR(this->get_logger(), "Distance to pedestrian: %.2f m", distance);
+        std::cout<<"[pedestrian_avoidance] Distance to pedestrian: " << distance << " m" << std::endl;
         // Check if pedestrian is directly in front and very close
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))

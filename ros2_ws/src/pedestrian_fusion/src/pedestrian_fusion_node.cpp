@@ -2238,12 +2238,6 @@ void PedestrianFusionNode::publish_incremental_goal()
         return;
     }
 
-    if (pause_for_pedestrians())
-    {
-        RLCPP_INFO(this->get_logger(), "Pausing incremental goal due to nearby pedestrians");
-        return;
-    }
-
     if (waypoint_nav_active_)
     {
         RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
@@ -2303,26 +2297,6 @@ void PedestrianFusionNode::publish_incremental_goal()
     {
         RCLCPP_WARN(this->get_logger(), "No valid direction found for incremental goal");
     }
-}
-
-bool PedestrianFusionNode::pause_for_pedestrians()
-{
-    for (const auto &detection : fused_detections_)
-    {
-        double dx = detection.pose.center.x - current_vehicle_state_.position.x;
-        double dy = detection.pose.center.y - current_vehicle_state_.position.y;
-        double distance = std::sqrt(dx * dx + dy * dy);
-        double speed = std::sqrt(detection.velocity.x * detection.velocity.x + detection.velocity.y * detection.velocity.y);
-
-        // Pause if pedestrian is close and moving
-        if (distance < safe_distance_ && speed > 0.2)
-        {
-            RCLCPP_WARN(this->get_logger(), "Pausing for pedestrian at (%.2f, %.2f), distance=%.2f m",
-                        detection.pose.center.x, detection.pose.center.y, distance);
-            return true;
-        }
-    }
-    return false;
 }
 
 std::optional<double> PedestrianFusionNode::find_best_direction()
@@ -2389,24 +2363,6 @@ double PedestrianFusionNode::calculate_clearance_in_direction(double angle)
         }
     }
     return min_clearance == std::numeric_limits<double>::max() ? 0.0 : min_clearance;
-}
-
-bool PedestrianFusionNode::goal_conflicts_with_pedestrians(const geometry_msgs::msg::PoseStamped &goal)
-{
-    // Check if goal is too close to any detected pedestrians
-    for (const auto &zone : avoidance_zones_)
-    {
-        double dx = goal.pose.position.x - zone.center.x;
-        double dy = goal.pose.position.y - zone.center.y;
-        double distance = std::sqrt(dx * dx + dy * dy);
-        if (distance < safe_distance_ + 1.0)
-        {
-            RCLCPP_WARN(this->get_logger(), "Goal conflicts with pedestrian at (%.2f, %.2f)",
-                        zone.center.x, zone.center.y);
-            return true;
-        }
-    }
-    return false;
 }
 
 int main(int argc, char **argv)
