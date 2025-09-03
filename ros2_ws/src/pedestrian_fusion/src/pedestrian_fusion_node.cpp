@@ -2250,7 +2250,7 @@ void PedestrianFusionNode::publish_incremental_goal()
         // Transform to map frame
         try
         {
-            auto transform = tf_buffer_->lookupTransform("map", "base_link", tf2::TimePointZero);
+            auto transform = tf_buffer_->lookupTransform("map", "base_link", tf2::TimePointZero, tf2::durationFromSec(1.0));
 
             geometry_msgs::msg::PoseStamped map_goal;
             tf2::doTransform(goal, map_goal, transform);
@@ -2274,6 +2274,7 @@ void PedestrianFusionNode::publish_incremental_goal()
         catch (tf2::TransformException &ex)
         {
             RCLCPP_WARN(this->get_logger(), "Transform exception in publish_incremental_goal: %s", ex.what());
+            return;
         }
     }
     else
