@@ -850,9 +850,9 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
 
         latest_scan_ = filtered_scan_;
 
-
+        auto filtered_scan_ptr = std::make_shared<sensor_msgs::msg::LaserScan>(filtered_scan_);
         // Detect legs from the laser scan using DBSCAN
-        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(filtered_scan_);
+        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(filtered_scan_ptr);
         current_lidar_detections_ = leg_detections;
 
         auto end_time = std::chrono::high_resolution_clock::now();
