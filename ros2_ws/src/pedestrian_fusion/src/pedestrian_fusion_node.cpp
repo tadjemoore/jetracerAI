@@ -1760,7 +1760,7 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
             if (proj_length > 5.0 && proj_length < 200.0)
             {
                 arrow_end = current_pos + proj_direction;
-                // RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
+                RCLCPP_INFO(this->get_logger(), "Using projected future position for arrow");
             }
             else
             {

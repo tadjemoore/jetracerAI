@@ -62,7 +62,7 @@ def generate_launch_description():
         name="base_to_camera",
         arguments=[
             "--x", "0.1", "--y", "0", "--z", "0.05",
-            "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
+            "--roll", "0.0", "--pitch", "0", "--yaw", "3.14159",
             "--frame-id", "base_link",
             "--child-frame-id", "camera_link"
         ],
