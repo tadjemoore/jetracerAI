@@ -87,8 +87,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         pedestrian_fusion_node,
-        usb_camera_node,
         rplidar_node,
+        usb_camera_node,
         tf2_laser_node,
         tf2_camera_node,
         tf2_map_node,
