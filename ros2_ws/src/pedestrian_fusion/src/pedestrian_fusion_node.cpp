@@ -1315,7 +1315,7 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         // Standard ROS camera: Z=forward, X=right, Y=down  
         camera_point.point.x = norm_x * estimated_distance;   // Right = +X  
         camera_point.point.y = norm_y * estimated_distance;   // Down = +Y
-        camera_point.point.z = -estimated_distance;           
+        camera_point.point.z = estimated_distance;           
 
         RCLCPP_INFO(this->get_logger(), 
             "Camera point before transform: x=%.3f, y=%.3f, z=%.3f (distance=%.2f)", 
@@ -1608,10 +1608,10 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
-        if (camera_point.point.z < -0.1) {  //  Change from > 0.1 to < -0.1
-            // Project using negative Z as the forward distance  
-            float u = static_cast<float>((camera_point.point.x * fx_ / (-camera_point.point.z)) + cx_);
-            float v = static_cast<float>((camera_point.point.y * fy_ / (-camera_point.point.z)) + cy_);
+        if (camera_point.point.z > -0.1) {  // Accept negative Z as "in front"
+            float depth = std::abs(camera_point.point.z);  // Use absolute value for projection
+            float u = static_cast<float>((camera_point.point.x * fx_ / depth) + cx_);
+            float v = static_cast<float>((camera_point.point.y * fy_ / depth) + cy_);
             return cv::Point2f(u, v);
         } else {
             RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
@@ -1719,8 +1719,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         cv::Point2f future_image_pos = project_to_image(future_pos);
 
         // RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-        //             future_pos.x, future_pos.y, future_pos.z,
-        //             future_image_pos.x, future_image_pos.y);
+                    future_pos.x, future_pos.y, future_pos.z,
+                    future_image_pos.x, future_image_pos.y);
 
         // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
         // Use the velocity components to determine arrow direction in image space
