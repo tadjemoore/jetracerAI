@@ -1312,10 +1312,10 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
 
-        // Standard ROS camera: Z=forward, X=right, Y=down
+        // Standard ROS camera: Z=forward, X=right, Y=down  
         camera_point.point.x = norm_x * estimated_distance;   // Right = +X  
         camera_point.point.y = norm_y * estimated_distance;   // Down = +Y
-        camera_point.point.z = estimated_distance;            // Forward = +Z
+        camera_point.point.z = -estimated_distance;           
 
         RCLCPP_INFO(this->get_logger(), 
             "Camera point before transform: x=%.3f, y=%.3f, z=%.3f (distance=%.2f)", 
@@ -1608,14 +1608,10 @@ cv::Point2f PedestrianFusionNode::project_to_image(const geometry_msgs::msg::Poi
 
         // Apply camera intrinsics to project to image coordinates
         // Camera frame: X=forward, Y=left/right, Z=up/down
-        if (camera_point.point.z > 0.1) {  // Z=forward in standard camera frame
-            // Project using Z as the forward distance
-            float u = static_cast<float>((-camera_point.point.x * fx_ / camera_point.point.z) + cx_); // Y=left/right maps to u
-            float v = static_cast<float>((-camera_point.point.y * fy_ / camera_point.point.z) + cy_); // Z=up/down maps to v
-
-            // RCLCPP_INFO(this->get_logger(), "Camera intrinsics: fx=%.1f, fy=%.1f, cx=%.1f, cy=%.1f -> pixel(%.1f,%.1f)",
-            //             fx_, fy_, cx_, cy_, u, v);
-
+        if (camera_point.point.z < -0.1) {  //  Change from > 0.1 to < -0.1
+            // Project using negative Z as the forward distance  
+            float u = static_cast<float>((camera_point.point.x * fx_ / (-camera_point.point.z)) + cx_);
+            float v = static_cast<float>((camera_point.point.y * fy_ / (-camera_point.point.z)) + cy_);
             return cv::Point2f(u, v);
         } else {
             RCLCPP_WARN(this->get_logger(), "Point behind camera: z=%.2f", camera_point.point.z);
