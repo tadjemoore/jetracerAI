@@ -2210,6 +2210,7 @@ void PedestrianFusionNode::publish_waypoint_path()
 
 void PedestrianFusionNode::publish_incremental_goal()
 {
+    RCLCPP_INFO(this->get_logger(), "=== PUBLISH INCREMENTAL GOAL ===");
     // Don't publish if already navigating to waypoint
     if (waypoint_nav_active_)
     {
