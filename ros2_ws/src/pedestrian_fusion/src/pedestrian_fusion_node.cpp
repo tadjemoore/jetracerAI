@@ -1312,11 +1312,15 @@ geometry_msgs::msg::Point PedestrianFusionNode::transform_camera_to_base_link(co
         double norm_x = (pixel_x - cx_) / fx_;
         double norm_y = (pixel_y - cy_) / fy_;
 
-        // Project to 3D using estimated distance (X=forward, Y=left/right, Z=up/down)
-        camera_point.point.x = -norm_x * estimated_distance;  // Right = +X, Left = -X
-        camera_point.point.y = -norm_y * estimated_distance;  // Down = +Y, Up = -Y
+        // Standard ROS camera: Z=forward, X=right, Y=down
+        camera_point.point.x = norm_x * estimated_distance;   // Right = +X  
+        camera_point.point.y = norm_y * estimated_distance;   // Down = +Y
         camera_point.point.z = estimated_distance;            // Forward = +Z
 
+        RCLCPP_INFO(this->get_logger(), 
+            "Camera point before transform: x=%.3f, y=%.3f, z=%.3f (distance=%.2f)", 
+            camera_point.point.x, camera_point.point.y, camera_point.point.z, estimated_distance);
+        
         // Transform to base_link frame
         geometry_msgs::msg::PointStamped base_link_point;
         tf2::doTransform(camera_point, base_link_point, transform_stamped);
