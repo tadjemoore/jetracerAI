@@ -254,9 +254,8 @@ def generate_launch_description():
                     ('/nav_cmd_vel', '/nav2_cmd_vel'),  # Remap nav2 cmd_vel output
                     ('/cmd_vel', '/cmd_vel'),  # Remap output to cmd_vel
                     ('/safe_cmd_vel', '/cmd_vel'),  # Remap safe cmd_vel output
+                    ('/scan', '/scan')
             ],
             output="screen",
-            respawn= True,
-            respawn_delay= 2.0,
         ),
     ])
