@@ -836,11 +836,46 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
     try
     {
         auto start_time = std::chrono::high_resolution_clock::now();
-        //Filter and store the latest scan
-        latest_scan_ = *scan_msg;
+        // Filter and store the latest scan
+//         newdata = data
+
+// #Convert tuple data to list
+//         newdata.ranges = list(data.ranges)
+//         newdata.intensities = list(data.intensities)
+// #data len
+//         length = len(data.ranges)
+// #Angle range
+//         Index = int(self.Angle/2*length/360)
+
+// #Distance filtering
+//         for i in range(length):
+//             if(newdata.ranges[i] > self.Dist):
+//                 newdata.ranges[i] = 0
+//                 newdata.intensities[i] = 0
+
+// #Angle filtering
+//         for i in range(Index,length -Index):
+//             newdata.ranges[i] = 0
+//             newdata.intensities[i] = 0;
+        filtered_scan_ = *scan_msg;
+        const double angle_range = M_PI; // 180 degrees
+        for (size_t i = 0; i < filtered_scan_.ranges.size(); ++i)
+        {
+            // float angle = filtered_scan_.angle_min + i * filtered_scan_.angle_increment;
+            // if (std::fabs(angle) > angle_range / 2.0)
+
+            if(i<270 || i>810)
+            {
+                filtered_scan_.ranges[i] = 0.0;
+                filtered_scan_.intensities[i] = 0.0;
+            }
+        }
+
+        latest_scan_ = filtered_scan_;
+
 
         // Detect legs from the laser scan using DBSCAN
-        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
+        std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(filtered_scan_);
         current_lidar_detections_ = leg_detections;
 
         auto end_time = std::chrono::high_resolution_clock::now();
