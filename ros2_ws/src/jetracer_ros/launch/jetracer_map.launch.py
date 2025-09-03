@@ -56,8 +56,8 @@ def generate_launch_description():
             executable="static_transform_publisher",
             name="base_to_camera",
             arguments=[
-                "--x", "0.1", "--y", "0", "--z", "0.1",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0",
+                "--x", "0.1", "--y", "0", "--z", "0.05",
+                "--roll", "0.0", "--pitch", "0.0", "--yaw", "0.0",
                 "--frame-id", "base_link",
                 "--child-frame-id", "camera_link"
             ],
