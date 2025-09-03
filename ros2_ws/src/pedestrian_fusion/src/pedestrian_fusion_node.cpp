@@ -2234,6 +2234,7 @@ void PedestrianFusionNode::publish_incremental_goal()
     auto best_direction = find_best_direction();
     if (best_direction.has_value())
     {
+        RCLCPP_INFO(this->get_logger(), "Best direction found: %.2f degrees", best_direction.value());
         // Create goal pose in base_link frame first
         geometry_msgs::msg::PoseStamped goal;
         goal.header.frame_id = "base_link";
@@ -2251,6 +2252,7 @@ void PedestrianFusionNode::publish_incremental_goal()
         // Transform to map frame
         try
         {
+            RCLCPP_INFO(this->get_logger(), "Transforming goal to map frame");
             auto transform = tf_buffer_->lookupTransform("map", "base_link", tf2::TimePointZero, tf2::durationFromSec(1.0));
 
             geometry_msgs::msg::PoseStamped map_goal;
