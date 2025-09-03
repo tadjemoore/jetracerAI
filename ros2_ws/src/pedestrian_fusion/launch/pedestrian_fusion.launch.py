@@ -53,7 +53,7 @@ def generate_launch_description():
         package="tf2_ros",
         executable="static_transform_publisher",
         name="camera_broadcaster",
-        arguments=["0.1","0","0.05","0.0","0","3.14159","base_link","camera_link"],
+        arguments=["0.1","0","0.05","0.0","0","0.0","base_link","camera_link"],
         output="screen"
     )
 
