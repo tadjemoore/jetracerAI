@@ -831,12 +831,13 @@ void PedestrianFusionNode::postprocess_detections(float *output_data, std::vecto
 // LiDAR scan processing for leg detection using DBSCAN
 void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr &scan_msg)
 {
-    latest_scan_ = *scan_msg;
     // RCLCPP_INFO(this->get_logger(), "Received LiDAR scan with %zu points", scan_msg->ranges.size());
-
+    
     try
     {
         auto start_time = std::chrono::high_resolution_clock::now();
+        //Filter and store the latest scan
+        latest_scan_ = *scan_msg;
 
         // Detect legs from the laser scan using DBSCAN
         std::vector<geometry_msgs::msg::Point> leg_detections = detect_legs_from_scan(scan_msg);
@@ -1898,9 +1899,9 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
 
-    // RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
-    //              avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
-    //              safe_cmd.linear.x, safe_cmd.angular.z);
+     RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
+                  avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
+                  safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
 void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)
