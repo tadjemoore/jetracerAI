@@ -246,7 +246,7 @@ def generate_launch_description():
                 'nms_threshold': 0.4,
                 'incremental_goals_enabled': True,
                 'incremental_goal_distance': 3.0,
-                'scan_angle_range': 1.57,  # 90 degrees in radians
+                'scan_angle_range': 90.0,  # 90 degrees in radians
                 'goal_publish_interval': 8.0 #seconds
             }],
             remappings =[
