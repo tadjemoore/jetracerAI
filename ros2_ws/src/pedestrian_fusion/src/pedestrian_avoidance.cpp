@@ -5,10 +5,10 @@
 
 PedestrianAvoidance::PedestrianAvoidance()
     : safe_distance_(3.0),          // Safe distance in meters
-      emergency_distance_(1.0),     // Emergency distance in meters
-      max_deceleration_(6.0),       // Maximum deceleration in m/s^2
+      emergency_distance_(1.5),     // Emergency distance in meters
+      max_deceleration_(3.0),       // Maximum deceleration in m/s^2
       lateral_avoidance_gain_(0.5), // Gain for lateral avoidance
-      prediction_horizon_(3.0),     // Prediction horizon in seconds
+      prediction_horizon_(5.0),     // Prediction horizon in seconds
       vehicle_width_(0.1922),       // Vehicle width in meters
       vehicle_length_(0.2429)       // Vehicle length in meters
 {
@@ -57,6 +57,7 @@ bool PedestrianAvoidance::isEmergencyStop(
         double distance = std::sqrt(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
             std::pow(vehicle_state.position.y - zone.center.y, 2));
+        RCLCPP_INFOR(this->get_logger(), "Distance to pedestrian: %.2f m", distance);
         // Check if pedestrian is directly in front and very close
         if (distance < emergency_distance_ &&
             isInVehiclePath(vehicle_state, zone, vehicle_width_))

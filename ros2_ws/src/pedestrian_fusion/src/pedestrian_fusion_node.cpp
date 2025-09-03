@@ -2225,22 +2225,28 @@ void PedestrianFusionNode::publish_incremental_goal()
 {
     RCLCPP_INFO(this->get_logger(), "=== PUBLISH INCREMENTAL GOAL ===");
     // Don't publish if already navigating to waypoint
-    if (waypoint_nav_active_)
-    {
-        RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
-        return;
-    }
-
     // Don't publish if emergency braking
     if (emergency_stop_active_)
     {
         RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, emergency stop active");
         return;
     }
-
+    
     if (latest_scan_.ranges.empty())
     {
         RCLCPP_WARN(this->get_logger(), "No laser scan data available for incremental goal");
+        return;
+    }
+
+    if (pause_for_pedestrians())
+    {
+        RLCPP_INFO(this->get_logger(), "Pausing incremental goal due to nearby pedestrians");
+        return;
+    }
+
+    if (waypoint_nav_active_)
+    {
+        RCLCPP_DEBUG(this->get_logger(), "Skipping incremental goal, navigation active");
         return;
     }
 
@@ -2297,6 +2303,26 @@ void PedestrianFusionNode::publish_incremental_goal()
     {
         RCLCPP_WARN(this->get_logger(), "No valid direction found for incremental goal");
     }
+}
+
+bool PedestrianFusionNode::pause_for_pedestrians()
+{
+    for (const auto &detection : fused_detections_)
+    {
+        double dx = detection.pose.center.x - current_vehicle_state_.position.x;
+        double dy = detection.pose.center.y - current_vehicle_state_.position.y;
+        double distance = std::sqrt(dx * dx + dy * dy);
+        double speed = std::sqrt(detection.velocity.x * detection.velocity.x + detection.velocity.y * detection.velocity.y);
+
+        // Pause if pedestrian is close and moving
+        if (distance < safe_distance_ && speed > 0.2)
+        {
+            RCLCPP_WARN(this->get_logger(), "Pausing for pedestrian at (%.2f, %.2f), distance=%.2f m",
+                        detection.pose.center.x, detection.pose.center.y, distance);
+            return true;
+        }
+    }
+    return false;
 }
 
 std::optional<double> PedestrianFusionNode::find_best_direction()
