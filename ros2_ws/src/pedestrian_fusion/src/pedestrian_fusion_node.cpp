@@ -1719,8 +1719,8 @@ void PedestrianFusionNode::draw_trajectory_arrows(cv::Mat &image)
         cv::Point2f future_image_pos = project_to_image(future_pos);
 
         // RCLCPP_INFO(this->get_logger(), "Future position: (%.2f, %.2f, %.2f) -> image: (%.1f, %.1f)",
-                    future_pos.x, future_pos.y, future_pos.z,
-                    future_image_pos.x, future_image_pos.y);
+                    //future_pos.x, future_pos.y, future_pos.z,
+                    //future_image_pos.x, future_image_pos.y);
 
         // Alternative: Draw arrow directly from velocity vector to avoid coordinate transformation issues
         // Use the velocity components to determine arrow direction in image space
