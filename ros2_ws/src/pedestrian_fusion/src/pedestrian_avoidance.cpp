@@ -307,6 +307,9 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
         marker.type = visualization_msgs::msg::Marker::CYLINDER;
         marker.action = visualization_msgs::msg::Marker::ADD;
 
+        marker.lifetime = rclcpp::Duration::from_seconds(2.0);
+
+
         marker.pose.position = zones[i].center;
         marker.pose.orientation.w = 1.0;
 
