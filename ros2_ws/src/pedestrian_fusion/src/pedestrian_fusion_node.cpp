@@ -27,7 +27,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
 
     // Configure avoidance system
     safe_distance_ = this->declare_parameter("safe_distance", 3.0);                 // meters
-    double emergency_distance = this->declare_parameter("emergency_distance", 1.0); // meters
+    double emergency_distance = this->declare_parameter("emergency_distance", 1.5); // meters
     double max_deceleration = this->declare_parameter("max_deceleration", 4.0);     // m/s^2
     double lateral_gain = this->declare_parameter("lateral_avoidance_gain", 2.0);   // gain
 
