@@ -110,7 +110,7 @@ def generate_launch_description():
                 'serial_port': '/dev/ttyACM1',
                 'serial_baudrate': 115200,
                 'frame_id': 'laser_frame',  # Changed from 'laser' to 'laser_frame'
-                'inverted': False,
+                'inverted': True,
                 'angle_compensate': True
             }],
             output="screen"

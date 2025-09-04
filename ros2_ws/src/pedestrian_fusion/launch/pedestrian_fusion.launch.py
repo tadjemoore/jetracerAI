@@ -32,7 +32,7 @@ def generate_launch_description():
         parameters=[{
             'serial_port': '/dev/ttyACM1',  # Adjust based on your connection
             'frame_id': 'laser_frame',
-            'inverted': False,
+            'inverted': True,
             'angle_compensate': True
         }],
         output="screen"
