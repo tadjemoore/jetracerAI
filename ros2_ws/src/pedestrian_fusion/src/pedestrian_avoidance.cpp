@@ -295,18 +295,18 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
     const std::vector<geometry_msgs::msg::Point> &trajectory)
 {
     visualization_msgs::msg::MarkerArray markers;
-    // clear markers
-    visualization_msgs::msg::Marker marker1;
-    marker1.header.frame_id = "base_link";
-    marker1.header.stamp = rclcpp::Clock().now();
-    marker1.ns = "avoidance_zones";
-    marker1.id = 0;
-    marker1.type = visualization_msgs::msg::Marker::CYLINDER;
-    marker1.action = 3; // DELETEALL
-    markers.markers.push_back(marker1);
+    // // clear markers
+    // visualization_msgs::msg::Marker marker1;
+    // marker1.header.frame_id = "base_link";
+    // marker1.header.stamp = rclcpp::Clock().now();
+    // marker1.ns = "avoidance_zones";
+    // marker1.id = 0;
+    // marker1.type = visualization_msgs::msg::Marker::CYLINDER;
+    // marker1.action = 3; // DELETEALL
+    // markers.markers.push_back(marker1);
 
     // Add avoidance zones
-    for (size_t i = 1; i < zones.size() + 1; ++i)
+    for (size_t i = 0; i < zones.size(); ++i)
     {
         visualization_msgs::msg::Marker marker;
         marker.header.frame_id = "base_link";

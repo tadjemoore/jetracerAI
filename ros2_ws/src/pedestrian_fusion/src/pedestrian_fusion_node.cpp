@@ -1279,7 +1279,7 @@ void PedestrianFusionNode::associate_detections()
                        [this, current_ros_time](const FusedDetection &detection)
                        {
                            double age = (current_ros_time - detection.timestamp).seconds();
-                           return age > track_timeout_;
+                           return age >= track_timeout_;
                        }),
         fused_detections_.end());
 
@@ -1450,7 +1450,7 @@ void PedestrianFusionNode::update_pedestrian_tracks()
     {
         // Add current position to trajectory history
         detection.trajectory.push_back(detection.pose);
-        detection.timestamp = current_time;
+        // Do NOT update detection.timestamp here; timestamp should only be updated when a detection is associated or created.
 
         // Limit trajectory history to last 10 positions (for memory efficiency)
         if (detection.trajectory.size() > 10)
