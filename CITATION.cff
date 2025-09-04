@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+title: Multi-Sensor Fusion in Autonomous Vehicles
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Tadje
+    family-names: Moore
+    email: Tadje.Moore@gmail.com
+    affiliation: Nottingham Trent University
+repository-code: 'https://olympus.ntu.ac.uk/N1338495/Car'
+repository-artifact: 'https://hub.docker.com'
+abstract: >
+  This project addresses the gap by developing a
+  pedestrian-aware autonomous navigation system that
+  combines multi-sensor fusion with real-time machine
+  learning, implemented using the ROS 2 along with Nav2. The
+  system aims to improve perception, localization, and
+  decision-making in dynamic environments, contributing to
+  safe and more intelligent autonomous mobility. 
+
+  This project hypothesizes that integrating multi-sensor
+  fusion with real-time machine learning on edge computing
+  platforms can significantly enhance autonomous navigation
+  performance in pedestrian-dense environments, improving
+  both safety and adaptability.
+keywords:
+  - ROS 2
+  - Navigation
+  - Jetracer
+  - Jetson Orin Nano
+  - Sensor Fusion
+version: '1.0'
+date-released: '2025-09-05'
