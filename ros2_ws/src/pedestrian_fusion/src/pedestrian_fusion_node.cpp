@@ -1119,7 +1119,7 @@ void PedestrianFusionNode::associate_detections()
     double current_time = this->now().seconds();
 
     // Association threshold for existing tracks
-    const double association_threshold = 2.0; // meters
+    const double association_threshold = 1.0; // meters
 
     // First pass: try to associate with existing tracks
     std::vector<bool> camera_matched(current_camera_detections_.size(), false);
