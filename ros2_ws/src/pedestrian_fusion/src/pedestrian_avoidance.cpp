@@ -296,12 +296,14 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
 {
     visualization_msgs::msg::MarkerArray markers;
     // clear markers
-    marker.header.frame_id = "base_link";
-    marker.header.stamp = rclcpp::Clock().now();
-    marker.ns = "avoidance_zones";
-    marker.id = 0;
-    marker.type = visualization_msgs::msg::Marker::CYLINDER;
-    marker.action = 3; // DELETEALL
+    visualization_msgs::msg::Marker marker1;
+    marker1.header.frame_id = "base_link";
+    marker1.header.stamp = rclcpp::Clock().now();
+    marker1.ns = "avoidance_zones";
+    marker1.id = 0;
+    marker1.type = visualization_msgs::msg::Marker::CYLINDER;
+    marker1.action = 3; // DELETEALL
+    markers.markers.push_back(marker1);
 
     // Add avoidance zones
     for (size_t i = 1; i < zones.size() + 1; ++i)
@@ -313,8 +315,8 @@ visualization_msgs::msg::MarkerArray PedestrianAvoidance::createVisualizationMar
         marker.id = i;
         marker.type = visualization_msgs::msg::Marker::CYLINDER;
         marker.action = visualization_msgs::msg::Marker::ADD;
+        marker.lifetime = rclcpp::Duration(2, 0);
 
-        marker.lifetime = rclcpp::Duration::from_seconds(2.0);
 
 
         marker.pose.position = zones[i].center;
