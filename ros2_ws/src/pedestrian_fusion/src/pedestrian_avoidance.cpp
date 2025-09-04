@@ -58,6 +58,7 @@ bool PedestrianAvoidance::isEmergencyStop(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
             std::pow(vehicle_state.position.y - zone.center.y, 2));
         std::cout<<"[pedestrian_avoidance] Distance to pedestrian: " << distance << " m" << std::endl;
+        std::cout<<"[pedestrian_avoidance] Pedestrian zone: center(" << zone.center.x << ", " << zone.center.y << "), radius: " << zone.radius << " m" << std::endl;
         std::cout<<"[pedestrian_avoidance] Vehicle state: position(" << vehicle_state.position.x << ", " << vehicle_state.position.y << "), speed: " << vehicle_state.speed << " m/s" << std::endl;
         // Check if pedestrian is directly in front and very close
         if (distance < emergency_distance_ &&
