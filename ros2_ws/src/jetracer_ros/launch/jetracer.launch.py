@@ -59,7 +59,7 @@ def generate_launch_description():
         arguments=["0","0","0","0","0","0.0","map","base_footprint"],
         output="screen"
         ),
-        
+
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",
@@ -246,8 +246,8 @@ def generate_launch_description():
                 'avoidance_enabled': True,
                 'vehicle_max_speed': 2.0,
                 'avoidance_update_rate': 20.0,
-                'safe_distance': 2.0,
-                'emergency_distance': 0.8,
+                'safe_distance': 3.0,
+                'emergency_distance': 1.5,
                 'max_deceleration': 3.0,
                 'lateral_avoidance_gain': 1.5,
                 'confidence_threshold': 0.5,
