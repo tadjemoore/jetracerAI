@@ -57,6 +57,8 @@ bool PedestrianAvoidance::isEmergencyStop(
         double distance = std::sqrt(
             std::pow(vehicle_state.position.x - zone.center.x, 2) +
             std::pow(vehicle_state.position.y - zone.center.y, 2));
+        std::cout<<"[pedestrian_avoidance] Checking emergency stop condition..." << std::endl;
+        std::cout<<"[pedestrian_avoidance] Safe distance: " << safe_distance_ << " m, Emergency distance: " << emergency_distance_ << " m" << std::endl;
         std::cout<<"[pedestrian_avoidance] Distance to pedestrian: " << distance << " m" << std::endl;
         std::cout<<"[pedestrian_avoidance] Pedestrian zone: center(" << zone.center.x << ", " << zone.center.y << "), radius: " << zone.radius << " m" << std::endl;
         std::cout<<"[pedestrian_avoidance] Vehicle state: position(" << vehicle_state.position.x << ", " << vehicle_state.position.y << "), speed: " << vehicle_state.speed << " m/s" << std::endl;
@@ -211,6 +213,11 @@ bool PedestrianAvoidance::isInVehiclePath(
     const AvoidanceZone &zone,
     double path_width)
 {
+    std::cout << "[pedestrian_avoidance] Checking if pedestrian is in vehicle path..." << std::endl;
+    std::cout << "[pedestrian_avoidance] Vehicle heading: " << vehicle_state.heading << " rad" << std::endl;
+    std::cout << "[pedestrian_avoidance] Vehicle position: (" << vehicle_state.position.x << ", " << vehicle_state.position.y << ")" << std::endl;
+    std::cout << "[pedestrian_avoidance] Path width: " << path_width << " m" << std::endl;
+    std::cout << "[pedestrian_avoidance] Pedestrian position: (" << zone.center.x << ", " << zone.center.y << ")" << std::endl;
     // Transform pedestrian position to vehicle coordinate frame
     double cos_h = std::cos(vehicle_state.heading);
     double sin_h = std::sin(vehicle_state.heading);
@@ -222,6 +229,7 @@ bool PedestrianAvoidance::isInVehiclePath(
     double y_local = -dx * sin_h + dy * cos_h;
 
     // Check if within path width and in front of vehicle
+    std::cout << "[pedestrian_avoidance] Pedestrian local position: (" << x_local << ", " << y_local << ")" << std::endl;
     return (x_local > 0) && (std::abs(y_local) < path_width / 2.0);
 }
 
