@@ -837,16 +837,16 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
     {
         auto start_time = std::chrono::high_resolution_clock::now();
 
-        sensor_msgs::msg::LaserScan filtered_scan_ = *scan_msg;
-        const double angle_range = M_PI; // 180 degrees
-        for (size_t i = 0; i < filtered_scan_.ranges.size(); ++i)
-        {
-            if(i<270 || i>810)
-            {
-                filtered_scan_.ranges[i] = 0.0;
-                filtered_scan_.intensities[i] = 0.0;
-            }
-        }
+        // sensor_msgs::msg::LaserScan filtered_scan_ = *scan_msg;
+        // const double angle_range = M_PI; // 180 degrees
+        // for (size_t i = 0; i < filtered_scan_.ranges.size(); ++i)
+        // {
+        //     if(i<270 || i>810)
+        //     {
+        //         filtered_scan_.ranges[i] = 0.0;
+        //         filtered_scan_.intensities[i] = 0.0;
+        //     }
+        // }
 
         latest_scan_ = filtered_scan_;
 
