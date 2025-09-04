@@ -26,8 +26,8 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     avoidance_update_rate_ = this->declare_parameter("avoidance_update_rate", 20.0); // Hz
 
     // Configure avoidance system
-    safe_distance_ = this->declare_parameter("safe_distance", 3.0);                 // meters
-    double emergency_distance = this->declare_parameter("emergency_distance", 1.5); // meters
+    safe_distance_ = this->declare_parameter("safe_distance", 3.5);                 // meters
+    double emergency_distance = this->declare_parameter("emergency_distance", 3.5); // meters
     double max_deceleration = this->declare_parameter("max_deceleration", 4.0);     // m/s^2
     double lateral_gain = this->declare_parameter("lateral_avoidance_gain", 2.0);   // gain
 
@@ -41,7 +41,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     incremental_goal_distance_ = this->get_parameter("incremental_goal_distance").as_double();
     scan_angle_range_ = this->get_parameter("scan_angle_range").as_double();
     goal_publish_interval_ = this->get_parameter("goal_publish_interval").as_double();
-    emergency_stop_active_ = false;
+    emergency_stop_active_ = true;
 
     avoidance_system_->setParameters(safe_distance_, emergency_distance, max_deceleration, lateral_gain);
 
