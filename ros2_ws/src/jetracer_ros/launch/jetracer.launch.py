@@ -53,14 +53,6 @@ def generate_launch_description():
         ),
 
         Node(
-        package="tf2_ros",
-        executable="static_transform_publisher",
-        name="map_broadcaster",
-        arguments=["0","0","0","0","0","0.0","map","base_footprint"],
-        output="screen"
-        ),
-
-        Node(
             package="tf2_ros",
             executable="static_transform_publisher",
             name="base_to_camera",

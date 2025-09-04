@@ -75,7 +75,7 @@ def generate_launch_description():
 
 
     return LaunchDescription([
-        tf2_map_node,
+        #tf2_map_node,
         tf2_base_node,
         tf2_laser_node,
         tf2_camera_node,
