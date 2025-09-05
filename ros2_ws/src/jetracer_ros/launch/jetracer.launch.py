@@ -7,7 +7,7 @@ import os
 #Test comment
 
 def generate_launch_description():
-    map_file = '/data/maps/office/maps.yaml'
+    map_file = '/Car/ros2_ws/src/jetracer_ros/src/maps'
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         
@@ -38,7 +38,7 @@ def generate_launch_description():
             ],
             output="screen"
         ),
-        
+
         Node(
             package="tf2_ros",
             executable="static_transform_publisher",

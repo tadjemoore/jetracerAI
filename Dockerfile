@@ -28,6 +28,7 @@ RUN chmod +x /step2_teleop.sh
 COPY docker/step3_save.sh /step3_save.sh
 RUN chmod +x /step3_save.sh
 
+
 # This will source the container so it is ready to accept ros2 commands.
 COPY docker/entrypoint.sh /jetracer_entrypoint.sh
 RUN chmod +x /jetracer_entrypoint.sh
