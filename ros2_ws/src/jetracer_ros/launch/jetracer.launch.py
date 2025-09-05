@@ -1,15 +1,9 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
-from ament_index_python.packages import get_package_share_directory
-import os
-#Test comment
 
 def generate_launch_description():
     # map_file = '/Car/ros2_ws/maps/office_map.yaml'
     map_file = '/data/maps/office/map.yaml'
-
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         
@@ -260,5 +254,15 @@ def generate_launch_description():
                     ('/scan', '/scan')
             ],
             output="screen",
+        ),
+
+        Node(
+            package="foxglove_bridge",
+            executable="foxglove_bridge",
+            name="foxglove_bridge",
+            parameters=[{
+                'port': 8765,
+                'address': '0.0.0.0'
+            }]
         ),
     ])
