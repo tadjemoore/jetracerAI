@@ -17,12 +17,16 @@ COPY docker/install.sh /tmp/jetracer_install.sh
 RUN chmod +x /tmp/jetracer_install.sh && /tmp/jetracer_install.sh
 
 # Copy the mapping script to the container
-COPY docker/map.sh /jetracer_map.sh
-RUN chmod +x /jetracer_map.sh
+COPY docker/step1_jetracer.sh /step1_map.sh
+RUN chmod +x /step1_map.sh
 
 # Copy teleop script to the container
-COPY docker/teleop.sh /jetracer_teleop.sh
-RUN chmod +x /jetracer_teleop.sh
+COPY docker/step2_teleop.sh /step2_teleop.sh
+RUN chmod +x /step2_teleop.sh
+
+# Copy the save map script to the container
+COPY docker/step3_save.sh /step3_save.sh
+RUN chmod +x /step3_save.sh
 
 # This will source the container so it is ready to accept ros2 commands.
 COPY docker/entrypoint.sh /jetracer_entrypoint.sh
