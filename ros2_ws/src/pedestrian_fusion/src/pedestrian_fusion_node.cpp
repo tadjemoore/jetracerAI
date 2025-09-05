@@ -320,6 +320,7 @@ void PedestrianFusionNode::image_callback(const sensor_msgs::msg::Image::ConstSh
             annotated_cv_image.encoding = sensor_msgs::image_encodings::BGR8;
             annotated_cv_image.image = annotated_image;
             annotated_image_pub_->publish(*annotated_cv_image.toImageMsg());
+            
 
             // Trigger sensor fusion if we have both camera and LiDAR data
             associate_detections();
@@ -521,6 +522,7 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
 
     try
     {
+        auto start = std::chrono::high_resolution_clock::now();
         // Step 8a: Preprocess image
         // RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Starting image preprocessing...");
         preprocess_image(image, cpu_input_buffer_);
@@ -658,7 +660,9 @@ bool PedestrianFusionNode::do_inference(const cv::Mat &image, std::vector<vision
         // RCLCPP_INFO(this->get_logger(), "INFERENCE DEBUG: Postprocessing completed");
 
         // RCLCPP_INFO(this->get_logger(), "=== INFERENCE DEBUG: Completed successfully, found %zu person detections ===", detections.size());
-
+        auto end = std::chrono::high_resolution_clock::now();
+        std::chrono::duration<double, std::milli> inference_time = end - start;
+        RCLCPP_INFO(this->get_logger(), "Inference time: %.2f ms", inference_time.count()); // Log inference time
         return true;
     }
     catch (const std::exception &e)
