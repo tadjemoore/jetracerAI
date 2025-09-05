@@ -16,6 +16,10 @@ COPY ./ros2_ws/src /ros_ws/src
 COPY docker/install.sh /tmp/jetracer_install.sh
 RUN chmod +x /tmp/jetracer_install.sh && /tmp/jetracer_install.sh
 
+# Copy the mapping script to the container
+COPY docker/map.sh /tmp/jetracer_map.sh
+RUN chmod +x /tmp/jetracer_map.sh && /tmp/jetracer_map.sh
+
 # This will source the container so it is ready to accept ros2 commands.
 COPY docker/entrypoint.sh /jetracer_entrypoint.sh
 RUN chmod +x /jetracer_entrypoint.sh
@@ -23,7 +27,7 @@ ENTRYPOINT ["/jetracer_entrypoint.sh"]
 
 # These are commands to run the application
 # CMD ["ros2", "run", "your_package_name", "your_node_executable"]
-CMD ["ros2", "run", "jetracer_ros", "jetracer_node"]
+CMD ["ros2", "launch", "jetracer_ros", "jetracer_map.launch.py"]
 
 # Use this command if you just want to get a shell
 # you can also override the CMD instruction from the docker run command

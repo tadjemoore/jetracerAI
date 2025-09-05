@@ -1276,7 +1276,7 @@ void PedestrianFusionNode::associate_detections()
     auto current_ros_time = this->now();
     fused_detections_.erase(
         std::remove_if(fused_detections_.begin(), fused_detections_.end(),
-                       [this, current_ros_time](const FusedDetection &detection)
+                       [this, current_ros_time](const FusedDetection &detection)  
                        {
                            double age = (current_ros_time - detection.timestamp).seconds();
                            return age >= track_timeout_;
@@ -2179,7 +2179,7 @@ void PedestrianFusionNode::waypoint_timer_callback()
     auto current_time = this->now();
     auto elapsed = (current_time - last_waypoint_time_).seconds();
 
-    if (elapsed > 300.0) // 5 minutes timeout
+    if (elapsed > 120.0) // 2 minutes timeout
     {
         RCLCPP_WARN(this->get_logger(), "Waypoint navigation timeout, cancelling navigation");
         cancel_navigation();

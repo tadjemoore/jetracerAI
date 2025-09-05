@@ -7,7 +7,7 @@ import os
 #Test comment
 
 def generate_launch_description():
-    map_file = '/Car/ros2_ws/maps/office_map.yaml'
+    map_file = '/Car/ros2_ws/src/jetracer_ros/maps/office_map.yaml'
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         
@@ -38,6 +38,19 @@ def generate_launch_description():
             ],
             output="screen"
         ),
+                Node(
+            package="tf2_ros",
+            executable="static_transform_publisher",
+            name="base_to_camera",
+            arguments=[
+                "--x", "0.1", "--y", "0", "--z", "0.05",
+                "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
+                "--frame-id", "base_link",
+                "--child-frame-id", "camera_link"
+            ],
+            output="screen"
+        ),
+        
         # Static TF: base_footprint -> base_link
         Node(
             package="tf2_ros",
@@ -48,19 +61,6 @@ def generate_launch_description():
                 "--roll", "0", "--pitch", "0", "--yaw", "0.0",
                 "--frame-id", "base_footprint",
                 "--child-frame-id", "base_link"
-            ],
-            output="screen"
-        ),
-
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="base_to_camera",
-            arguments=[
-                "--x", "0.1", "--y", "0", "--z", "0.05",
-                "--roll", "0.0", "--pitch", "0", "--yaw", "0.0",
-                "--frame-id", "base_link",
-                "--child-frame-id", "camera_link"
             ],
             output="screen"
         ),

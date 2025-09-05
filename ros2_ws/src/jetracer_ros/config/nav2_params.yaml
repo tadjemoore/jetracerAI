@@ -130,7 +130,7 @@ waypoint_follower:
     wait_at_waypoint:
       plugin: "nav2_waypoint_follower::WaitAtWaypoint"
       enabled: true
-      waypoint_pause_duration: 200
+      waypoint_pause_duration: 0
 
 bt_navigator:
   ros__parameters:
@@ -218,7 +218,7 @@ global_costmap:
         inflation_radius: 0.05  
         inflate_unknown: false  
         inflate_around_unknown: false  
-  
+
 local_costmap:
   local_costmap:
     ros__parameters:
