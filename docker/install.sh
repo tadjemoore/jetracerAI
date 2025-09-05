@@ -12,4 +12,4 @@ fi
 
 # build the nodes
 cd $SRC_DIRECTORY
-colcon build --symlink-install
+colcon build --packages-select jetracer_ros pedestrian_fusion
