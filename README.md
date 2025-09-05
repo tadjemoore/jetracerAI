@@ -20,6 +20,28 @@ cd Car/ros2_ws
 
 ## Usage
 
+Create Docker Image
+```
+docker/build.sh <<image tag>>
+```
+To run the image
+```
+docker/run.sh <<image tag>>
+```
+To map an environment
+```
+docker/run.sh jetracer ./jetracer_map.sh
+```
+Find running container, use in new terminal
+```
+docker ps -a
+```
+Run teleop in the new terminal
+```
+docker exec -it <<container name>> ./jetracer_teleop.sh
+```
+
+
 Refer to the documentation for usage examples and API details.
 
 ## Contributing

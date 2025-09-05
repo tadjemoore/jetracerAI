@@ -7,7 +7,7 @@ import os
 #Test comment
 
 def generate_launch_description():
-    map_file = '/Car/ros2_ws/src/jetracer_ros/maps/office_map.yaml'
+    map_file = '/jetson-inference/data/maps/office/maps.yaml'
     nav2_params_file = '/Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml'
     return LaunchDescription([
         
