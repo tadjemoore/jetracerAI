@@ -30,7 +30,7 @@ docker/run.sh <<image tag>>
 ```
 To map an environment
 ```
-docker/run.sh jetracer ./jetracer_map.sh
+docker/run.sh jetracer ./step1_map.sh
 ```
 Find running container, use in new terminal
 ```
@@ -38,8 +38,16 @@ docker ps -a
 ```
 Run teleop in the new terminal
 ```
-docker exec -it <<container name>> ./jetracer_teleop.sh
+docker exec -it <<container name>> /bin/bash
+source /ros_entrypoint.sh
+cd /
+./step2_teleop.sh
 ```
+after environment has been mapped ctrl + c teleop terminal and run
+```
+./step3_save.sh
+```
+note - step 3 may need to be done twice if map_saver doesn't fails to spin map subscription
 
 
 Refer to the documentation for usage examples and API details.

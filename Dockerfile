@@ -36,7 +36,7 @@ ENTRYPOINT ["/jetracer_entrypoint.sh"]
 
 # These are commands to run the application
 # CMD ["ros2", "run", "your_package_name", "your_node_executable"]
-CMD ["ros2", "launch", "jetracer_ros", "jetracer_map.launch.py"]
+CMD ["ros2", "launch", "jetracer_ros", "jetracer.launch.py"]
 
 # Use this command if you just want to get a shell
 # you can also override the CMD instruction from the docker run command
