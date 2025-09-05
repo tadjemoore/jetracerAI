@@ -41,7 +41,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     incremental_goal_distance_ = this->get_parameter("incremental_goal_distance").as_double();
     scan_angle_range_ = this->get_parameter("scan_angle_range").as_double();
     goal_publish_interval_ = this->get_parameter("goal_publish_interval").as_double();
-    emergency_stop_active_ = true;
+    emergency_stop_active_ = false;
 
     avoidance_system_->setParameters(safe_distance_, emergency_distance, max_deceleration, lateral_gain);
 
@@ -843,14 +843,14 @@ void PedestrianFusionNode::lidar_scan_callback(const sensor_msgs::msg::LaserScan
 
         sensor_msgs::msg::LaserScan filtered_scan_ = *scan_msg;
         const double angle_range = M_PI; // 180 degrees
-        // for (size_t i = 0; i < filtered_scan_.ranges.size(); ++i)
-        // {
-        //     if(i<270 || i>810)
-        //     {
-        //         filtered_scan_.ranges[i] = 0.0;
-        //         filtered_scan_.intensities[i] = 0.0;
-        //     }
-        // }
+        for (size_t i = 0; i < filtered_scan_.ranges.size(); ++i)
+        {
+            if(i<270 || i>810)
+            {
+                filtered_scan_.ranges[i] = 0.0;
+                filtered_scan_.intensities[i] = 0.0;
+            }
+        }
 
         latest_scan_ = filtered_scan_;
 
@@ -1901,6 +1901,7 @@ void PedestrianFusionNode::avoidance_timer_callback()
     if (emergency && waypoint_nav_active_)
     {
         RCLCPP_WARN(this->get_logger(), "Emergency stop triggered, pausing waypoint navigation");
+        emergency_stop_active_ = true;
         cancel_navigation(); // Use custom cancel method instead of nav_commander_->cancelTask()
         publish_nav_status("EMERGENCY_STOP");
     }
@@ -1914,10 +1915,11 @@ void PedestrianFusionNode::avoidance_timer_callback()
     auto predicted_trajectory = avoidance_system_->predictVehicleTrajectory(current_vehicle_state_, safe_cmd, 3.0);
     auto viz_markers = avoidance_system_->createVisualizationMarkers(avoidance_zones, predicted_trajectory);
     avoidance_viz_pub_->publish(viz_markers);
+    emergency_stop_active_ = false;
 
-     RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
-                  avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
-                  safe_cmd.linear.x, safe_cmd.angular.z);
+    RCLCPP_INFO(this->get_logger(), "Avoidance: %zu zones, Emergency: %s, Nav Active: %s, Linear: %.2f, Angular: %.2f",
+                avoidance_zones.size(), emergency ? "YES" : "NO", waypoint_nav_active_ ? "YES" : "NO",
+                safe_cmd.linear.x, safe_cmd.angular.z);
 }
 
 void PedestrianFusionNode::waypoint_callback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &msg)

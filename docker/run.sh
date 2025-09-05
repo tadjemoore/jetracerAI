@@ -8,10 +8,13 @@ fi
 DOCKER_TAG="$1"
 echo "Using DOCKER_TAG: $DOCKER_TAG"
 
+# Everything after the first argument
+EXTRA_ARGS="${@:2}"
+
 # See if jetson-containers is installed
 if command -v jetson-containers >/dev/null 2>&1
 then
-    jetson-containers run $DOCKER_TAG
+    jetson-containers run $DOCKER_TAG $EXTRA_ARGS
 else
     echo "jetson-containers could not be found"
     # Create a timestamped docker container name using DOCKER_BASE_NAME
@@ -57,5 +60,6 @@ else
         --device /dev/ttyUSB0 \
         --device /dev/ttyUSB1 \
         --name $DOCKER_CONTAINER_NAME \
-        $DOCKER_TAG
+        $DOCKER_TAG \
+        $EXTRA_ARGS
 fi
