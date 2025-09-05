@@ -43,6 +43,8 @@ source /ros_entrypoint.sh
 cd /
 ./step2_teleop.sh
 ```
+note - visualization of mapping can be used with Foxglove if desired, may work with RVIZ but unsure
+
 after environment has been mapped ctrl + c teleop terminal and run
 ```
 ./step3_save.sh
