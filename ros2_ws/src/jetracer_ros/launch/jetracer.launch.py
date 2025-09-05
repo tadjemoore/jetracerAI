@@ -236,7 +236,7 @@ def generate_launch_description():
             executable="pedestrian_fusion_node",
             name="pedestrian_fusion",
             parameters=[{
-                'avoidance_enabled': True,
+                'avoidance_enabled': False,
                 'vehicle_max_speed': 2.0,
                 'avoidance_update_rate': 20.0,
                 'safe_distance': 3.5,
