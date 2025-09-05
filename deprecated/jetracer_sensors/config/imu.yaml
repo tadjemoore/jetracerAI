@@ -1,7 +1,0 @@
-imu_sensor_node:
-  ros__parameters:
-    i2c_bus: 7
-    i2c_address: 64
-    topic: 'imu/data_raw'
-    rate: 50.0
-    frame_id: 'imu_link'

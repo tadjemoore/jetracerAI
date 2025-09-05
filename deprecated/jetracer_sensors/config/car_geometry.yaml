@@ -1,7 +1,0 @@
-car:
-# measurements are in meters
-# ticks per rev will need updating
-  wheel_radius: 0.034
-  wheel_base: 0.16652
-  track_width: 0.16652
-  ticks_per_rev: 1440
