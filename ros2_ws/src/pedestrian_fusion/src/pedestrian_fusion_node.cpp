@@ -99,7 +99,7 @@ PedestrianFusionNode::PedestrianFusionNode() : Node("pedestrian_fusion_node")
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
     // Waypoint navigation
-    waypoint_nav_active_ = true;
+    waypoint_nav_active_ = false;
     current_waypoint_index_ = 0;
     last_waypoint_time_ = this->now();
     // Create navigation action client (replaces nav_commander_)
