@@ -56,7 +56,7 @@ note - step 3 may need to be done twice if map_saver doesn't fails to spin map s
 after step 3 is successfully run, stop the terminal with the mapping running
 after stop run
 ```
-ros2 launch jetracer_ros jetracer.launch.py
+docker/run.sh <<image tag>>
 ```
 this will start the program
 
