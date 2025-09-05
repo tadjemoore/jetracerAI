@@ -11,6 +11,7 @@ WORKDIR /ros_ws
 
 # Copy your source code to the container
 COPY ./ros2_ws/src /ros_ws/src
+COPY ./ros2_ws/src/jetracer_ros/config/nav2_params.yaml /Car/ros2_ws/src/jetracer_ros/config/nav2_params.yaml
 
 # Copy the deployment script to the container and run it.
 COPY docker/install.sh /tmp/jetracer_install.sh

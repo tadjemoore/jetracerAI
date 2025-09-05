@@ -30,7 +30,8 @@ docker/run.sh <<image tag>>
 ```
 To map an environment
 ```
-docker/run.sh jetracer ./step1_map.sh
+cd /
+./step1_map.sh
 ```
 Find running container, use in new terminal
 ```
@@ -44,12 +45,23 @@ cd /
 ./step2_teleop.sh
 ```
 note - visualization of mapping can be used with Foxglove if desired, may work with RVIZ but unsure
+make sure to keep foxglove running in a seperate terminal
+```
+ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+```
 
-after environment has been mapped ctrl + c teleop terminal and run
+after environment has been mapped ctrl + c the teleop terminal and run
 ```
 ./step3_save.sh
 ```
 note - step 3 may need to be done twice if map_saver doesn't fails to spin map subscription
+after step 3 is successfully run, stop the terminal with the mapping running
+after stop run
+```
+ros2 launch jetracer_ros jetracer.launch.py
+```
+this will start the program
+
 
 
 Refer to the documentation for usage examples and API details.
